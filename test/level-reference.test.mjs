@@ -41,3 +41,29 @@ test('trivial appears only in the designated lesson, and calc/grind are standalo
   assert.equal(structure.references.nng.tactics.trivial.intro,'algorithm-6');
   assert.equal(structure.references.logic.theorems.iff_mpr.intro,'logic-iff-intro-2');
 });
+
+test('definitions follow the teaching graph and the actual per-level Lean environment',()=>{
+  const defs=id=>levelReference(get(id),levels).definitions;
+  const ids=id=>defs(id).map(d=>d.id);
+  assert.ok(!ids('tutorial-2').includes('numbers'));
+  assert.deepEqual(ids('tutorial-3'),['equality','numbers','zero','successor']);
+  assert.ok(ids('tutorial-5').includes('addition'));
+  assert.ok(ids('multiplication-1').includes('multiplication'));
+  assert.ok(ids('power-1').includes('power'));
+  assert.ok(!ids('implication-1').includes('power'));
+  assert.ok(!ids('algorithm-4').includes('predecessor'));
+  assert.ok(ids('algorithm-5').includes('predecessor'));
+  assert.ok(ids('algorithm-6').includes('is-zero'));
+  assert.ok(ids('algorithm-8').includes('decidable-eq'));
+  assert.ok(ids('less-or-equal-1').includes('exists'));
+  assert.ok(!ids('logic-and-intro-1').includes('and'));
+  assert.ok(ids('logic-and-intro-2').includes('and'));
+  assert.ok(ids('logic-not-intro-1').includes('false'));
+  assert.ok(!ids('logic-and-intro-2').includes('numbers'));
+  assert.ok(!ids('logic-and-intro-2').includes('exists'));
+  assert.equal(defs('logic-iff-intro-1').find(d=>d.id==='iff').doc,'iff_def');
+  for (const l of levels) for(const d of defs(l.id)) {
+    assert.ok(get(d.origin),d.id);assert.ok(d.signature.includes(' : '),d.id);
+    assert.doesNotMatch(d.signature,/sorryAx|xyzzyAxiom|brickChallenge/);
+  }
+});

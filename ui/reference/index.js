@@ -2,7 +2,22 @@ import { activeLocale } from '../../i18n/ui.js';
 import { loadCourseLocale } from '../../i18n/courses/index.js';
 import { renderNotesText } from '../../i18n/courses/notes.js';
 import { facts, inventory } from './catalog.js';
+import { definitionsByLevel, types } from './definition-inventory.js';
+import { definitionSpecs } from './definitions.js';
 import { codeExamples, tacticsFor } from './tactics.js';
+
+const definitions = new Map(definitionSpecs.map(def => [def.id, def]));
+const definitionLabels = {
+  zh:['定义','本关尚未介绍课程定义。'], en:['Definitions','No course definitions have been introduced here yet.'],
+  de:['Definitionen','Hier wurden noch keine Kursdefinitionen eingeführt.'],
+  fr:['Définitions','Aucune définition du cours n’a encore été introduite ici.'],
+  it:['Definizioni','Qui non sono ancora state introdotte definizioni del corso.'],
+  ko:['정의','이 단계에서는 아직 강좌의 정의를 소개하지 않았습니다.'],
+  'pt-BR':['Definições','Nenhuma definição do curso foi apresentada aqui ainda.'],
+  ru:['Определения','На этом уровне определения курса ещё не введены.'],
+  uk:['Означення','На цьому рівні означення курсу ще не введено.'],
+  es:['Definiciones','Aún no se han introducido definiciones del curso en este nivel.'],
+};
 
 const chrome = {
   zh:['本关参考','当前条件','课程定理','策略','代码示例','首次介绍','原作说明','查找定理','本关尚未介绍可调用的课程定理。','这里还没有局部条件。','关闭参考','英文原文','待校对'],
@@ -38,6 +53,11 @@ export function levelReference(level, levels, goal, lang='en', resources) {
   return {
     context: Array.isArray(goal?.context) ? goal.context : binders(level.theoremHeader),
     theorems:(inventory[level.id] || []).map(i=>facts[i]),
+    definitions:(definitionsByLevel[level.id] || []).map(i=>{
+      const {id,signature}=types[i], def=definitions.get(id);
+      return { id, label:def.label, signature, origin:def.origins[game], doc:def.docs?.[game],
+        description:lang==='zh' ? def.zh : def.en };
+    }),
     tactics:tacticsFor(level,lang,levels,resources?.structure.references[game].tactics),
     examples:codeExamples,
   };
@@ -48,6 +68,7 @@ export async function showLevelReference({level, levels, goal, opener}) {
   if (doc.querySelector('.level-reference[open]')) return;
   const lang = activeLocale(), labels = chrome[lang] || chrome.en;
   const zh = lang === 'zh', game = level.gameId || 'nng';
+  const defLabels = definitionLabels[lang] || definitionLabels.en;
   const byId = new Map(levels.map(l=>[l.id,l]));
   function el(tag, text, cls) {
     const n = doc.createElement(tag);
@@ -105,6 +126,16 @@ export async function showLevelReference({level, levels, goal, opener}) {
         origin(row,fact.origin);documentFor(row,'theorems',fact.name);list.append(row);return row;
       });
       input.addEventListener('input',()=>rows.forEach((row,i)=>{row.hidden=!model.theorems[i].signature.toLowerCase().includes(input.value.trim().toLowerCase());}));
+    } else if (active==='definitions') {
+      if (!model.definitions.length) body.append(el('p',defLabels[1]));
+      for (const def of model.definitions) {
+        const row=el('article'), explanation=el('p',def.description);
+        explanation.lang=zh?'zh':'en';
+        row.append(el('h3',def.label),el('pre',def.signature),explanation);
+        origin(row,def.origin);
+        if(def.doc) documentFor(row,'definitions',def.doc);
+        body.append(row);
+      }
     } else if (active==='tactics') {
       for(const tactic of model.tactics){
         const row=el('article');row.append(el('h3',tactic.name));
@@ -129,8 +160,9 @@ export async function showLevelReference({level, levels, goal, opener}) {
       }
     }
   }
-  for (const [key,i] of [['context',1],['theorems',2],['tactics',3],['examples',4]]) {
-    const button=el('button',labels[i]);button.type='button';button.addEventListener('click',()=>{active=key;render();});
+  for (const [key,label] of [['context',labels[1]],['theorems',labels[2]],['definitions',defLabels[0]],['tactics',labels[3]],['examples',labels[4]]]) {
+    const button=el('button',label);button.type='button';button.dataset.referenceSection=key;
+    button.addEventListener('click',()=>{active=key;render();});
     tabs.set(key,button);nav.append(button);
   }
   function dismiss() {

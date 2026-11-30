@@ -242,7 +242,7 @@ def write_json(name, value):
 
 def rule_docs(path, game, records, all_text, lesson=None):
     source = path.read_text()
-    for kind, ref in [('TacticDoc','tactics'),('TheoremDoc','theorems')]:
+    for kind, ref in [('TacticDoc','tactics'),('TheoremDoc','theorems'),('DefinitionDoc','definitions')]:
         for match in re.finditer(r'^' + kind + r'\s+([^\s]+)',source,re.M):
             name = match[1].strip('«»').split('.')[-1].strip('«»')
             if name in ('sorry','xyzzy','xyzzyAxiom'):
@@ -256,7 +256,7 @@ def rule_docs(path, game, records, all_text, lesson=None):
             records[ref].setdefault(name,{})['key'] = key
     if lesson:
         clean = strip_comments(source)
-        for kind, ref in [('NewTactic','tactics'),('NewTheorem','theorems')]:
+        for kind, ref in [('NewTactic','tactics'),('NewTheorem','theorems'),('NewDefinition','definitions')]:
             for match in re.finditer(r'^' + kind + r'\b([^\n]*(?:\n[ \t]+[\w.«»][\w.«» \t]*)*)', clean, re.M):
                 for token in re.findall(r'[\w.«»]+', match[1]):
                     name = token.split('.')[-1].strip('«»')
@@ -278,7 +278,7 @@ def main():
         metadata, texts = lesson_fields(gamefile, game)
         records['games'][game] = metadata
         all_text.update(texts)
-        docs = {'tactics':{}, 'theorems':{}}
+        docs = {'tactics':{}, 'theorems':{}, 'definitions':{}}
         records['references'][game] = docs
         for file in sorted((root / 'Game/Doc').glob('*.lean')):
             rule_docs(file, game, docs, all_text)
