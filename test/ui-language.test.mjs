@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activeLocale, configureUI, msg, normalizeLanguage, preferredLanguage, uiText } from '../i18n/ui.js';
+import { upstream } from '../i18n/upstream-ui.js';
+
+test('proof completion matches the game translation and celebrates once in each language', () => {
+  const english = 'Level completed! 🎉';
+  const expected = Object.fromEntries(Object.entries(upstream).map(([tag, words]) => [tag, words[english]]));
+  Object.assign(expected, {en:english, zh:'关卡完成！🎉', 'pt-BR':'Nível concluído! 🎉', ru:'Уровень пройден! 🎉'});
+  try {
+    for (const [lang, title] of Object.entries(expected)) {
+      configureUI(lang);
+      assert.equal(uiText('关卡完成！🎉'), title);
+    }
+  } finally { configureUI('zh'); }
+});
 
 test('a language link wins over saved preferences; existing Chinese drafts keep their language', () => {
   const saved = {getItem:key => key.includes('language') ? 'fr' : 'legacy'};

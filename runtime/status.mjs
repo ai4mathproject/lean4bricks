@@ -15,9 +15,11 @@ const labels = new Map([
 ]);
 
 export function runtimeMessage(message, detail) {
-  if (detail?.phase === 'assets' && (detail.networkBytes || detail.cachedBytes)) {
-    const {networkBytes, cachedBytes, totalBytes} = detail;
+  if (detail?.phase === 'assets' && (detail.networkBytes || detail.cachedBytes || detail.fetchedBytes)) {
+    const {networkBytes = 0, cachedBytes = 0, fetchedBytes = 0, totalBytes} = detail;
     const mib = bytes => (bytes / 1048576).toFixed(1);
+    if (fetchedBytes) return msg('已读取 {read} / {total} MiB', 'Loaded {read} / {total} MiB',
+      {read: mib(networkBytes + cachedBytes + fetchedBytes), total: mib(totalBytes)});
     const values = {download: mib(networkBytes), cached: mib(cachedBytes), total: mib(totalBytes)};
     if (!networkBytes) return msg('已从本地缓存读取 {cached} / {total} MiB',
       'Read from local cache: {cached} / {total} MiB', values);

@@ -4,6 +4,7 @@ import { errorHint, goalHint, observedGoal } from './stage.js';
 import { renderGoalStage } from './goal-view.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { createAutoCheck } from './auto-check.js';
+import { createPreparationNotice } from './preparation-notice.js';
 import { setupLineEditor } from './line-editor.js';
 import { setupWholeEditor } from './whole-editor.js';
 import { buildCatalog, courseId, resumeIndex } from './catalog.js';
@@ -851,15 +852,14 @@ export function mountGame(root, { levels, siteId, checkProof, checkCursor, check
         ? (cursorOutcome && !cursorOutcome.cursorClosed ? 'idle' : 'passed')
         : outcome?.incomplete ? 'incomplete' : 'idle';
     $('[data-feedback]').dataset.state = state;
-    const seal = $('[data-success-seal]');
-    seal.hidden = state !== 'passed';
-    seal.textContent = outcome?.completion === 'story' ? '★' : '💐';
     $('[data-feedback]').classList.toggle('story-success', state === 'passed' && outcome?.completion === 'story');
     const titles = { idle:'', waiting:'等待检查…', preparing:msg('Lean 就绪后会自动检查','Your proof will be checked when Lean is ready'), checking:'Lean 正在检查…', stopped:'已停止检查',
       step: (draft.mode === 'lines' ? msg('回看第 {n} 行','Reviewing line {n}',{n:stepCursor}) : msg('回看第 {n} 步','Reviewing step {n}',{n:stepCursor})),
-      passed:outcome?.completion === 'story' ? '已完成剧情彩蛋' : '没有剩余目标',
+      passed:outcome?.completion === 'story' ? '已完成剧情彩蛋' : '关卡完成！🎉',
       incomplete:'证明尚在进行', unavailable:'检查暂时不可用', open:'这一步需要调整' };
-    $('[data-feedback-title]').textContent = uiText(titles[state]);
+    const title = uiText(titles[state]);
+    const feedbackTitle = $('[data-feedback-title]');
+    if (feedbackTitle.textContent !== title) feedbackTitle.textContent = title;
     const diagnostics = $('[data-diagnostics]');
     if (problem && phase === 'idle') {
       renderDiagnostics(diagnostics, problem, {mode:draft.mode, stepForLine, onLocate:locate});
@@ -1189,22 +1189,10 @@ export function mountGame(root, { levels, siteId, checkProof, checkCursor, check
   persist();
   scheduleCheck();
   renderAll();
+  const updatePreparation = createPreparationNotice($);
   runtimePreparation?.observe(info => {
     const previous = preparing;
-    preparing = !['idle','ready'].includes(info.phase);
-    $('[data-runtime-prep]').hidden = !preparing;
-    if (preparing) {
-      const title = ['starting','assets'].includes(info.phase)
-        ? msg('后台准备 Lean','Preparing Lean in the background')
-        : msg('正在本机初始化 Lean','Initializing Lean on this device');
-      if ($('[data-prep-title]').textContent !== title) $('[data-prep-title]').textContent = title;
-      const bar = $('[data-prep-bar]');
-      if (info.phase === 'assets' && info.totalBytes > 0) {
-        bar.max = info.totalBytes;
-        bar.value = Math.min(info.totalBytes, (info.networkBytes || 0) + (info.cachedBytes || 0));
-      } else bar.removeAttribute('value');
-      $('[data-prep-detail]').textContent = info.message || '';
-    }
+    preparing = updatePreparation(info);
     if (previous !== preparing && phase === 'checking') renderStage();
   });
   if (requested.get('map') === '1') $('[data-map]').click();

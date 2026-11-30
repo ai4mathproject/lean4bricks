@@ -8,7 +8,10 @@ The production worker and the Node harness use the fork’s documented Emscripte
 sequence and compiler ABI as demonstrated by [cauli/lean4-wasm-in-browser](https://github.com/cauli/lean4-wasm-in-browser).
 Lean is licensed under Apache-2.0. See LICENSE-Lean and LICENSES-bundled for upstream notices.
 
-The bundled Wasm reports Lean 4.33.0 through `#eval Lean.versionString`. Its compile entry point
+The bundled Wasm reports Lean 4.33.0 through `#eval Lean.versionString`. The Wasm includes Lean’s
+C++ reference kernel compiled with Emscripten. The port's [kernel directory](https://github.com/cauli/lean4/tree/62b6a2291302d4bbeace37642a066b7510d0145c/src/kernel)
+matches the [upstream sources at ecf55de0](https://github.com/leanprover/lean4/tree/ecf55de08b9d855e749f80c491c6f294dd307e60/src/kernel).
+Its compile entry point
 also powers the proof editor's cursor inspection. Lean parses the proof and reports tactic states
 at source ranges; the separate whole-proof check determines course completion.
 

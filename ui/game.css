@@ -155,12 +155,13 @@ body { margin:0; }
 .brick-game .feedback button { margin-top:.4rem; font-size:.85rem; }
 .brick-game .feedback { font-size:.85rem; line-height:1.6; }
 .brick-game .feedback[data-state="idle"] { display:none; }
-.brick-game .feedback[data-state="passed"] { display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.35rem .75rem;padding:1rem;border:1px solid var(--leaf);border-radius:.7rem;background:var(--pale-leaf);color:var(--ink); }
+.brick-game .feedback[data-state="passed"] { display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:.35rem .75rem;padding:1rem;border:1px solid var(--leaf);border-radius:.7rem;background:var(--pale-leaf);color:var(--ink); }
 .brick-game .feedback[data-state="passed"] > strong { font-size:clamp(1.15rem,1.6vw,1.45rem);line-height:1.2; }
-.brick-game .success-seal { display:grid;place-items:center;min-width:2.55rem;min-height:2.55rem;font:normal 2.2rem/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui; }
+.brick-game .story-seal { display:none; }
 .brick-game .feedback[data-state="passed"] [data-diagnostics] { grid-column:1/-1;white-space:pre-wrap; }
 .brick-game .feedback[data-state="passed"] [data-diagnostics]:empty { display:none; }
-.brick-game .feedback.story-success .success-seal { background:var(--amber);color:#372d14; }
+.brick-game .feedback.story-success { grid-template-columns:auto minmax(0,1fr); }
+.brick-game .feedback.story-success .story-seal { display:grid;place-items:center;min-width:2.55rem;min-height:2.55rem;font:normal 2.2rem/1 system-ui;background:var(--amber);color:#372d14; }
 .match-filter {display:flex;align-items:center;gap:.4rem;font-size:.82rem;color:var(--ink-soft);}
 .match-filter input {width:1rem;height:1rem;accent-color:var(--leaf);}
 .brick-game .feedback[data-state="open"],.brick-game .feedback[data-state="unavailable"] { color:var(--failure); }

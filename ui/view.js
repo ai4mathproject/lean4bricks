@@ -82,7 +82,7 @@ export function shell(root) {
             <div class="goal-formula"><span aria-hidden="true" data-turnstile>⊢</span><pre data-goals></pre></div>
             <p class="goal-reading" data-goal-reading hidden></p></div>
           <details class="context-box" data-context-wrap open><summary data-context-label>可以使用的条件和对象</summary><ul class="context-list" data-context></ul></details>
-          <div class="feedback" data-feedback data-state="idle" role="status"><span class="success-seal" data-success-seal aria-hidden="true" hidden>💐</span><strong data-feedback-title></strong><div data-diagnostics></div>
+          <div class="feedback" data-feedback data-state="idle" role="status"><span class="story-seal" aria-hidden="true">★</span><strong data-feedback-title></strong><div data-diagnostics></div>
             <button type="button" data-retry hidden>重试检查</button><button type="button" data-cancel-check hidden>停止检查</button></div>
           <div data-hint="stage"></div>
           </div>

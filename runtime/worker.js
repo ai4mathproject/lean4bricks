@@ -17,15 +17,17 @@ async function initialize() {
     {glueAsset, wasmAsset, layerAsset, packAssets, runtimeTotals}] = await Promise.all([
     import('./engine.mjs'), import('./course-packs.mjs'), import('./asset-cache.mjs'), import('./asset-manifest.mjs'),
   ]);
-  const status = {phase: 'assets', networkBytes: 0, cachedBytes: 0, ...runtimeTotals};
+  const status = {phase: 'assets', networkBytes: 0, fetchedBytes: 0, cachedBytes: 0, ...runtimeTotals};
   const controller = new AbortController();
   let lastReport = -Infinity;
   const read = createAssetReader({
     baseURL: assets, signal: controller.signal,
-    onBytes({networkBytes, cachedBytes}) {
+    onBytes({networkBytes = 0, fetchedBytes = 0, cachedBytes = 0}) {
       status.networkBytes += networkBytes;
+      status.fetchedBytes += fetchedBytes;
       status.cachedBytes += cachedBytes;
-      if (performance.now() - lastReport >= 200 || status.networkBytes + status.cachedBytes === status.totalBytes) {
+      const loaded = status.networkBytes + status.fetchedBytes + status.cachedBytes;
+      if (performance.now() - lastReport >= 200 || loaded === status.totalBytes) {
         lastReport = performance.now();
         onProgress('正在读取 Lean 和基础库…', {...status});
       }
