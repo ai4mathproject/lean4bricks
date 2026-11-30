@@ -64,7 +64,7 @@ export async function verifyApplicationMatches(compile) {
   // local name. The available evidence h determines w := n + 1 inside Lean.
   const exists=lesson('match-witness','(P : Nat → Prop) (n : Nat) (h : P (n + 1)) : ∃ x, P x');
   const witnesses=await gather(exists,'','exact Exists.intro');
-  assert.ok(witnesses.some(m => !m.goals.length && m.assignments.find(x=>x.name==='w')?.value.includes('n')));
+  assert.ok(witnesses.some(m => !m.goals.length && m.assignments.find(x=>x.name==='w')?.value === 'n + 1'));
   assert.ok((await grade(exists,witnesses[0].tactic)).ok);
 
   const many=lesson('match-pages','(P : Prop) ('+Array.from({length:16},(_,i)=>'h'+i).join(' ')+' : P) : P');

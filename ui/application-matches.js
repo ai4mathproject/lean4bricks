@@ -6,7 +6,6 @@ const id = /^[\p{L}_][\p{L}\p{N}\p{M}_'₀-₉]*(?:\.[\p{L}_][\p{L}\p{N}\p{M}_'�
 const core = ['And.intro','Or.inl','Or.inr','Iff.intro','Exists.intro','True.intro','Eq.refl','Eq.symm','Eq.trans'];
 const close = {'(':')','{':'}','[':']','⟨':'⟩','⦃':'⦄','«':'»'};
 const noResult = reason => ({available:false,reason,matches:[],next:null});
-const proofGoal = 'private theorem brAppProofGoal {P : Prop} (p : P) : P := p';
 
 function groupEnd(s, start) {
   const stack = [];
@@ -104,7 +103,7 @@ async function context(level,prefix,operation,selected,compile,signal) {
     }
   }
   if (selected && headOf(selected)) known.add(headOf(selected));
-  const doc=observationFile(level, proofGoal), checked=new Map();
+  const doc=observationFile(level), checked=new Map();
   for(const term of selected ? [headOf(selected)].filter(Boolean) : known) checked.set(term,doc.check(term));
   const row=doc.example(prefix,['trace_state']);
   const {diagnostics}=await compile(doc.source(),{levelId:level.id,trustedPreludeLength:level.prelude.length});
@@ -155,10 +154,10 @@ async function *attempt(level,prefix,commands,schemas,compile,signal) {
   const batch=12;
   for(let i=0;i<commands.length;i+=batch) {
     signal.throwIfAborted();
-    const doc=observationFile(level, proofGoal);
+    const doc=observationFile(level);
     const cases=commands.slice(i,i+batch).map(item=>({item,row:doc.example(prefix,[
       'set_option pp.explicit true in show_term '+item.tactic, 'trace_state',
-      'all_goals (first | apply brAppProofGoal | trace "brickApplicationDataGoal")',
+      'all_goals (first | apply (fun {p : Prop} (hp : p) => hp) | trace "brickApplicationDataGoal")',
     ])}));
     const {diagnostics}=await compile(doc.source(),{levelId:level.id,trustedPreludeLength:level.prelude.length});
     signal.throwIfAborted();
@@ -195,7 +194,7 @@ function build(op,root,schema,selected,args) {
 async function *enumerate(level,prefix,op,selected,ctx,compile,signal) {
   const emitted=new Set(), visited=new Set(), tried=new Set(), seenProofs=new Set(), expanded=new Set();
   function display(item) {
-    if(item.symbolic || emitted.has(item.tactic)) return null;
+    if(item.symbolic || (op === 'exact' && item.goals.length) || emitted.has(item.tactic)) return null;
     const proofKey = JSON.stringify([item.term,item.expression,item.goals.map(g=>g.target)]);
     if (seenProofs.has(proofKey)) return null;
     seenProofs.add(proofKey);
@@ -244,6 +243,30 @@ async function *enumerate(level,prefix,op,selected,ctx,compile,signal) {
   }
 }
 
+// The explicit proof printer exposes every argument, including hidden ones,
+// but prints arithmetic via its implementation constants. Ask Lean to pretty
+// print those very terms as local let-values for the learner's display.
+async function readableAssignments(level, prefix, matches, cache, compile, signal) {
+  const values = new Set(matches.flatMap(m=>m.assignments.map(a=>a.value)));
+  const pending = [...values].filter(v => !cache.has(v) && v.includes('@') && !v.includes('?_'));
+  if (!pending.length) return;
+  signal.throwIfAborted();
+  const doc = observationFile(level);
+  const rows = pending.map(value => doc.example(prefix,[
+    'let brAppDisplayed := ' + value.replaceAll('\n',' '),
+    'set_option pp.proofs true in trace_state',
+  ]));
+  const {diagnostics} = await compile(doc.source(),{levelId:level.id,trustedPreludeLength:level.prelude.length});
+  signal.throwIfAborted();
+  pending.forEach((value,i) => {
+    const row = rows[i];
+    const log = diagnostics.find(d=>d.line===row.positions[1] && d.severity==='info');
+    const line = log && remainingGoals(log.message)[0]?.context.findLast(s=>s.startsWith('brAppDisplayed : '));
+    const split = line?.indexOf(' := ') ?? -1;
+    cache.set(value, !observationErrors(diagnostics,row).length && split!==-1 ? line.slice(split+4) : value);
+  });
+}
+
 export function makeApplicationMatchChecker(compile) {
   let cachedLevel;
   const sessions = new Map();
@@ -271,8 +294,10 @@ export function makeApplicationMatchChecker(compile) {
       if (next.done) session.done = true;
       else session.matches.push(next.value);
     }
-    return {available:true, schema, matches:session.matches.slice(start-1,last),
-      next:session.matches.length > last ? last+1 : null};
+    const results = session.matches.slice(start-1,last);
+    await readableAssignments(level,prefix,results,session.pretty,compile,signal);
+    const matches = results.map(m => ({...m,assignments:m.assignments.map(a=>({...a,value:session.pretty.get(a.value) ?? a.value}))}));
+    return {available:true, schema, matches, next:session.matches.length > last ? last+1 : null};
   }
 
   return async (level,prefix='',base='',{start=1,signal,schemaOnly=false}={}) => {
@@ -286,7 +311,7 @@ export function makeApplicationMatchChecker(compile) {
     const key = JSON.stringify([prefix,base,schemaOnly]);
     let session = sessions.get(key);
     if (!session) {
-      session = {controller:new AbortController(), readers:0, matches:[], chain:Promise.resolve()};
+      session = {controller:new AbortController(), readers:0, matches:[], pretty:new Map(), chain:Promise.resolve()};
       if (sessions.size >= 12) sessions.delete(sessions.keys().next().value);
       sessions.set(key,session);
     }
