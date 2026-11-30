@@ -1,0 +1,17 @@
+{
+  "name": "lean4bricks",
+  "version": "0.1.0",
+  "license": "GPL-3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "runtime": "node scripts/fetch-runtime.mjs",
+    "build:packs": "npm run runtime && node scripts/build-packs.mjs",
+    "build:static": "npm run runtime && node scripts/build-static.mjs",
+    "preview:static": "node serve.mjs --dist",
+    "prestart": "npm run runtime",
+    "start": "node serve.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:wasm": "npm run runtime && node test/wasm.mjs"
+  }
+}

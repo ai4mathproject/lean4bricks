@@ -1,0 +1,101 @@
+# Lean4Bricks · Lean 积木工作室
+
+[Play the standalone Natural Number Game](https://ai4mathproject.github.io/bricks_nng/) · [Independent NNG course sources](https://github.com/ai4mathproject/bricks_nng)
+
+Lean4Bricks is a static proof-game engine. It runs Lean 4 WebAssembly on the learner’s device and offers three synchronized editors. This repository includes the two reference curricula and regression suites. A separate course can own its lessons and translations and build against a pinned engine revision.
+
+在浏览器里用积木、逐行代码或整块代码完成 Lean 证明。自然数游戏收录上游正式发布的 9 个世界、79 关。逻辑基础收录《A Lean Intro to Logic》的 10 个世界、88 关，合取、蕴含、否定、析取、双条件各有证明项和策略练习。网站提供静态文件，判题由玩家设备上的 Lean WebAssembly Worker 完成。两门课程都使用 Lean 自带的基础库，无需 Mathlib。
+
+## 本地启动
+
+建议使用 Node.js 24 或更高版本，以及近期的 Chrome 或 Edge。当前 Wasm 构建有 104,709 个导出，需要支持该规模的 WebAssembly 引擎（Chromium 133+），并使用 512 MiB 初始共享内存。首次启动会下载并校验约 47.7 MiB 的编译器与库。资源保存在本机，以后启动会直接复用。
+
+```sh
+npm start
+```
+
+在浏览器打开 [本地游戏](http://127.0.0.1:4175/)。可以通过 `PORT` 环境变量指定其他端口。
+
+## 玩法
+
+- 从顶部的「课程地图」查看世界、进度和草稿。手机上可点「关卡」切换课程、查看原题或编写提示，再展开「积木箱」选块。
+- 地图上的箭头从前置世界指向后续世界。选中世界可查看关卡顺序；关卡的「参考解引用」链接到原课程引入相应定理的地方。也可以使用 `?level=tutorial-1&map=1` 分享地图。
+- 从工具箱拖入或点选积木，选择预设参数或自填一行 Lean 表达式。每次改变拼法，Lean 会自动核验并更新舞台。证明完整时自动通关。
+- 工具箱的「积木外观」可以选择只看积木、积木和 Lean 代码，或只看 Lean 代码。改写积木用「新式 ← 原式」显示替换，两种方向可以直接对照。
+- 默认由 Lean 自动确定元变量，改写完成后在积木上查看实际实例。Easy 提供具体位置和应用候选，Hard / Expert 保留待定参数。每关可以覆盖此设置，也可以单独勾选「只列当前能匹配的规则」来过滤改写和化简规则。
+- 使用 `rw` 时先选规则，再选当前目标中的匹配位置。例如教程第 5 关中，`add_zero (a : ℕ)` 的参数会由改写步骤匹配。界面把未决定的参数写作 `?a`：选择 `b + 0` 时显示 `?a := b` 和 `b ← b + 0`，选择 `c + 0` 时显示 `?a := c` 和 `c ← c + 0`。每块的候选都以执行这一块之前的证明状态为准。
+- 「本关参考」列出当前分支的条件、本关可以引用的课程定理、定理签名和首次介绍的关卡，也提供当前策略的说明与代码示例。教程第 1、2、4 关分别介绍 `rfl`、正向改写和反向改写，加法第 1 关介绍归纳。
+- 选择「逐行代码」可按行编写、回看每一步的目标；「整块代码」可直接编辑或粘贴整个 `:= by` 后的证明。代码暂停输入后自动核验。遇到尚未写完的多行结构，可继续补全该段。切回积木时，可识别的步骤恢复为积木，其他 Lean 表达式保留为可编辑的代码块。
+- 整块编辑器提供行号、Lean 语法高亮、自动缩进和括号匹配。输入 `\forall` 后按 Tab 可得到 `∀`；Ctrl+Space 可查看常用策略、本关参数及当前已知的局部名字。移动光标查看该处的目标，点击错误位置跳到对应源码。
+- 出错时，舞台会显示诊断说明。有明确位置的错误可以定位到对应的积木或代码行，展开「Lean 原文」可查看编译器的详细信息。
+- 验证完整拼法后可点「制作积木」命名保存。遇到具备所需基础积木和参数的关卡时，可以再次使用这组步骤。
+- 在「编写提示」中选择学生主动求助、Lean 指出步骤有误或当前分支和目标匹配，指定提示显示在积木箱、工作区或舞台，并选择普通文字、高亮或代码示例。课程修改、证明草稿和进度保存在当前浏览器。
+- 幂世界最后一关保留原作的费马大定理彩蛋。输入 `xyzzy` 会显示「已完成剧情彩蛋」。该关中专门注明的假设仅能完成这段剧情；它不会获得正式数学证明的标记，也不会进入后续关卡。
+
+## 语言与课程资料
+
+顶部「语言」菜单同时切换界面和课程材料；手机上先展开「关卡」。可用 `?lang=en` 或 `?lang=zh` 直接打开指定版本。证明、积木和通关进度共用，教师自编提示按语言分别保存。
+
+自然数游戏接入上游的英语、中文、德语、法语、意大利语、韩语、巴西葡萄牙语、俄语和乌克兰语课程包。「原作讲义」可查看各关原文、译文及提示，标明缺译时采用的英文和待校对的译文。逻辑基础提供本版中文和上游英文。界面还提供西班牙语；该课程没有对应译本时，正文使用英语。新增工作室控件优先使用已有本地化词条，缺项回退英文。
+
+## 策略积木
+
+两门课程共开放 28 个常规指令族。关卡只展示本课选用的积木。
+
+| 用途 | 指令 |
+| --- | --- |
+| 引入、构造与使用证据 | `intro`、`exact`、`apply`、`refine`、`have`、`constructor`、`assumption` |
+| 分支、归纳与推理 | `cases`、`rcases`、`by_cases`、`induction`、`left`、`right`、`use`、`obtain`、`exfalso`、`contradiction`、`contrapose` |
+| 等式与改写 | `rfl`、`rw`、`nth_rewrite`、`symm` |
+| 化简、判定与重复 | `simp`、`simp_add`、`tauto`、`trivial`、`decide`、`repeat` |
+
+积木共享 `id`、`label`、`code` 和可选参数 `args` 的描述，编辑模型按模板生成 Lean 源码，统一交给 Wasm 检查。课程作者配置工具箱、标签和参数，改写匹配等交互另有专门实现。代码模式可以直接写 `calc` 推导和 `grind`；这两者没有默认积木。`trivial` 在自然数游戏的算法第 6 关出现。
+
+## 运行和发布
+
+从仓库根目录执行以下命令，上传生成的 `dist/` 目录内容。构建会获取并校验 Lean 运行时，再复制页面、课程、编辑器、编译器及许可证。部署后由静态站点提供文件，判题在玩家的浏览器中完成。站点支持部署在域名的子路径下。
+
+```sh
+npm run build:static
+```
+
+可用 `npm run preview:static` 在本机 4176 端口单独检查发布目录。
+
+线上使用 HTTPS，并为页面与静态资源设置以下响应头，允许当前 Wasm 构建使用共享内存。输出目录含 Cloudflare Pages 可直接使用的 `_headers`。如果托管服务不读取这个文件，需要在主机或 CDN 配置中设置响应头。应以 JavaScript MIME 类型提供 `.mjs`，并以原始压缩文件提供 `.gz` 和库包，游戏会在 Worker 内解压。[Cloudflare Pages 自定义响应头](https://developers.cloudflare.com/pages/configuration/headers/)
+
+```
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+GitHub Pages 上使用随站分发的 `coi-serviceworker.js` 在游戏路径内建立隔离。直接打开游戏网址时，首次访问可能自动刷新一次。生产主机无需运行 Node、Lean 或证明服务。
+
+网站启动时先显示可编辑关卡。Lean 可在首次交互时预热，开启浏览器省流量模式时在首次需要核验证明时加载。核验预设积木时会记录中间子目标，单步回看相同前缀可以直接恢复分支与局部假设。修改过的证明由 Lean 重新核验。
+
+159 关可复用预编译的课程定义和前置定理；教程的 8 关直接使用源码。7 个共享包按需从本站加载，每个 Worker 最多保留一种包环境。编译器、课程前缀和文件摘要通过校验后才启用，缺包或可选资源超时会自动改走源码。修改课程前导后，用 Node.js 24+ 运行 `npm run build:packs` 可重新生成这些包。
+
+## 验证
+
+在仓库根目录运行以下命令。第二项使用与网站相同的 Wasm 二进制及预编译库，检查所有关卡的积木拼法、代码正反例、未完成证明和占位符。
+
+```sh
+npm test
+npm run test:wasm
+```
+
+要用上游文件独立核对关卡，可将两个仓库检出至来源说明中的版本，执行 `node scripts/audit-curriculum.mjs <NNG4目录> <lean4game-logic目录>`。该命令核对活动世界、关卡顺序和题目签名；对显式补出类型的题目，再用本机 Lean 4.28 检查两种签名的定义等价性。
+
+课程来源见 [自然数游戏](./course/CREDITS.md) 与 [逻辑基础](./course/logic/CREDITS.md)。编译器构建、镜像版本及许可见 [运行时来源](./runtime/NOTICE.md)。
+
+整块编辑器的构建方式及测试见 [编辑器构建说明](./editor-build/README.md)，第三方许可见 [编辑器许可清单](./ui/vendor/EDITOR-LICENSES.txt)。
+
+## Building an independent course
+
+A course repository supplies `game.json` (fields `id` and `title`), `course/levels.js`, `course/sources.js`, `i18n/courses/data/`, and its license. The course selects a version of this engine. From the course directory run the following commands after installing it as a dependency.
+
+```sh
+node node_modules/lean4bricks/scripts/fetch-runtime.mjs
+node node_modules/lean4bricks/scripts/build-static.mjs --game .
+```
+
+Deploy the generated `dist/` to a static host. GitHub Pages uses the included same-origin isolation service worker. See [bricks_nng](https://github.com/ai4mathproject/bricks_nng) for a complete course and its Pages workflow.

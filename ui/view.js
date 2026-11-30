@@ -1,0 +1,142 @@
+import { localizeChrome, uiText } from '../i18n/ui.js';
+
+export function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+export function button(text, label = text, className = 'small-action') {
+  const node = element('button', className, text);
+  node.type = 'button';
+  node.setAttribute('aria-label', label);
+  return node;
+}
+
+export function shell(root) {
+  root.classList.add('brick-game');
+  root.innerHTML = `
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="identity"><span class="brand-mark" aria-hidden="true">⊢</span><strong>Lean 积木工作室</strong></div>
+        <div class="nav-actions"><button type="button" data-nav-toggle aria-controls="course-picker" aria-expanded="false" aria-label="关卡菜单：选关、原题和提示编辑">关卡</button>
+          <button type="button" data-map aria-haspopup="dialog">课程地图</button></div>
+        <nav class="course-nav" id="course-picker" aria-label="课程导航"><label>课程 <select data-game aria-label="选择课程"></select></label>
+          <label>世界 <select data-world-select aria-label="选择世界"></select></label>
+          <label>关卡 <select data-level aria-label="选择关卡"></select></label>
+          <label class="language-choice">语言 <select data-language aria-label="界面与课程语言"></select></label></nav>
+      </div>
+    </header>
+    <div class="game-body">
+      <div class="lesson-head">
+        <div class="lesson-copy"><div class="lesson-meta"><span class="eyebrow" data-world></span><span class="count" data-count></span><span class="count" data-course-language hidden></span></div>
+          <h1 data-title></h1><p data-intro></p></div>
+        <div class="lesson-links"><button type="button" data-reference aria-haspopup="dialog">本关参考</button><button type="button" data-source-notes aria-haspopup="dialog" hidden>原作讲义</button><a data-original target="_blank" rel="noopener noreferrer">查看原题<span aria-hidden="true"> ↗</span></a><button type="button" data-edit-hints>编写提示</button></div>
+      </div>
+      <div class="studio">
+        <section class="panel toolbox" data-panel="toolbox" aria-label="积木箱">
+          <div class="panel-title"><span class="panel-icon icon-tool" aria-hidden="true">▦</span><h2>积木箱</h2><span data-tool-hint hidden>有提示</span>
+            <button class="tool-disclosure" data-tool-toggle aria-controls="tool-contents" aria-expanded="true" type="button">展开积木箱</button></div>
+          <div class="tool-groups" id="tool-contents"><div class="tool-preferences">
+          <label class="brick-display-choice">本关匹配辅助 <select data-match-override>
+            <option value="inherit">跟随难度</option><option value="show">显示具体匹配</option><option value="hide">只显示待定参数</option></select></label>
+          <label class="match-filter"><input type="checkbox" data-match-only> 只列当前能匹配的规则</label>
+          <details class="brick-preferences"><summary>难度与积木外观</summary>
+          <label class="brick-display-choice">默认难度 <select data-difficulty>
+            <option value="auto">自动推断</option><option value="easy">Easy</option><option value="hard">Hard / Expert</option></select></label>
+          <label class="brick-display-choice">积木外观 <select data-brick-display>
+            <option value="blocks">只看积木</option><option value="both" selected>积木和 Lean</option><option value="code">只看 Lean</option>
+          </select></label></details></div><div data-palette></div>
+          <div class="custom-head"><h3 class="group-label">我的积木</h3><button type="button" data-make title="将已验证的积木步骤封装成新积木">制作积木</button></div>
+          <div data-custom></div><div data-make-form hidden><label>积木名称<input type="text" data-name maxlength="32" autocomplete="off"></label>
+          <div class="form-actions"><button type="button" data-save-custom>保存</button><button type="button" data-cancel-custom>取消</button></div></div>
+          <p class="tool-note" data-tool-note aria-live="polite"></p><div data-hint="toolbox"></div></div>
+        </section>
+        <section class="panel desk" data-panel="workspace" aria-label="证明工作区">
+          <div class="desk-head"><div class="desk-identity"><div class="panel-title"><span class="panel-icon" aria-hidden="true">▤</span><h2>工作区</h2></div>
+            <div class="mode-switch" role="group" aria-label="输入模式"><button type="button" data-mode="blocks">积木</button><button type="button" data-mode="lines">逐行代码</button><button type="button" data-mode="code">整块代码</button></div></div>
+            <div class="desk-actions"><button type="button" class="undo" data-undo>↶ 撤销</button>
+              <button type="button" class="single-step" data-single hidden>单步回看</button>
+              <button type="button" data-live hidden>回到当前证明</button></div>
+          </div>
+          <div class="workspace-area" tabindex="0" role="region" aria-label="证明画布">
+            <div class="block-view" data-block-view><div class="start-cap">开始证明</div><div data-steps></div></div>
+            <div class="lines-view" data-lines-view hidden></div>
+            <div class="code-view" data-code-view hidden><div class="code-header">
+              <label for="proof-code">题目声明</label><pre class="declaration-header" data-declaration></pre>
+              <textarea id="proof-code" data-code aria-label="整块 Lean 证明" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="在这里输入 tactic，例如 rfl"></textarea></div></div>
+            <div data-hint="workspace"></div>
+          </div>
+        </section>
+        <section class="panel stage" data-panel="stage" aria-label="证明舞台">
+          <div class="panel-title"><span class="panel-icon icon-goal" aria-hidden="true">⊢</span><h2>证明舞台</h2>
+            <div class="stage-actions"><button type="button" class="help" data-help>获取提示</button><button type="button" class="next" data-next hidden>下一关 →</button></div></div>
+          <div class="stage-contents" tabindex="0" role="region" aria-label="目标与条件"><label class="branch-select" data-branch-wrap hidden>选择要查看的目标<select data-branch></select></label>
+          <div class="goal-box"><div class="goal-heading"><h3 data-goal-label>本关要证明</h3><span class="goal-count" data-goal-count hidden></span></div>
+            <div class="goal-formula"><span aria-hidden="true" data-turnstile>⊢</span><pre data-goals></pre></div>
+            <p class="goal-reading" data-goal-reading hidden></p></div>
+          <details class="context-box" data-context-wrap open><summary data-context-label>可以使用的条件和对象</summary><ul class="context-list" data-context></ul></details>
+          <div class="feedback" data-feedback data-state="idle" role="status"><span class="success-seal" data-success-seal aria-hidden="true" hidden>✓</span><strong data-feedback-title></strong><div data-diagnostics></div>
+            <button type="button" data-retry hidden>重试检查</button><button type="button" data-cancel-check hidden>停止检查</button></div>
+          <div data-hint="stage"></div>
+          </div>
+        </section>
+      </div>
+      <p class="save-warning" data-save-warning role="status" hidden>浏览器存储不可用，本次学习记录仅保存在当前页面。</p>
+    </div>`;
+  localizeChrome(root);
+  return selector => root.querySelector(selector);
+}
+
+export function attachDrag(node, data) {
+  node.draggable = true;
+  node.addEventListener('dragstart', event => {
+    event.dataTransfer.effectAllowed = data.kind === 'move' ? 'move' : 'copy';
+    event.dataTransfer.setData('application/x-lean4-brick', JSON.stringify(data));
+  });
+}
+
+export function attachDrop(node, onDrop) {
+  node.addEventListener('dragover', event => {
+    if (!Array.from(event.dataTransfer.types).includes('application/x-lean4-brick')) return;
+    event.preventDefault();
+    node.classList.add('drop-active');
+  });
+  node.addEventListener('dragleave', event => {
+    if (!node.contains(event.relatedTarget)) node.classList.remove('drop-active');
+  });
+  node.addEventListener('drop', event => {
+    event.preventDefault();
+    node.classList.remove('drop-active');
+    let data;
+    try {
+      data = JSON.parse(event.dataTransfer.getData('application/x-lean4-brick'));
+    } catch { return; }
+    onDrop(data);
+  });
+}
+
+export function paintHints(root, rules) {
+  for (const anchor of ['toolbox', 'workspace', 'stage']) {
+    const host = root.querySelector('[data-hint="' + anchor + '"]');
+    const matches = rules.filter(hint => (hint.anchor || 'stage') === anchor);
+    root.querySelector('[data-panel="' + anchor + '"]').classList.toggle('hint-focused', matches.some(hint => hint.kind === 'focus'));
+    host.replaceChildren();
+    for (const hint of matches) {
+      const section = element('div', 'hint-card');
+      section.setAttribute('role', 'note');
+      section.tabIndex = -1;
+      const title = hint.kind === 'focus' ? '提示 · 请看这里' : hint.kind === 'example' ? '提示 · 示例' : '提示';
+      section.append(element('strong', '', uiText(title)));
+      if (hint.kind === 'example') {
+        const pre = element('pre');
+        pre.append(element('code', '', hint.text));
+        section.append(pre);
+      } else {
+        section.append(element('p', '', hint.text));
+      }
+      host.append(section);
+    }
+  }
+}

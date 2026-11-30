@@ -1,0 +1,38 @@
+.brick-game .lean-whole-editor {
+  flex:1; align-self:stretch; display:flex; min-width:0; min-height:12rem;
+  border:1px solid var(--line); border-radius:.5rem; background:var(--panel); color:var(--ink);
+  overflow:hidden;
+}
+.lean-whole-editor .cm-editor { flex:1; min-width:0; min-height:0; }
+.lean-whole-editor .cm-editor.cm-focused { outline:none; }
+.brick-game .lean-whole-editor:focus-within { outline:2px solid var(--leaf); outline-offset:1px; }
+.lean-whole-editor .cm-scroller {
+  overflow:auto; font: .94rem/1.65 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.lean-whole-editor .cm-content { padding:.5rem 0; caret-color:var(--ink); }
+.lean-whole-editor .cm-line { padding-inline:.6rem; }
+.lean-whole-editor .cm-gutters {
+  padding-left:.15rem; background:var(--canvas); color:var(--muted); border-color:var(--line); user-select:none;
+}
+.lean-whole-editor .cm-activeLine, .lean-whole-editor .cm-activeLineGutter { background:var(--pale-leaf); }
+.lean-whole-editor .cm-cursor { border-left-color:var(--ink); }
+.lean-whole-editor .cm-editor .cm-selectionBackground,
+.lean-whole-editor .cm-editor.cm-focused .cm-selectionBackground { background:color-mix(in srgb,var(--leaf) 28%,transparent); }
+.lean-whole-editor .cm-matchingBracket { outline:1px solid var(--leaf); }
+.lean-whole-editor .cm-tooltip { border:1px solid var(--line); background:var(--panel); color:var(--ink); }
+.lean-whole-editor .cm-tooltip-autocomplete ul li[aria-selected] { background:var(--title-bar); color:#fff; }
+.lean-whole-editor .lean-syntax-keyword {color:#714899;font-weight:650;}
+.lean-whole-editor .lean-syntax-tactic {color:#17614c;font-weight:650;}
+.lean-whole-editor .lean-syntax-type {color:#324e99;}
+.lean-whole-editor .lean-syntax-number,.lean-whole-editor .lean-syntax-string {color:#86521f;}
+.lean-whole-editor .lean-syntax-comment {color:var(--muted);font-style:italic;}
+.lean-whole-editor .lean-syntax-operator {color:var(--ink-soft);}
+.lean-whole-editor .cm-line.lean-line-error {background:var(--error-bg);box-shadow:inset 3px 0 var(--failure);}
+.lean-whole-editor .lean-error-range {text-decoration:underline wavy var(--failure);text-underline-offset:.18em;}
+@media(prefers-color-scheme:dark) {
+  .lean-whole-editor .lean-syntax-keyword {color:#d7b3fa;}
+  .lean-whole-editor .lean-syntax-tactic {color:#a1dbb7;}
+  .lean-whole-editor .lean-syntax-type {color:#a9c4ff;}
+  .lean-whole-editor .lean-syntax-number,.lean-whole-editor .lean-syntax-string {color:#f0c18a;}
+}
+@media(pointer:coarse) {.lean-whole-editor .cm-scroller {font-size:16px;}}

@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { branchName, describeContext, goalReading } from '../ui/goal-view.js';
+
+test('reads the outer connective rather than operators inside other subgoals', () => {
+  const ctx = 'P Q R : Prop';
+  assert.match(goalReading('P ∧ Q', ctx), /分别证明 P 和 Q/);
+  assert.match(goalReading('P → Q', ctx), /假设 P 成立，再证明 Q/);
+  assert.match(goalReading('(P ∧ Q) → Q', ctx), /箭头左侧/);
+  assert.match(goalReading('P ↔ Q → R', ctx), /从左边推出右边/);
+  assert.match(goalReading('¬P ∨ Q', ctx), /其中一边/);
+  assert.match(goalReading('¬(P ∨ Q)', ctx), /推出矛盾/);
+  assert.match(goalReading('P → ∃ x, x = x', ctx), /箭头左侧/);
+  assert.match(goalReading('∃ x, x = x'), /具体对象/);
+});
+
+test('distinguishes data, propositions, equalities and unclassified syntax', () => {
+  assert.deepEqual(describeContext('P Q : Prop\nn : ℕ\nhd : 0 + n = n\nh : P → Q\nsucc : ℕ → ℕ')
+    .map(row => row.kind), ['命题', '自然数', '已知条件', '已知条件', '函数']);
+  assert.equal(describeContext('h : P ∧\n  Q')[0].text, 'h : P ∧\n  Q');
+  assert.match(goalReading('Nat → Nat'), /输入/);
+  assert.match(goalReading('a + b = a + b'), /同一个式子/);
+  assert.match(goalReading('a = ?b'), /带问号/);
+  assert.match(goalReading('a ≠ b'), /相等/);
+  assert.equal(goalReading('someUnfamiliarType'), '');
+  assert.equal(goalReading('if h then a = b else False'), '');
+  assert.equal(goalReading('somePredicate <| a = b'), '');
+});
+
+test('uses readable branch names and retains custom or anonymous names', () => {
+  assert.equal(branchName('zero', 0), '零的情形');
+  assert.equal(branchName('left.succ', 1), '左分支 › 后继情形');
+  assert.equal(branchName('custom', 0), 'custom');
+  assert.equal(branchName('', 2), '目标 3');
+});

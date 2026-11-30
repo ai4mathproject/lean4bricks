@@ -1,0 +1,21 @@
+.brick-game .diagnostic-stack { display:grid; gap:.45rem; margin-top:.35rem; min-width:0; }
+.brick-game .proof-diagnostic { padding:.65rem .75rem; overflow-wrap:anywhere; background:var(--error-bg); border-inline-start:3px solid var(--failure); border-radius:0 .5rem .5rem 0; color:var(--ink); }
+.brick-game .diagnostic-system { background:var(--canvas); border-color:var(--muted); }
+.brick-game .diagnostic-head { display:flex; align-items:baseline; flex-wrap:wrap; gap:.25rem .5rem; }
+.brick-game .diagnostic-title { flex:1 1 9em; min-width:0; font-size:.91rem; line-height:1.5; }
+.brick-game .diagnostic-position { padding:.16rem .4rem; font-size:.78rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.brick-game button.diagnostic-position { color:var(--failure); }
+.brick-game .diagnostic-note { color:var(--ink-soft); }
+.brick-game .diagnostic-fields { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:.35rem .65rem; margin:.6rem 0; }
+.brick-game .diagnostic-fields dt { font-size:.81rem; color:var(--ink-soft); }
+.brick-game .diagnostic-fields dd { margin:0; min-width:0; }
+.brick-game .diagnostic-fields code, .brick-game .diagnostic-raw pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.brick-game .diagnostic-raw { margin-top:.35rem; }
+.brick-game .diagnostic-stack summary { width:fit-content; max-width:100%; color:var(--ink-soft); cursor:pointer; font-size:.81rem; }
+.brick-game .diagnostic-raw pre { margin:.4rem 0 0; font-size:.8rem; line-height:1.55; }
+.brick-game .diagnostic-more .proof-diagnostic { margin-top:.35rem; }
+.brick-game .step-error .step-block { outline:2px solid var(--failure); outline-offset:2px; }
+.brick-game .step-error .step-number { color:var(--failure); font-weight:700; }
+@media(pointer:coarse) {
+  .brick-game .diagnostic-stack summary { min-height:44px; align-content:center; }
+}

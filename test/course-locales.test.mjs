@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { levels } from '../course/levels.js';
+import { courseLanguages, loadCourseLocale, localizeLevel, appliesCourseHint } from '../i18n/courses/index.js';
+
+const read = async url => JSON.parse(await readFile(url, 'utf8'));
+const lookup = new Map(levels.map(level => [level.id, level]));
+const lesson = async (id, lang) => localizeLevel(lookup.get(id), await loadCourseLocale(lang, read));
+
+test('every published course locale preserves all 167 theorem environments, IDs and reference solutions', async () => {
+  assert.deepEqual([...courseLanguages].sort(), ['de','en','fr','it','ko','pt-BR','ru','uk','zh']);
+  for (const language of courseLanguages) {
+    const pack = await loadCourseLocale(language, read);
+    assert.equal(Object.keys(pack.structure.levels).length, 167);
+    for (const level of levels) {
+      const localized = localizeLevel(level, pack);
+      assert.ok(localized.originalLesson.title, level.id);
+      assert.ok(localized.originalLesson.worldTitle, level.id);
+      assert.ok(localized.courseTitle);
+      assert.equal(localized.id, level.id);
+      assert.equal(localized.world, level.world);
+      assert.equal(localized.prelude, level.prelude);
+      assert.equal(localized.theoremHeader, level.theoremHeader);
+      assert.equal(localized.fixtures, level.fixtures);
+      assert.equal(localized.blocks, level.blocks);
+      for (const text of [localized.originalLesson.intro, localized.originalLesson.description,
+        ...localized.originalLesson.hints.map(hint => hint.text)]) assert.doesNotMatch(text, /§\d+/);
+    }
+  }
+});
+
+test('per-occurrence PO slots use the local exercise equation even for a shared gettext message', async () => {
+  const a = await lesson('addition-1', 'de'), m = await lesson('multiplication-2', 'de');
+  assert.match(a.originalLesson.description, /Für alle natürlichen Zahlen.*0 \+ n = n/);
+  assert.match(m.originalLesson.description, /Für alle natürlichen Zahlen.*0 \\times m = 0/);
+  assert.doesNotMatch(a.originalLesson.description, /succ/);
+  assert.match((await lesson('tutorial-7','en')).originalLesson.description, /\\operatorname\{succ\}/);
+});
+
+test('Chinese adaptations and untranslated or upstream-published provisional texts are distinguishable', async () => {
+  const chinese = await lesson('tutorial-1','zh-CN');
+  assert.equal(chinese.intro, lookup.get('tutorial-1').intro);
+  assert.match(chinese.originalLesson.title, /rfl/);
+  const russian = await lesson('addition-1','ru');
+  assert.match(russian.originalLesson.description, /натуральных/);
+  assert.ok(russian.originalLesson.reviewFields.includes('description'));
+  const german = await lesson('tutorial-1', 'de');
+  assert.ok(german.originalLesson.fallbackFields.includes('intro'));
+  assert.equal(german.originalLesson.intro, (await lesson('tutorial-1','en')).originalLesson.intro);
+  const logic = await lesson('logic-and-intro-1','fr');
+  assert.equal(logic.courseLocale, 'en');
+  assert.equal(logic.courseFallback, true);
+  assert.equal(logic.title, (await lesson('logic-and-intro-1','en')).title);
+});
+
+test('translated hints retain source position and are eligible only at their reference prefix', async () => {
+  const translated = await lesson('tutorial-2','de');
+  const afterRewrite = translated.hints.find(h => h.sourcePrefix === 'rw [h]');
+  assert.ok(afterRewrite);
+  assert.equal(appliesCourseHint(afterRewrite, ''),false);
+  assert.equal(appliesCourseHint(afterRewrite, 'rw [h]\n'),true);
+  assert.equal(appliesCourseHint(afterRewrite, 'rw [← h]'),false);
+  assert.equal(appliesCourseHint(afterRewrite, 'rw [h]\nrfl'),false);
+  const all = translated.originalLesson.hints;
+  assert.equal(all.length, 3);
+  assert.ok(all[2].hidden && all[2].line > all[0].line);
+  const branch = await lesson('addition-2','en');
+  assert.ok(branch.originalLesson.hints.some(h => /^\s*Branch\b/m.test(h.after)));
+  assert.ok(!branch.hints.some(h => /^\s*Branch\b/m.test(h.sourcePrefix || '')));
+  const nextCase = branch.originalLesson.hints.find(h => h.line === 40);
+  assert.doesNotMatch(nextCase.after, /Branch|induction a|sorry/);
+  const rule = branch.hints.find(h => h.text === nextCase.text);
+  assert.ok(appliesCourseHint(rule, 'induction b with d hd\nrw [add_zero]\nrw [add_zero]\nrfl'));
+  assert.equal(appliesCourseHint(rule, 'induction a with _ _'), false);
+  const distributive = await lesson('multiplication-7', 'en');
+  assert.deepEqual(distributive.originalLesson.hints.map(h => [h.line, h.after]), [[47,''],[50,'']]);
+  assert.ok(distributive.originalLesson.hints.every(h =>
+    distributive.hints.some(rule => rule.text === h.text && appliesCourseHint(rule, ''))));
+});

@@ -1,0 +1,27 @@
+.application-choices {
+  display: grid;
+  gap: .32rem;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink-soft);
+  font-size: .8rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.application-choices [hidden] { display: none !important; }
+.application-actions, .application-named { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.application-choices button, .application-choices select, .application-choices input {
+  min-width: 0; max-width: 100%; font: inherit;
+}
+.application-results, .application-binder, .application-value {
+  border: 1px solid var(--line); border-radius: .4rem; background: var(--panel); color: var(--ink); padding: .28rem .42rem;
+}
+.application-results { width:100%; }
+.application-value { width:10em; }
+.application-schema, .application-detail { white-space:pre-wrap; }
+.application-detail { display:grid; gap:.15rem; }
+.application-detail ul { margin:0; padding-inline-start:1.35rem; }
+.application-detail code { font-size:inherit; }
+.application-status { white-space:pre-wrap; }
+.step-block .application-choices { margin-block-start:.3rem; color:inherit; }
+.step-block .application-choices button { background:var(--panel); color:var(--ink); }

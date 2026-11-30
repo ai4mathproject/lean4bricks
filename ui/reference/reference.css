@@ -1,0 +1,18 @@
+.level-reference {box-sizing:border-box;width:min(50rem,calc(100% - 1.2rem));max-height:calc(100dvh - 1.2rem);padding:0;border:1px solid var(--line);border-radius:1rem;background:var(--panel);color:var(--ink);overflow:hidden;}
+.level-reference[open] {display:flex;flex-direction:column;}
+.level-reference::backdrop {background:#142a2490;}
+.level-reference header {display:flex;align-items:start;justify-content:space-between;gap:1rem;padding:.8rem 1rem;}
+.level-reference header :is(p,h2),.level-reference h3 {margin:0;overflow-wrap:anywhere;}
+.level-reference header p,.level-reference .reference-origin {color:var(--ink-soft);font-size:.85rem;}
+.level-reference header h2 {font-size:1.3rem;}
+.level-reference :is(button,input) {font:inherit;color:inherit;border:1px solid var(--line);border-radius:.45rem;padding:.4rem .65rem;background:var(--panel);}
+.level-reference button,.level-reference summary {cursor:pointer;}
+.level-reference nav {display:flex;gap:.4rem;flex-wrap:wrap;padding:0 1rem .65rem;border-bottom:1px solid var(--line);}
+.level-reference nav [aria-pressed="true"] {background:var(--pale-leaf);border-color:var(--leaf);}
+.reference-body {min-height:0;overflow:auto;padding:.4rem 1rem 1rem;overflow-wrap:anywhere;}
+.reference-body article {padding:.7rem 0;border-bottom:1px solid var(--line);}
+.reference-body pre {margin:.4rem 0;padding:.65rem;background:var(--canvas);white-space:pre-wrap;overflow-wrap:anywhere;}
+.reference-body :is(p,details) {margin:.6rem 0;line-height:1.5;}
+.reference-body input {box-sizing:border-box;width:100%;}
+.reference-body summary,.reference-body a {color:var(--leaf);}
+@media (pointer:coarse) {.level-reference :is(button,summary,input) {min-height:2.75rem;}}

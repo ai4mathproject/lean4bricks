@@ -1,0 +1,17 @@
+.course-notes {width:min(46rem,calc(100% - 1rem));max-height:calc(100dvh - 1rem);box-sizing:border-box;padding:0;border:1px solid var(--line);border-radius:1rem;background:var(--panel);color:var(--ink);overflow:hidden;}
+.course-notes[open] {display:flex;flex-direction:column;}
+.course-notes::backdrop {background:#142a2490;}
+.course-notes header {display:flex;align-items:start;justify-content:space-between;gap:1rem;padding:.9rem 1.15rem;border-bottom:1px solid var(--line);}
+.course-notes header h2,.course-notes header p {margin:0;overflow-wrap:anywhere;}
+.course-notes header p {color:var(--muted);font-size:.85rem;}
+.course-notes header h2 {font-size:1.3rem;}
+.course-notes header button {min-width:2.75rem;min-height:2.75rem;border:1px solid var(--line);border-radius:.5rem;background:var(--panel);color:inherit;font:inherit;cursor:pointer;}
+.course-notes-body {min-height:0;padding:.4rem 1.15rem 1rem;overflow:auto;overflow-wrap:anywhere;line-height:1.55;}
+.course-notes-body details {border-bottom:1px solid var(--line);padding:.45rem 0;}
+.course-notes-body details details {margin-inline-start:.7rem;}
+.course-notes-body summary {color:var(--leaf);cursor:pointer;font-weight:600;}
+.course-notes-body p,.course-notes-body ul,.course-notes-body h4 {margin:.55em 0;}
+.course-notes-body pre {padding:.65em .8em;background:var(--canvas);white-space:pre-wrap;overflow-wrap:anywhere;}
+.course-notes-body a {color:var(--leaf);}
+.course-notes-status {font-size:.75rem;color:var(--ink-soft);font-weight:400;}
+@media (pointer:coarse) { .course-notes-body summary {min-height:2.75rem;align-content:center;} }

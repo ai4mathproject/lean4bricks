@@ -1,0 +1,83 @@
+import { baseEnvironment, buildLessons } from './lesson.js';
+
+// These are definitional properties of the inductive MyNat used by the game.
+// Keep the pedagogical Mathlib spellings for applying a theorem to a hypothesis.
+export const applyAt = [
+  'open Lean Parser Tactic in',
+  'macro (priority := high) "apply " f:term " at " h:ident : tactic =>',
+  '  `(tactic| first',
+  '    | replace $h:ident := ($f) $h:ident',
+  '    | replace $h:ident := ($f) _ $h:ident',
+  '    | replace $h:ident := ($f) _ _ $h:ident',
+  '    | replace $h:ident := ($f) _ _ _ $h:ident',
+  '    | replace $h:ident := by apply $f; exact $h:ident)',
+].join('\n');
+
+export const peanoFacts = [
+  'theorem succ_eq_add_one (a : ℕ) : succ a = a + 1 := by',
+  '  exact Eq.refl _',
+  'theorem succ_inj (a b : ℕ) (h : succ a = succ b) : a = b := MyNat.succ.inj h',
+  'theorem zero_ne_succ (a : ℕ) : (0 : ℕ) ≠ succ a := by',
+  '  intro h; cases h',
+  'theorem succ_ne_zero (a : ℕ) : succ a ≠ (0 : ℕ) := (zero_ne_succ a).symm',
+  applyAt,
+  'open Lean Parser Tactic in',
+  'macro (priority := high) "rw " r:rwRuleSeq " at " h:ident : tactic =>',
+  '  `(tactic| rewrite $r:rwRuleSeq at $h:ident)',
+  'open Lean Parser Tactic in',
+  'macro "nth_rewrite " n:num r:rwRuleSeq " at " h:ident : tactic =>',
+  '  `(tactic| rewrite (occs := .pos [$n]) $r:rwRuleSeq at $h:ident)',
+  'theorem MyNat.gameCases {P : ℕ → Prop} (zero : P 0)',
+  '    (succ : (d : ℕ) → P (MyNat.succ d)) (x : ℕ) : P x :=',
+  '  MyNat.rec zero (fun d _ => succ d) x',
+  'open Lean Parser Tactic in',
+  'macro (priority := high) "cases " n:elimTarget " with " d:binderIdent : tactic =>',
+  '  `(tactic| focus',
+  '    cases $n:elimTarget using MyNat.gameCases',
+  '    rotate_left',
+  '    rename_i $d:binderIdent',
+  '    rotate_left)',
+].join('\n');
+
+const impl = buildLessons({
+  prefix: 'implication', world: '自然数 · 蕴含世界',
+  initial: baseEnvironment + '\n\n' + peanoFacts,
+  available: ['rfl'],
+  lessons: [
+    { file: 'L01exact', sourceTitle: "The `exact` tactic", title: '直接给出证据', bindings: ['x y z : ℕ', 'h1 : x + y = 37', 'h2 : 3 * x + z = 42'], goal: 'x + y = 37',
+      intro: '从已知的两个等式中挑出目标所需的证明。', idea: '逐字比较目标和两条假设的类型。', next: '选择「给出证明」，再选择 h1 或 h2。',
+      steps: ['exact h1'], extra: ['exact h2'], invalid: ['exact h2'], conclusion: '假设本身就是一个可以交给 Lean 的证明。' },
+    { file: 'L02exact2', sourceTitle: "`exact` practice.", title: '在假设里整理等式', bindings: ['x y : ℕ', 'h : 0 + x = 0 + y + 2'], goal: 'x = y + 2',
+      intro: '目标已经很简洁。试着整理假设 h，让它成为所需的证据。', idea: 'zero_add 把 0 + a 化为 a。条件两侧各有一个不同的和。', next: '在「改写」里选择 [zero_add] at h；必要时再做一次。',
+      steps: ['rw [zero_add] at h','rw [zero_add] at h','exact h'], extra: ['rw [zero_add]','exact h'], conclusion: 'at h 指定了要改写的假设。' },
+    { file: 'L03apply', sourceTitle: "The `apply` tactic.", title: '把推理用在已知条件上', bindings: ['x y : ℕ', 'h1 : x = 37', 'h2 : x = 37 → y = 42'], goal: 'y = 42',
+      intro: 'h2 是一条推理规则，h1 为它提供了前提。', idea: '找到蕴含左侧的证据，就能获得右侧的证据。', next: '把 h2 应用到 h1 上，观察 h1 的新类型。',
+      steps: ['apply h2 at h1','exact h1'], extra: ['exact h2','apply h2'], alternatives: ['exact h2 h1'], conclusion: '函数应用 h2 h1 是同一推理的证明项写法。' },
+    { file: 'L04succ_inj', sourceTitle: "succ_inj : the successor function is injective", title: '消去共同的后继', bindings: ['x : ℕ', 'h : x + 1 = 4'], goal: 'x = 3',
+      intro: '如果两个自然数的后继相等，那么这两个数相等。把 h 整理成这个形式。', idea: '把 4 写成 3 的后继，把 x + 1 写成 x 的后继。', next: '在 h 中改写 four_eq_succ_three 和反向的 succ_eq_add_one，然后应用 succ_inj。',
+      steps: ['rw [four_eq_succ_three] at h','rw [← succ_eq_add_one] at h','apply succ_inj at h','exact h'], extra: ['apply succ_inj','rw [succ_eq_add_one] at h'], conclusion: '后继构造子是单射。' },
+    { file: 'L05succ_inj2', sourceTitle: "Arguing backwards", title: '从目标倒推', bindings: ['x : ℕ','h : x + 1 = 4'], goal: 'x = 3',
+      intro: '再做一次同一道题。这次先对目标使用单射定理。', idea: '为了得到 x = 3，可以先证明两边的后继相同。', next: '用「应用推理」选择 succ_inj，再把新目标化成 h 的类型。',
+      steps: ['apply succ_inj','rw [succ_eq_add_one]','rw [← four_eq_succ_three]','exact h'], extra: ['apply succ_inj at h','rw [four_eq_succ_three]'], conclusion: '同一条蕴含既可向前使用，也可从结论倒推。' },
+    { file: 'L06intro', sourceTitle: "intro", title: '引入蕴含的前提', bindings: ['x : ℕ'], goal: 'x = 37 → x = 37',
+      intro: '你要证明的是一条“如果……那么……”的规则。', idea: '把箭头左边的命题暂时当作已知，看看还要证什么。', next: '用 intro h 给新假设起名。',
+      steps: ['intro h','exact h'], conclusion: 'intro 把箭头左侧放入当前分支的假设。' },
+    { file: 'L07intro2', sourceTitle: "intro practice", title: '引入前提后再消去后继', bindings: ['x y : ℕ'], goal: 'x + 1 = y + 1 → x = y',
+      intro: '两个数各加一后相等。证明原来的数也相等。', idea: '引入等式，把两侧的加一都换为后继。', next: '对假设重复反向改写 succ_eq_add_one，再试 succ_inj。',
+      steps: ['intro h','repeat rw [← succ_eq_add_one] at h','apply succ_inj at h','exact h'], extra: ['rw [← succ_eq_add_one] at h','apply succ_inj'], conclusion: '你把后继的单射性用到了加一等式。' },
+    { file: 'L08ne', sourceTitle: "≠", title: '不等与矛盾', bindings: ['x y : ℕ','h1 : x = y','h2 : x ≠ y'], goal: 'False',
+      intro: '条件里同时有相等和不等。目标 False 表示要推出矛盾。', idea: 'x ≠ y 意味着接受 x = y 的证据即可推出 False。', next: '用 h2 处理 h1，看看得到什么。',
+      steps: ['apply h2 at h1','exact h1'], alternatives: ['exact h2 h1'], extra: ['exact h2','apply h2'], conclusion: '否定一个命题就是给出从它到 False 的函数。' },
+    { file: 'L09zero_ne_succ', sourceTitle: "zero_ne_succ", title: '零不等于一', name: 'zero_ne_one', goal: '(0 : ℕ) ≠ 1',
+      intro: '自然数的零与后继是两个不同的构造子。', idea: '先假设 0 = 1。把 1 写成后继，试着推出 False。', next: '在 h 中使用 one_eq_succ_zero，再应用 zero_ne_succ。',
+      steps: ['intro h','rw [one_eq_succ_zero] at h','apply zero_ne_succ at h','exact h'], extra: ['apply succ_inj at h'], conclusion: '这个不等式以后叫作 zero_ne_one。' },
+    { file: 'L10one_ne_zero', sourceTitle: "1 ≠ 0", title: '不等式也能交换方向', name: 'one_ne_zero', goal: '(1 : ℕ) ≠ 0',
+      intro: '上一关得到了 0 ≠ 1。现在交换两端。', idea: '如果等式可以反向，不等式也可以反向。', next: '用 symm 交换目标中的两端，尝试上一关的定理。',
+      steps: ['symm','exact zero_ne_one'], alternatives: ['exact Ne.symm zero_ne_one'], conclusion: '你得到了 one_ne_zero。' },
+    { file: 'L11two_add_two_ne_five', sourceTitle: "2 + 2 ≠ 5", title: '两个二相加不是五', goal: 'succ (succ 0) + succ (succ 0) ≠ succ (succ (succ (succ (succ 0))))',
+      intro: '全部数字都写成了零和后继。把一个错误的等式一步步化成矛盾。', idea: '先展开左边的加法，再把等式两边共同的后继一层层剥掉。', next: '在假设中依次用两次 add_succ 和一次 add_zero，再重复应用 succ_inj。',
+      steps: ['intro h','rw [add_succ] at h','rw [add_succ] at h','rw [add_zero] at h','repeat apply succ_inj at h','apply zero_ne_succ at h','exact h'], extra: ['apply succ_inj at h'], conclusion: '反复消去共同的后继，最终留下了零等于后继的矛盾。' },
+  ],
+});
+export const implicationLevels = impl.levels;
+export const implicationFacts = peanoFacts + '\n\n' + impl.facts;

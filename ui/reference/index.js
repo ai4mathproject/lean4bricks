@@ -1,0 +1,155 @@
+import { activeLocale } from '../../i18n/ui.js';
+import { loadCourseLocale } from '../../i18n/courses/index.js';
+import { renderNotesText } from '../../i18n/courses/notes.js';
+import { facts, inventory } from './catalog.js';
+import { codeExamples, tacticsFor } from './tactics.js';
+
+const chrome = {
+  zh:['本关参考','当前条件','课程定理','策略','代码示例','首次介绍','原作说明','查找定理','本关尚未介绍可调用的课程定理。','这里还没有局部条件。','关闭参考','英文原文','待校对'],
+  en:['Level reference','Local context','Course theorems','Tactics','Code examples','Introduced in','Original notes','Filter theorems','No previously introduced course theorems are available here.','There are no local assumptions here yet.','Close reference','English source','Awaiting review'],
+  de:['Levelreferenz','Lokaler Kontext','Kurssätze','Taktiken','Codebeispiele','Eingeführt in','Originaldokumentation','Sätze suchen','Hier sind noch keine zuvor eingeführten Kurssätze verfügbar.','Es gibt noch keine lokalen Annahmen.','Referenz schließen','Englischer Ausgangstext','Noch ungeprüft'],
+  fr:['Référence du niveau','Contexte local','Théorèmes du cours','Tactiques','Exemples de code','Introduit dans','Notes originales','Filtrer les théorèmes','Aucun théorème du cours déjà introduit ici.','Aucune hypothèse locale pour le moment.','Fermer la référence','Source anglaise','À relire'],
+  it:['Riferimenti del livello','Contesto locale','Teoremi del corso','Tattiche','Esempi di codice','Introdotto in','Note originali','Cerca teoremi','Nessun teorema del corso già introdotto è disponibile qui.','Non ci sono ancora ipotesi locali.','Chiudi','Originale inglese','Da verificare'],
+  ko:['단계 참고 자료','지역 문맥','강좌 정리','전략','코드 예시','처음 등장하는 단계','원본 설명','정리 검색','이 단계에서 앞서 배운 정리가 없습니다.','아직 지역 가정이 없습니다.','참고 자료 닫기','영어 원문','검토 필요'],
+  'pt-BR':['Referência do nível','Contexto local','Teoremas do curso','Táticas','Exemplos de código','Introduzido em','Notas originais','Filtrar teoremas','Nenhum teorema já introduzido está disponível neste nível.','Ainda não há hipóteses locais.','Fechar referência','Original em inglês','Aguardando revisão'],
+  ru:['Справка по уровню','Локальный контекст','Теоремы курса','Тактики','Примеры кода','Впервые на уровне','Исходные заметки','Поиск теорем','Здесь ещё нет введённых теорем курса.','Локальных гипотез пока нет.','Закрыть справку','Английский оригинал','Ожидает проверки'],
+  uk:['Довідка рівня','Локальний контекст','Теореми курсу','Тактики','Приклади коду','Вперше на рівні','Оригінальні пояснення','Пошук теорем','На цьому рівні ще немає вивчених теорем курсу.','Локальних гіпотез поки немає.','Закрити довідку','Англійський оригінал','Очікує перевірки'],
+  es:['Referencia del nivel','Contexto local','Teoremas del curso','Tácticas','Ejemplos de código','Introducido en','Notas originales','Buscar teoremas','Aún no hay teoremas del curso disponibles aquí.','Todavía no hay hipótesis locales.','Cerrar referencia','Original en inglés','Pendiente de revisión'],
+};
+
+// Course context sometimes also describes global facts. Parse the theorem
+// binders for the initial context, and prefer live local declarations after a step.
+function binders(header = '') {
+  const source = header.replace(/^theorem\s+\S+\s*/u, '');
+  const rows = [];
+  let start = 0, depth = 0;
+  for (let i=0; i<source.length; i++) {
+    if (!depth && source[i] === ':') break;
+    if ('({['.includes(source[i])) {
+      if (!depth) start=i+1;
+      depth++;
+    } else if (')}]'.includes(source[i]) && depth && !--depth) rows.push(source.slice(start,i));
+  }
+  return rows;
+}
+
+export function levelReference(level, levels, goal, lang='en', resources) {
+  const game = level.gameId || 'nng';
+  return {
+    context: Array.isArray(goal?.context) ? goal.context : binders(level.theoremHeader),
+    theorems:(inventory[level.id] || []).map(i=>facts[i]),
+    tactics:tacticsFor(level,lang,levels,resources?.structure.references[game].tactics),
+    examples:codeExamples,
+  };
+}
+
+export async function showLevelReference({level, levels, goal, opener}) {
+  const doc = opener?.ownerDocument ?? document;
+  if (doc.querySelector('.level-reference[open]')) return;
+  const lang = activeLocale(), labels = chrome[lang] || chrome.en;
+  const zh = lang === 'zh', game = level.gameId || 'nng';
+  const byId = new Map(levels.map(l=>[l.id,l]));
+  function el(tag, text, cls) {
+    const n = doc.createElement(tag);
+    if (text) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  const dialog=el('dialog',null,'level-reference');
+  dialog.setAttribute('aria-label',labels[0]+' · '+level.title);
+  const head=el('header'), caption=el('div'), close=el('button','×');
+  caption.append(el('p',level.title),el('h2',labels[0])); close.type='button';
+  close.setAttribute('aria-label',labels[10]); head.append(caption,close);
+  const nav=el('nav'), body=el('section',null,'reference-body');
+  nav.setAttribute('aria-label',labels[0]);
+  let resources, active='tactics';
+  function origin(container,id) {
+    const target=byId.get(id);
+    if (!target) return;
+    const url=new URL(doc.URL); url.searchParams.delete('map'); url.searchParams.set('level',id);
+    const link=el('a',labels[5]+' · '+ (target.worldTitle || target.world.split(' · ').at(-1)) +' / '+target.title,'reference-origin');
+    link.href=url.href; container.append(link);
+  }
+  function documentFor(container,kind,name) {
+    if (!resources) {
+      container.dataset.pendingRuleKind=kind;
+      container.dataset.pendingRuleName=name;
+      return;
+    }
+    const key=resources.structure.references[game]?.[kind]?.[name]?.key;
+    if (!key) return;
+    const text=resources.translations[key] || resources.en[key];
+    if (!text) return;
+    const part=el('details'), translated=Boolean(resources.translations[key]);
+    const suffix = resources.review.has(key) ? labels[12] : (!translated && resources.language !== 'en' ? labels[11] : '');
+    part.append(el('summary',labels[6]+(suffix?' · '+suffix:'')));
+    const prose=el('div'); prose.lang=translated ? resources.language : 'en';
+    // Long reference docs are rendered only when the student opens one.
+    part.addEventListener('toggle',()=>{if(part.open&&!prose.hasChildNodes())renderNotesText(prose,text);});
+    part.append(prose); container.append(part);
+  }
+  const tabs = new Map();
+  function render() {
+    const model=levelReference(level,levels,goal,lang,resources);
+    for(const [key,b] of tabs) b.setAttribute('aria-pressed',String(key===active));
+    body.replaceChildren();body.scrollTop=0;
+    if (active==='context') {
+      if (!model.context.length) body.append(el('p',labels[9]));
+      for(const item of model.context) body.append(el('pre',item));
+    } else if (active==='theorems') {
+      if (!model.theorems.length) {body.append(el('p',labels[8]));return;}
+      const input=el('input'), list=el('div');input.type='search';input.placeholder=labels[7];input.setAttribute('aria-label',labels[7]);
+      body.append(input,list);
+      const rows=model.theorems.map(fact=>{
+        const row=el('article');row.append(el('h3',fact.name),el('pre',fact.declaration || fact.signature));
+        origin(row,fact.origin);documentFor(row,'theorems',fact.name);list.append(row);return row;
+      });
+      input.addEventListener('input',()=>rows.forEach((row,i)=>{row.hidden=!model.theorems[i].signature.toLowerCase().includes(input.value.trim().toLowerCase());}));
+    } else if (active==='tactics') {
+      for(const tactic of model.tactics){
+        const row=el('article');row.append(el('h3',tactic.name));
+        const explanation=el('p',tactic.description);explanation.lang=zh?'zh':'en';
+        row.append(explanation,el('pre',tactic.example));origin(row,tactic.origin);
+        documentFor(row,'tactics',tactic.name);body.append(row);
+      }
+    } else {
+      for(const kind of ['calc','grind']) {
+        const group=el('article');group.append(el('h3',kind));
+        const text=kind==='calc' ?
+          (zh?'calc 将推理写成一条链。每一步写明新的右端和依据，_ 表示上一步的右端。':'A calc chain gives a new right-hand side and evidence for each link. The underscore uses the previous right-hand side.') :
+          (zh?'整块或逐行代码中可用 grind。它利用假设进行自动推理，适合尝试简单的等式推论；若未成功，仍可自己分步证明。':'Use grind in either code editor for automated reasoning from the available facts, for example on equalities. If it does not close the goal, continue with explicit proof steps.');
+        const description=el('p',text);description.lang=zh?'zh':'en';group.append(description);
+        for (const example of model.examples.filter(x=>x.kind===kind)) {
+          const part=el('details'), label=el('summary',zh?example.zh:example.en);
+          part.open=kind==='grind' || example===model.examples[0];
+          part.append(label,el('pre',example.header+'\n'+example.body.split('\n').map(s=>'  '+s).join('\n')));
+          group.append(part);
+        }
+        body.append(group);
+      }
+    }
+  }
+  for (const [key,i] of [['context',1],['theorems',2],['tactics',3],['examples',4]]) {
+    const button=el('button',labels[i]);button.type='button';button.addEventListener('click',()=>{active=key;render();});
+    tabs.set(key,button);nav.append(button);
+  }
+  function dismiss() {
+    if(dialog.open && dialog.close)dialog.close(); dialog.remove();
+    if(opener?.isConnected)(opener.closest('[hidden]')? doc.querySelector('[data-nav-toggle]'):opener)?.focus();
+  }
+  close.addEventListener('click',dismiss); dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
+  // The inspected signatures are local; attach fetched documentation to
+  // existing rows so changing tabs or typing in the filter keeps its focus.
+  dialog.append(head,nav,body); doc.body.append(dialog);
+  if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');
+  close.focus();render();
+  try {
+    resources=await loadCourseLocale(level.requestedCourseLocale || lang);
+    if(dialog.isConnected) for(const row of body.querySelectorAll('[data-pending-rule-name]')) {
+      const {pendingRuleKind:kind,pendingRuleName:name}=row.dataset;
+      delete row.dataset.pendingRuleName;
+      delete row.dataset.pendingRuleKind;
+      documentFor(row,kind,name);
+    }
+  } catch { /* The inspected signatures and local fallback descriptions remain available offline. */ }
+}
