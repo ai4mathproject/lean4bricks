@@ -14,4 +14,4 @@ at source ranges; the separate whole-proof check determines course completion.
 
 Hosts such as GitHub Pages can establish cross-origin isolation through the bundled
 [coi-serviceworker v0.1.7](https://github.com/gzuidhof/coi-serviceworker/tree/7b1d2a092d0d2dd2b7270b6f12f13605de26f214).
-It is served under the game's own URL prefix. See LICENSE-coi-serviceworker for the MIT license.
+This copy also falls back to navigation-entry state for the reload guard when session storage is unavailable. It is served under the game's own URL prefix. See LICENSE-coi-serviceworker for the MIT license.

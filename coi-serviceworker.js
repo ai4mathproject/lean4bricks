@@ -60,8 +60,32 @@ if (typeof window === 'undefined') {
 
 } else {
     (() => {
-        const reloadedBySelf = window.sessionStorage.getItem("coiReloadedBySelf");
-        window.sessionStorage.removeItem("coiReloadedBySelf");
+        // Lean4Bricks: keep the one-time reload guard when site storage is disabled.
+        const flags = (() => {
+            try {
+                const store = window.sessionStorage;
+                store.setItem("lean4bricksIsolationProbe", "1");
+                store.removeItem("lean4bricksIsolationProbe");
+                return store;
+            } catch {
+                const history = window.history;
+                const update = (key, value) => {
+                    const state = { ...history.state };
+                    const values = { ...state.lean4bricksIsolation };
+                    if (value === null) delete values[key];
+                    else values[key] = value;
+                    state.lean4bricksIsolation = values;
+                    history.replaceState(state, "");
+                };
+                return {
+                    getItem: key => history.state?.lean4bricksIsolation?.[key] ?? null,
+                    setItem: update,
+                    removeItem: key => update(key, null)
+                };
+            }
+        })();
+        const reloadedBySelf = flags.getItem("coiReloadedBySelf");
+        flags.removeItem("coiReloadedBySelf");
         const coepDegrading = (reloadedBySelf == "coepdegrade");
 
         // You can customize the behavior of this script through a global `coi` variable.
@@ -80,9 +104,9 @@ if (typeof window === 'undefined') {
 
         // Record the failure if the page is served by serviceWorker.
         if (controlling && !window.crossOriginIsolated) {
-            window.sessionStorage.setItem("coiCoepHasFailed", "true");
+            flags.setItem("coiCoepHasFailed", "true");
         }
-        const coepHasFailed = window.sessionStorage.getItem("coiCoepHasFailed");
+        const coepHasFailed = flags.getItem("coiCoepHasFailed");
 
         if (controlling) {
             // Reload only on the first failure.
@@ -97,7 +121,7 @@ if (typeof window === 'undefined') {
             });
             if (reloadToDegrade) {
                 !coi.quiet && console.log("Reloading page to degrade COEP.");
-                window.sessionStorage.setItem("coiReloadedBySelf", "coepdegrade");
+                flags.setItem("coiReloadedBySelf", "coepdegrade");
                 coi.doReload("coepdegrade");
             }
 
@@ -127,14 +151,14 @@ if (typeof window === 'undefined') {
 
                 registration.addEventListener("updatefound", () => {
                     !coi.quiet && console.log("Reloading page to make use of updated COOP/COEP Service Worker.");
-                    window.sessionStorage.setItem("coiReloadedBySelf", "updatefound");
+                    flags.setItem("coiReloadedBySelf", "updatefound");
                     coi.doReload();
                 });
 
                 // If the registration is active, but it's not controlling the page
                 if (registration.active && !n.serviceWorker.controller) {
                     !coi.quiet && console.log("Reloading page to make use of COOP/COEP Service Worker.");
-                    window.sessionStorage.setItem("coiReloadedBySelf", "notcontrolling");
+                    flags.setItem("coiReloadedBySelf", "notcontrolling");
                     coi.doReload();
                 }
             },

@@ -41,7 +41,7 @@ export function shell(root) {
           <div class="tool-groups" id="tool-contents"><div class="tool-preferences">
           <label class="brick-display-choice">本关匹配辅助 <select data-match-override>
             <option value="inherit">跟随难度</option><option value="show">显示具体匹配</option><option value="hide">只显示待定参数</option></select></label>
-          <label class="match-filter"><input type="checkbox" data-match-only> 只列当前能匹配的规则</label>
+          <label class="match-filter"><input type="checkbox" data-match-only> 只列可用的改写和化简规则</label>
           <details class="brick-preferences"><summary>难度与积木外观</summary>
           <label class="brick-display-choice">默认难度 <select data-difficulty>
             <option value="auto">自动推断</option><option value="easy">Easy</option><option value="hard">Hard / Expert</option></select></label>
