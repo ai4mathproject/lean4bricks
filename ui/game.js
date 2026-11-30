@@ -18,7 +18,7 @@ import { matchingDifficulty, normalizeDifficulty, normalizeMatchOverride } from 
 
 const STORAGE_KEY = 'lean4game.natural-number-bricks.v1';
 
-export function mountGame(root, { levels, siteId, checkProof, checkCursor, checkRewriteMatches, checkApplicableRules, checkApplicationMatches, cancelCheck, editHints, showSourceNotes, appliesCourseHint }) {
+export function mountGame(root, { levels, siteId, checkProof, checkCursor, checkRewriteMatches, checkApplicableRules, checkApplicationMatches, cancelCheck, runtimePreparation, editHints, showSourceNotes, appliesCourseHint }) {
   if (!levels?.length) throw new Error('至少需要一关。');
   const storageKey = siteId ? "lean4bricks." + siteId + ".v1" : STORAGE_KEY;
   const $ = shell(root);
@@ -62,6 +62,7 @@ export function mountGame(root, { levels, siteId, checkProof, checkCursor, check
   let canStop = false;
   let composing = false;
   let progressMessage = '';
+  let preparing = false;
   let lastFailureSource = null;
   let cursorOutcome = null;
   let cursorPosition = null;
@@ -845,16 +846,18 @@ export function mountGame(root, { levels, siteId, checkProof, checkCursor, check
     const displayed = cursorOutcome ?? outcome;
     renderGoalStage(root, level, displayed, selectedBranch);
     const problem = currentProblem();
-    const state = phase !== 'idle' ? phase : outcome?.stopped ? 'stopped' : outcome?.failed ? 'unavailable'
-      : problem ? 'open' : outcome?.partial ? 'step' : outcome?.ok ? 'passed' : outcome?.incomplete ? 'incomplete' : 'idle';
+    const state = phase === 'checking' && preparing ? 'preparing' : phase !== 'idle' ? phase : outcome?.stopped ? 'stopped' : outcome?.failed ? 'unavailable'
+      : problem ? 'open' : outcome?.partial ? 'step' : outcome?.ok
+        ? (cursorOutcome && !cursorOutcome.cursorClosed ? 'idle' : 'passed')
+        : outcome?.incomplete ? 'incomplete' : 'idle';
     $('[data-feedback]').dataset.state = state;
     const seal = $('[data-success-seal]');
     seal.hidden = state !== 'passed';
-    seal.textContent = outcome?.completion === 'story' ? '★' : '✓';
+    seal.textContent = outcome?.completion === 'story' ? '★' : '💐';
     $('[data-feedback]').classList.toggle('story-success', state === 'passed' && outcome?.completion === 'story');
-    const titles = { idle:'', waiting:'等待检查…', checking:'Lean 正在检查…', stopped:'已停止检查',
+    const titles = { idle:'', waiting:'等待检查…', preparing:msg('Lean 就绪后会自动检查','Your proof will be checked when Lean is ready'), checking:'Lean 正在检查…', stopped:'已停止检查',
       step: (draft.mode === 'lines' ? msg('回看第 {n} 行','Reviewing line {n}',{n:stepCursor}) : msg('回看第 {n} 步','Reviewing step {n}',{n:stepCursor})),
-      passed:outcome?.completion === 'story' ? '已完成剧情彩蛋' : '整份证明已通过',
+      passed:outcome?.completion === 'story' ? '已完成剧情彩蛋' : '没有剩余目标',
       incomplete:'证明尚在进行', unavailable:'检查暂时不可用', open:'这一步需要调整' };
     $('[data-feedback-title]').textContent = uiText(titles[state]);
     const diagnostics = $('[data-diagnostics]');
@@ -1080,9 +1083,9 @@ export function mountGame(root, { levels, siteId, checkProof, checkCursor, check
   $('[data-map]').addEventListener('click', () => showWorldMap({
     catalog, levels, drafts, lastVisits, index, onSelect: goTo, counter: $('[data-count]'),
   }));
-  $('[data-source-notes]').addEventListener('click', event => showSourceNotes?.(level,event.currentTarget));
-  $('[data-reference]').addEventListener('click', async event => {
-    const opener = event.currentTarget;
+  $('[data-source-notes]').addEventListener('click', () => showSourceNotes?.(level, $('[data-lesson-more]')));
+  $('[data-reference]').addEventListener('click', async () => {
+    const opener = $('[data-lesson-more]');
     const {showLevelReference} = await import('./reference/index.js');
     showLevelReference({level, levels, goal:observedGoal(cursorOutcome ?? outcome, selectedBranch), opener});
   });
@@ -1186,5 +1189,23 @@ export function mountGame(root, { levels, siteId, checkProof, checkCursor, check
   persist();
   scheduleCheck();
   renderAll();
+  runtimePreparation?.observe(info => {
+    const previous = preparing;
+    preparing = !['idle','ready'].includes(info.phase);
+    $('[data-runtime-prep]').hidden = !preparing;
+    if (preparing) {
+      const title = ['starting','assets'].includes(info.phase)
+        ? msg('后台准备 Lean','Preparing Lean in the background')
+        : msg('正在本机初始化 Lean','Initializing Lean on this device');
+      if ($('[data-prep-title]').textContent !== title) $('[data-prep-title]').textContent = title;
+      const bar = $('[data-prep-bar]');
+      if (info.phase === 'assets' && info.totalBytes > 0) {
+        bar.max = info.totalBytes;
+        bar.value = Math.min(info.totalBytes, (info.networkBytes || 0) + (info.cachedBytes || 0));
+      } else bar.removeAttribute('value');
+      $('[data-prep-detail]').textContent = info.message || '';
+    }
+    if (previous !== preparing && phase === 'checking') renderStage();
+  });
   if (requested.get('map') === '1') $('[data-map]').click();
 }

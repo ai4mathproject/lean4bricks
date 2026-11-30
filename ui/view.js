@@ -1,4 +1,4 @@
-import { localizeChrome, uiText } from '../i18n/ui.js';
+import { localizeChrome, msg, uiText } from '../i18n/ui.js';
 
 export function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -20,7 +20,7 @@ export function shell(root) {
     <header class="topbar">
       <div class="topbar-inner">
         <div class="identity"><span class="brand-mark" aria-hidden="true">⊢</span><strong>Lean 积木工作室</strong></div>
-        <div class="nav-actions"><button type="button" data-nav-toggle aria-controls="course-picker" aria-expanded="false" aria-label="关卡菜单：选关、原题和提示编辑">关卡</button>
+        <div class="nav-actions"><button type="button" data-nav-toggle aria-controls="course-picker" aria-expanded="false" aria-label="选择关卡">关卡</button>
           <button type="button" data-map aria-haspopup="dialog">课程地图</button></div>
         <nav class="course-nav" id="course-picker" aria-label="课程导航"><label>课程 <select data-game aria-label="选择课程"></select></label>
           <label>世界 <select data-world-select aria-label="选择世界"></select></label>
@@ -31,8 +31,13 @@ export function shell(root) {
     <div class="game-body">
       <div class="lesson-head">
         <div class="lesson-copy"><div class="lesson-meta"><span class="eyebrow" data-world></span><span class="count" data-count></span><span class="count" data-course-language hidden></span></div>
-          <h1 data-title></h1><p data-intro></p></div>
-        <div class="lesson-links"><button type="button" data-reference aria-haspopup="dialog">本关参考</button><button type="button" data-source-notes aria-haspopup="dialog" hidden>原作讲义</button><a data-original target="_blank" rel="noopener noreferrer">查看原题<span aria-hidden="true"> ↗</span></a><button type="button" data-edit-hints>编写提示</button></div>
+          <h1 data-title></h1><p data-intro></p>
+          <div class="runtime-prep" data-runtime-prep hidden><strong data-prep-title role="status"></strong>
+            <progress data-prep-bar aria-label="${msg('Lean 准备进度','Lean preparation progress')}"></progress>
+            <span data-prep-detail></span></div></div>
+        <details class="lesson-more"><summary data-lesson-more aria-label="${msg('更多关卡操作', 'More level actions')}" title="${msg('更多关卡操作', 'More level actions')}"><span aria-hidden="true">⋯</span></summary>
+          <div class="lesson-actions"><button type="button" data-reference aria-haspopup="dialog">本关参考</button><button type="button" data-source-notes aria-haspopup="dialog" hidden>原作讲义</button><a data-original target="_blank" rel="noopener noreferrer">查看原题<span aria-hidden="true"> ↗</span></a><button type="button" data-edit-hints aria-haspopup="dialog">编写提示</button></div>
+        </details>
       </div>
       <div class="studio">
         <section class="panel toolbox" data-panel="toolbox" aria-label="积木箱">
@@ -61,7 +66,7 @@ export function shell(root) {
               <button type="button" data-live hidden>回到当前证明</button></div>
           </div>
           <div class="workspace-area" tabindex="0" role="region" aria-label="证明画布">
-            <div class="block-view" data-block-view><div class="start-cap">开始证明</div><div data-steps></div></div>
+            <div class="block-view" data-block-view><div data-steps></div></div>
             <div class="lines-view" data-lines-view hidden></div>
             <div class="code-view" data-code-view hidden><div class="code-header">
               <label for="proof-code">题目声明</label><pre class="declaration-header" data-declaration></pre>
@@ -77,7 +82,7 @@ export function shell(root) {
             <div class="goal-formula"><span aria-hidden="true" data-turnstile>⊢</span><pre data-goals></pre></div>
             <p class="goal-reading" data-goal-reading hidden></p></div>
           <details class="context-box" data-context-wrap open><summary data-context-label>可以使用的条件和对象</summary><ul class="context-list" data-context></ul></details>
-          <div class="feedback" data-feedback data-state="idle" role="status"><span class="success-seal" data-success-seal aria-hidden="true" hidden>✓</span><strong data-feedback-title></strong><div data-diagnostics></div>
+          <div class="feedback" data-feedback data-state="idle" role="status"><span class="success-seal" data-success-seal aria-hidden="true" hidden>💐</span><strong data-feedback-title></strong><div data-diagnostics></div>
             <button type="button" data-retry hidden>重试检查</button><button type="button" data-cancel-check hidden>停止检查</button></div>
           <div data-hint="stage"></div>
           </div>

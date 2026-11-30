@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { revealStep } from '../ui/layout.js';
+import { revealStep, setupLessonActions } from '../ui/layout.js';
 
 function canvasAt(scrollTop, top, bottom) {
   const canvas = {
@@ -25,4 +25,38 @@ test('single-step leaves a visible row in place and aligns an oversized brick at
   const tall = canvasAt(2000, 60, 355);
   revealStep(tall.root, 91);
   assert.equal(tall.canvas.scrollTop, 1952);
+});
+
+test('secondary lesson actions close before opening a dialog and restore a visible focus target', () => {
+  const doc = new EventTarget();
+  const details = new EventTarget();
+  const trigger = {focus() { doc.activeElement = trigger; }};
+  const action = {closest: () => action};
+  details.ownerDocument = doc;
+  details.querySelector = () => trigger;
+  details.contains = el => el === trigger || el === action;
+  function open() { details.open = true; details.dispatchEvent(new Event('toggle')); }
+  setupLessonActions(details);
+  open();
+  doc.activeElement = action;
+  const select = new Event('click');
+  Object.defineProperty(select, 'target', {value: action});
+  details.dispatchEvent(select);
+  assert.equal(details.open, false);
+  assert.equal(doc.activeElement, trigger);
+
+  open();
+  const escape = new Event('keydown', {cancelable:true});
+  Object.defineProperty(escape, 'key', {value:'Escape'});
+  details.dispatchEvent(escape);
+  assert.ok(escape.defaultPrevented);
+  assert.equal(details.open, false);
+  assert.equal(doc.activeElement, trigger);
+
+  open();
+  const other = {focus() { doc.activeElement = other; }};
+  other.focus();
+  doc.dispatchEvent(new Event('click'));
+  assert.equal(details.open, false);
+  assert.equal(doc.activeElement, other);
 });

@@ -1,5 +1,39 @@
 import { uiText } from '../i18n/ui.js';
 
+export function setupLessonActions(details) {
+  const doc = details.ownerDocument;
+  const trigger = details.querySelector('summary');
+  function close(restoreFocus) {
+    if (!details.open) return;
+    details.open = false;
+    if (restoreFocus) trigger.focus({preventScroll:true});
+  }
+  // Dialogs that capture the active element must capture the visible summary,
+  // before their own button click handler runs.
+  details.addEventListener('click', event => {
+    if (event.target.closest?.('button,a')) close(true);
+  }, true);
+  details.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && details.open) {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    }
+  });
+  function outside(event) {
+    if (!details.contains(event.target)) close(details.contains(doc.activeElement));
+  }
+  details.addEventListener('toggle', () => {
+    if (details.open) {
+      doc.addEventListener('click', outside);
+      doc.addEventListener('focusin', outside);
+    } else {
+      doc.removeEventListener('click', outside);
+      doc.removeEventListener('focusin', outside);
+    }
+  });
+}
+
 // Move the live panels instead of duplicating selects, textareas or hint regions.
 export function arrangeStudio(root) {
   const find = selector => root.querySelector(selector);
@@ -14,8 +48,7 @@ export function arrangeStudio(root) {
   const toolbox = find('.toolbox');
   const desk = find('.desk');
   const actions = find('.nav-actions');
-  const lessonLinks = find('.lesson-links');
-  const lessonHead = find('.lesson-head');
+  setupLessonActions(find('.lesson-more'));
   let navOpen = false;
   let toolsOpen = false;
   let hasToolHint = false;
@@ -37,7 +70,7 @@ export function arrangeStudio(root) {
     const compact = Boolean(narrow?.matches);
     if (wasNarrow !== compact) {
       if (compact) {
-        navOpen = picker.contains(active) || lessonLinks.contains(active);
+        navOpen = picker.contains(active);
         toolsOpen = tools.contains(active);
       }
       context.open = !compact || context.contains(active);
@@ -51,11 +84,9 @@ export function arrangeStudio(root) {
     }
     if (compact) {
       if (actions.nextElementSibling !== picker) actions.after(picker);
-      if (lessonLinks.parentElement !== picker) picker.append(lessonLinks);
     } else if (picker.nextElementSibling !== actions) {
       actions.before(picker);
     }
-    if (!compact && lessonLinks.parentElement !== lessonHead) lessonHead.append(lessonLinks);
     paint();
     if (!compact && active === navButton) {
       picker.querySelector('select').focus({preventScroll:true});

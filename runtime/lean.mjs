@@ -35,7 +35,7 @@ export function connectChecker(worker, onClosed = () => {}) {
     if (data.type === 'fatal') return close(new Error(describeFailure(data.message)));
     if (data.type === 'progress') {
       if (!warmed) armTimer();
-      for (const item of pending.values()) item.onProgress?.(runtimeMessage(data.message));
+      for (const item of pending.values()) item.onProgress?.(runtimeMessage(data.message, data.detail), data.detail);
     }
     if (data.type !== 'result') return;
     const item = pending.get(data.id);

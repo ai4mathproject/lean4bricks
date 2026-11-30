@@ -2,59 +2,68 @@
 const assets = new URL('../assets/', self.location.href);
 let engine;
 let queue = Promise.resolve();
-let receivedBytes = 0;
-let lastReport = -Infinity;
-let reportedBytes = 0;
-
-function onProgress(message) {
-  self.postMessage({type: 'progress', message});
+function onProgress(message, detail) {
+  detail ??= {phase: message.startsWith('正在导入 Lean 模块') ? 'imports' : 'engine'};
+  self.postMessage({type: 'progress', message, detail});
 }
 
-function reportBytes(force = false) {
-  if (receivedBytes === reportedBytes || (!force && performance.now() - lastReport < 500)) return;
-  lastReport = performance.now();
-  reportedBytes = receivedBytes;
-  const size = receivedBytes < 1048576 ? Math.ceil(receivedBytes / 1024) + ' KiB'
-    : (receivedBytes / 1048576).toFixed(1) + ' MiB';
-  onProgress('正在读取 Lean 资源：' + size);
-}
-
-async function getAsset(name) {
-  const response = await fetch(new URL(name, assets));
-  if (!response.ok) throw new Error('缺少 Lean 资源 ' + name + ' (' + response.status + ')');
-  // Count actual bytes read even when the host has no Content-Length header.
-  const stream = response.body.pipeThrough(new TransformStream({
-    transform(chunk, controller) {
-      receivedBytes += chunk.byteLength;
-      reportBytes();
-      controller.enqueue(chunk);
-    },
-    flush() { reportBytes(true); }
-  }));
-  return new Response(stream);
-}
-
-async function unzip(name) {
-  const response = await getAsset(name);
-  const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+async function unzip(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 async function initialize() {
-  const [{bootEngine}, {digest, fetchOptionalPack, withCoursePacks}] = await Promise.all([
-    import('./engine.mjs'), import('./course-packs.mjs'),
+  const [{bootEngine}, {digest, fetchOptionalPack, withCoursePacks}, {createAssetReader},
+    {glueAsset, wasmAsset, layerAsset, packAssets, runtimeTotals}] = await Promise.all([
+    import('./engine.mjs'), import('./course-packs.mjs'), import('./asset-cache.mjs'), import('./asset-manifest.mjs'),
   ]);
-  onProgress('正在读取 Lean 和基础库…');
-  const [wasm, manifest] = await Promise.all([
-    unzip('lean.wasm.gz'), getAsset('core-layer.json').then(response => response.json())
-  ]);
+  const status = {phase: 'assets', networkBytes: 0, cachedBytes: 0, ...runtimeTotals};
+  const controller = new AbortController();
+  let lastReport = -Infinity;
+  const read = createAssetReader({
+    baseURL: assets, signal: controller.signal,
+    onBytes({networkBytes, cachedBytes}) {
+      status.networkBytes += networkBytes;
+      status.cachedBytes += cachedBytes;
+      if (performance.now() - lastReport >= 200 || status.networkBytes + status.cachedBytes === status.totalBytes) {
+        lastReport = performance.now();
+        onProgress('正在读取 Lean 和基础库…', {...status});
+      }
+    }
+  });
+
+  onProgress('正在读取 Lean 和基础库…', {...status});
+  let wasm, manifest, files;
+  try {
+    // The pinned catalog gives the pack names without waiting for the manifest.
+    [wasm, manifest, files] = await Promise.all([
+      read(wasmAsset).then(unzip),
+      read(layerAsset).then(bytes => JSON.parse(new TextDecoder().decode(bytes))),
+      Promise.all(packAssets.map(async asset => [asset.path, await read(asset)])),
+    ]);
+  } catch (error) {
+    controller.abort();
+    throw error;
+  }
+  onProgress('正在准备 Lean 运行时…', {phase: 'engine'});
+  const compressed = new Map(files);
+  files = null;
   const wasmLocation = URL.createObjectURL(new Blob([wasm], {type: 'application/wasm'}));
   const wasmHash = digest(wasm).catch(() => null);
-  const glueLocation = new URL('lean.js', assets).href;
+  // The pthread helpers must import the same Emscripten glue as their owner.
+  const glueUrl = new URL(glueAsset.path, assets);
+  glueUrl.searchParams.set('sha256', glueAsset.sha256);
+  const glueLocation = glueUrl.href;
   try {
     const engine = await bootEngine({
       manifest, wasmLocation, glueLocation, onProgress,
-      unpack: file => unzip('core-lib/' + file),
+      unpack: file => {
+        const path = 'core-lib/' + file;
+        const bytes = compressed.get(path);
+        if (!bytes) throw new Error('损坏的 Lean 库文件：' + file);
+        compressed.delete(path);
+        return unzip(bytes);
+      },
       loadGlue: module => { self.Module = module; importScripts(glueLocation); }
     });
     return withCoursePacks(engine, {

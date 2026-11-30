@@ -25,6 +25,7 @@ export const english = {
   '难度与积木外观':'Difficulty and display', '默认难度':'Default difficulty',
   '自动推断':'Automatic', '只列可用的改写和化简规则':'Filter rewrite and simp rules by the goal',
   '整份证明已通过':'Proof verified', '已完成剧情彩蛋':'Story complete',
+  '没有剩余目标':['No goals','No Goals'],
   '自反':'Reflexivity', '改写':'Rewrite', '只改写第 2 处':'Rewrite the second occurrence', '数学归纳':'Induction',
   '反复改写':'Repeat rewrite', '读完主线 · 彩蛋':'Finish the story', '给出证明':'Give a proof', '应用推理':'Apply a rule',
   '引入假设':'Introduce a hypothesis', '对称':'Symmetry', '反复应用':'Apply repeatedly', '改写指定位置':'Rewrite an occurrence',

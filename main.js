@@ -1,6 +1,7 @@
 import { levels } from './course/levels.js';
 import { sourceByLevel } from './course/sources.js';
 import { check, dispose } from './runtime/lean.mjs';
+import { prepareRuntime } from './runtime/preparation.mjs';
 import { makeProofChecker } from './proof.js';
 import { editHints, loadHintOverrides } from './author.js';
 import { mountGame } from './ui/game.js';
@@ -11,6 +12,14 @@ let storage;
 try { storage = globalThis.localStorage; } catch { /* Language can still be selected by URL. */ }
 const language = preferredLanguage(location.search, storage, navigator.languages);
 configureUI(language);
+const siteId = document.querySelector('meta[name="lean4bricks-game"]')?.content;
+const stateKey = siteId ? 'lean4bricks.' + siteId + '.v1' : 'lean4game.natural-number-bricks.v1';
+let initialLevel = new URLSearchParams(location.search).get('level');
+if (!initialLevel) {
+  try { initialLevel = JSON.parse(storage?.getItem(stateKey) || '{}').current; } catch { /* Fresh session. */ }
+}
+const runtime = prepareRuntime(check, dispose);
+runtime.warm(levels.find(level => level.id === initialLevel) || levels[0]);
 const app = document.getElementById('app');
 const waiting = setTimeout(() => {
   app.setAttribute('aria-busy','true');
@@ -33,38 +42,39 @@ const playableLevels = levels.map(original => {
 
 let cursorService;
 async function checkCursor(...args) {
-  cursorService ??= import('./ui/cursor-goal.js').then(module => module.makeCursorGoalChecker(check));
+  cursorService ??= import('./ui/cursor-goal.js').then(module => module.makeCursorGoalChecker(runtime.check));
   return (await cursorService)(...args);
 }
 
 let matchService;
 async function checkRewriteMatches(...args) {
-  matchService ??= import('./ui/rewrite-matches.js').then(module => module.makeRewriteMatchChecker(check))
+  matchService ??= import('./ui/rewrite-matches.js').then(module => module.makeRewriteMatchChecker(runtime.check))
     .catch(error => { matchService = undefined; throw error; });
   return (await matchService)(...args);
 }
 
 let applications, ruleFilter;
 async function checkApplicationMatches(...args) {
-  applications ??= import('./ui/application-matches.js').then(m => m.makeApplicationMatchChecker(check))
+  applications ??= import('./ui/application-matches.js').then(m => m.makeApplicationMatchChecker(runtime.check))
     .catch(error => { applications = undefined; throw error; });
   return (await applications)(...args);
 }
 async function checkApplicableRules(...args) {
-  ruleFilter ??= import('./ui/applicable-rules.js').then(m => m.makeApplicableRulesChecker(check))
+  ruleFilter ??= import('./ui/applicable-rules.js').then(m => m.makeApplicableRulesChecker(runtime.check))
     .catch(error => { ruleFilter = undefined; throw error; });
   return (await ruleFilter)(...args);
 }
 
 mountGame(app, {
   levels: playableLevels,
-  siteId: document.querySelector('meta[name="lean4bricks-game"]')?.content,
-  checkProof: makeProofChecker(check),
+  siteId,
+  checkProof: makeProofChecker(runtime.check),
   checkCursor,
   checkRewriteMatches,
   checkApplicationMatches,
   checkApplicableRules,
-  cancelCheck: dispose,
+  cancelCheck: runtime.cancel,
+  runtimePreparation: runtime,
   editHints,
   appliesCourseHint,
   async showSourceNotes(level, button) {
@@ -72,17 +82,3 @@ mountGame(app, {
     showSourceNotes(level, button, language);
   },
 });
-
-// Read the course immediately. Start importing Lean when the player first
-// interacts, so the download can overlap with composing the first proof.
-if (!navigator.connection?.saveData) {
-  const editor = document.getElementById('app');
-  const events = new AbortController();
-  const warm = () => {
-    events.abort();
-    // The checker reports initialization failures when it processes a draft.
-    check('example : True := True.intro').catch(() => {});
-  };
-  editor.addEventListener('pointerdown', warm, { once: true, signal: events.signal });
-  editor.addEventListener('keydown', warm, { once: true, signal: events.signal });
-}
