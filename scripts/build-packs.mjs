@@ -72,7 +72,7 @@ async function build() {
   if (Number(process.versions.node.split('.')[0]) < 24) throw new Error('Building Wasm packs requires Node 24+.');
   await run([join(game, 'scripts/fetch-runtime.mjs')]);
   const { levels } = await import('../course/levels.js');
-  const targets = ['addition-1', 'multiplication-1', 'power-1', 'implication-1',
+  const targets = ['tutorial-1', 'tutorial-2', 'tutorial-3', 'tutorial-5', 'tutorial-8', 'addition-1', 'multiplication-1', 'power-1', 'implication-1',
     'less-or-equal-1', 'advanced-multiplication-1', 'logic-and-intro-1'];
   const scratch = await mkdtemp(join(tmpdir(), 'lean-game-packs-'));
   const out = process.argv[2] === '--out' ? resolve(process.argv[3]) : join(game, 'packs');
@@ -96,14 +96,16 @@ async function build() {
       if (JSON.stringify(scopeCommands) !== JSON.stringify(scope)) {
         throw new Error('Review local scope before exporting updated course ' + id);
       }
-      return {prefix, prefixHash, name, scope, worlds: new Set()};
+      return {prefix, prefixHash, name, scope, worlds: new Set(), levelIds: new Set()};
     }).sort((a, b) => b.prefix.length - a.prefix.length);
     for (const level of levels) {
       const match = candidates.find(c => level.prelude === c.prefix || level.prelude.startsWith(c.prefix + '\n'));
-      if (match) match.worlds.add(level.id.replace(/-\d+$/, ''));
+      if (!match) continue;
+      if (level.id.startsWith('tutorial-')) match.levelIds.add(level.id);
+      else match.worlds.add(level.id.replace(/-\d+$/, ''));
     }
     async function buildOne(candidate) {
-      const {prefix, name, prefixHash, scope, worlds} = candidate;
+      const {prefix, name, prefixHash, scope, worlds, levelIds} = candidate;
       await writeFile(join(scratch, name + '.lean'), 'module\n@[expose] public section\n' + prefix + '\nend\n');
       console.log('Building', name, [...worlds].join(', '));
       await run([script, '--compile', scratch, name]);
@@ -119,7 +121,7 @@ async function build() {
       }
       const zipped = gzipSync(Buffer.concat(parts), { level: 9 });
       await writeFile(join(out, name + '.pack.gz'), zipped);
-      return {name, worlds: [...worlds], prefixLength: prefix.length, prefixHash, scope,
+      return {name, worlds: [...worlds], ...(levelIds.size ? {levelIds:[...levelIds]} : {}), prefixLength: prefix.length, prefixHash, scope,
         entries, compressedHash: sha(zipped)};
     }
     const results = [];

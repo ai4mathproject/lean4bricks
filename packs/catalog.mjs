@@ -223,6 +223,164 @@ export const catalog = {
         }
       ],
       "compressedHash": "a154956bc27f75f38b47fdc9f5620ccf40cb64a0b03ae9c8a786b5f6bc7c8475"
+    },
+    {
+      "name": "BrickPrefix128c40d55632ff2b",
+      "worlds": [],
+      "levelIds": [
+        "tutorial-8"
+      ],
+      "prefixLength": 1312,
+      "prefixHash": "128c40d55632ff2bed1ef58f45a67934cfdfd0b928ce1790181792a899a0e4b8",
+      "scope": [
+        "local notation \"ℕ\" => MyNat",
+        "open MyNat"
+      ],
+      "entries": [
+        {
+          "path": "BrickPrefix128c40d55632ff2b.olean",
+          "offset": 0,
+          "bytes": 83248
+        },
+        {
+          "path": "BrickPrefix128c40d55632ff2b.ir",
+          "offset": 83248,
+          "bytes": 34468
+        },
+        {
+          "path": "BrickPrefix128c40d55632ff2b.ir.sig",
+          "offset": 117716,
+          "bytes": 140
+        }
+      ],
+      "compressedHash": "5ed115e0231db533254cbd7c6f1dd53e29b1267afa298eb918ab36462ca047ca"
+    },
+    {
+      "name": "BrickPrefixa7a4776e51611af4",
+      "worlds": [],
+      "levelIds": [
+        "tutorial-5",
+        "tutorial-6",
+        "tutorial-7"
+      ],
+      "prefixLength": 1255,
+      "prefixHash": "a7a4776e51611af48a669b17c826b0d687fe6f17529ee86f72558b3a4c9abbb1",
+      "scope": [
+        "local notation \"ℕ\" => MyNat",
+        "open MyNat"
+      ],
+      "entries": [
+        {
+          "path": "BrickPrefixa7a4776e51611af4.olean",
+          "offset": 0,
+          "bytes": 82920
+        },
+        {
+          "path": "BrickPrefixa7a4776e51611af4.ir",
+          "offset": 82920,
+          "bytes": 34468
+        },
+        {
+          "path": "BrickPrefixa7a4776e51611af4.ir.sig",
+          "offset": 117388,
+          "bytes": 140
+        }
+      ],
+      "compressedHash": "8ea545d33649b421d863bf64a2d3dac193dc8f7db6df89188cecc40f0bb4df86"
+    },
+    {
+      "name": "BrickPrefix33c473e2f0341d71",
+      "worlds": [],
+      "levelIds": [
+        "tutorial-1"
+      ],
+      "prefixLength": 838,
+      "prefixHash": "33c473e2f0341d71a27c6c53b5e47699c6a7a756acc13874c391ec50b4df485f",
+      "scope": [
+        "local notation \"ℕ\" => MyNat",
+        "open MyNat"
+      ],
+      "entries": [
+        {
+          "path": "BrickPrefix33c473e2f0341d71.olean",
+          "offset": 0,
+          "bytes": 79020
+        },
+        {
+          "path": "BrickPrefix33c473e2f0341d71.ir",
+          "offset": 79020,
+          "bytes": 34468
+        },
+        {
+          "path": "BrickPrefix33c473e2f0341d71.ir.sig",
+          "offset": 113488,
+          "bytes": 140
+        }
+      ],
+      "compressedHash": "fb3f1fb288c7d12b62fd9cd895bec3e6d944d4fdbe53839a6539c871dda19067"
+    },
+    {
+      "name": "BrickPrefix4c93552dd42d5c39",
+      "worlds": [],
+      "levelIds": [
+        "tutorial-3",
+        "tutorial-4"
+      ],
+      "prefixLength": 790,
+      "prefixHash": "4c93552dd42d5c39d2d1a8b8d8061985c68c51f8ad3e4d0fe18d197c6d25f374",
+      "scope": [
+        "local notation \"ℕ\" => MyNat",
+        "open MyNat"
+      ],
+      "entries": [
+        {
+          "path": "BrickPrefix4c93552dd42d5c39.olean",
+          "offset": 0,
+          "bytes": 71924
+        },
+        {
+          "path": "BrickPrefix4c93552dd42d5c39.ir",
+          "offset": 71924,
+          "bytes": 32480
+        },
+        {
+          "path": "BrickPrefix4c93552dd42d5c39.ir.sig",
+          "offset": 104404,
+          "bytes": 140
+        }
+      ],
+      "compressedHash": "d17d60a4f398f8ec47d710f597468998f408fcb53f8fb59dadb4297b3eb6b737"
+    },
+    {
+      "name": "BrickPrefix9f9c7eae469e0c37",
+      "worlds": [],
+      "levelIds": [
+        "tutorial-2"
+      ],
+      "prefixLength": 494,
+      "prefixHash": "9f9c7eae469e0c37993d3e250f8d26cf8e3d3783681372954c5651a8f27d196d",
+      "scope": [
+        "local notation \"ℕ\" => MyNat",
+        "open MyNat"
+      ],
+      "entries": [
+        {
+          "path": "BrickPrefix9f9c7eae469e0c37.olean",
+          "offset": 0,
+          "bytes": 55108
+        },
+        {
+          "path": "BrickPrefix9f9c7eae469e0c37.ir",
+          "offset": 55108,
+          "bytes": 14796
+        },
+        {
+          "path": "BrickPrefix9f9c7eae469e0c37.ir.sig",
+          "offset": 69904,
+          "bytes": 140
+        }
+      ],
+      "compressedHash": "f43350d23b1c5293f5c711ed96c4cb568cc66e1a17377ad459a044a32feb450b"
     }
   ]
 };

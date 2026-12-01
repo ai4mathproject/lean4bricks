@@ -1,3 +1,4 @@
+import { traceImport } from './trace-import.mjs';
 // Source-only deployments can omit the optional pack directory.
 let catalog;
 try { ({catalog} = await import('../packs/catalog.mjs')); }
@@ -12,7 +13,7 @@ export async function digest(bytes) {
 export function coursePack(levelId) {
   if (typeof levelId !== 'string') return null;
   const world = levelId.replace(/-\d+$/, '');
-  return catalog.packs.find(pack => pack.worlds.includes(world)) ?? null;
+  return catalog.packs.find(pack => pack.levelIds?.includes(levelId) || pack.worlds.includes(world)) ?? null;
 }
 
 // An optional asset must not consume the main prover watchdog if a static
@@ -51,12 +52,14 @@ export function withCoursePacks(check, { wasmHash, readPack, onProgress }) {
   let installedName, disabled = false, verifiedPrefix;
   return async (source, {levelId, trustedPreludeLength} = {}) => {
     const pack = coursePack(levelId);
+    const extraImport = source.startsWith(traceImport) ? traceImport : '';
+    const courseSource = source.slice(extraImport.length);
     if (!pack || disabled || (installedName && installedName !== pack.name)
-        || !Number.isSafeInteger(trustedPreludeLength) || trustedPreludeLength > source.length
-        || pack.prefixLength > trustedPreludeLength || source[pack.prefixLength] !== '\n') {
+        || !Number.isSafeInteger(trustedPreludeLength) || trustedPreludeLength > courseSource.length
+        || pack.prefixLength > trustedPreludeLength || courseSource[pack.prefixLength] !== '\n') {
       return check(source);
     }
-    const prefix = source.slice(0, pack.prefixLength);
+    const prefix = courseSource.slice(0, pack.prefixLength);
     try {
       if (prefix !== verifiedPrefix) {
         if (await digest(new TextEncoder().encode(prefix)) !== pack.prefixHash) return check(source);
@@ -76,13 +79,17 @@ export function withCoursePacks(check, { wasmHash, readPack, onProgress }) {
       const header = ['import ' + pack.name, ...pack.scope].join('\n');
       const padding = prefix.split('\n').length - header.split('\n').length;
       if (padding < 0) return check(source);
-      const optimized = header + '\n'.repeat(padding) + source.slice(pack.prefixLength);
+      const optimized = extraImport + header + '\n'.repeat(padding) + courseSource.slice(pack.prefixLength);
       const result = check(optimized);
-      if (result.diagnostics.some(d => d.severity === 'error' && d.line === 1)) {
+      const packImportLine = extraImport ? 2 : 1;
+      if (result.diagnostics.some(d => d.severity === 'error' && d.line === packImportLine)) {
         throw new Error('Lean 无法导入课程包');
       }
       return { ...result, precompiled: pack.name };
     } catch (error) {
+      // A Wasm stack trap can leave the compiler mid-operation. Let the
+      // client discard this worker instead of calling into it again.
+      if (error?.name === 'RangeError' && /stack/i.test(error.message)) throw error;
       disabled = true;
       onProgress('已切换至课程源码：' + (error?.message || error));
       return check(source);

@@ -8,7 +8,7 @@ import {gunzipSync} from 'node:zlib';
 import {connectChecker} from '../runtime/lean.mjs';
 import {courseClient, digest} from '../runtime/course-packs.mjs';
 
-export async function createNodeChecker() {
+export async function createNodeChecker({stackSizeMb} = {}) {
   if (Number(process.versions.node.split('.')[0]) < 24) {
     throw new Error('本地 Lean Wasm 验证需要 Node.js 24 或更新版本，当前为 ' + process.version
       + '。请切换 Node 版本后重新运行测试。静态网页可以照常提供服务。');
@@ -25,7 +25,8 @@ export async function createNodeChecker() {
     const client = courseClient(() => {
       if (closed) throw new Error('Lean checker 已关闭');
       const worker = new Worker(new URL('./lean-node-worker.mjs', import.meta.url), {
-        workerData: {assets, scratch, wasmHash}, execArgv: []
+        workerData: {assets, scratch, wasmHash}, execArgv: [],
+        ...(stackSizeMb === undefined ? {} : {resourceLimits:{stackSizeMb}})
       });
       const exit = new Promise(resolve => worker.once('exit', resolve));
       pendingExits.add(exit);

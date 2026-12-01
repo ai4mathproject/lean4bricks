@@ -1,3 +1,5 @@
+import { tracePack } from './trace-module.mjs';
+
 // Shared by the browser worker and the Node verification harness. Both use the
 // same Emscripten exports and install the same Init files into a private MEMFS.
 export async function bootEngine({manifest, unpack, loadGlue, wasmLocation, glueLocation, onProgress}) {
@@ -6,6 +8,9 @@ export async function bootEngine({manifest, unpack, loadGlue, wasmLocation, glue
     if (bytes.length !== pack.bytes) throw new Error('损坏的 Lean 库文件：' + pack.file);
     return {bytes, entries: pack.entries};
   }));
+  const zipped = Uint8Array.from(atob(tracePack.gzip), ch => ch.charCodeAt(0));
+  const stream = new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'));
+  packs.push({bytes:new Uint8Array(await new Response(stream).arrayBuffer()), entries:tracePack.entries});
   let messages = null;
   let checkedOnce = false;
   let lastImportReport = -Infinity;

@@ -28,7 +28,7 @@ test('only a matching trusted course prefix is imported, preserving diagnostic l
   const p = probe(readLocal);
   const result = await p.run(document.source, metadata);
   assert.equal(result.precompiled, coursePack(level.id).name);
-  assert.match(p.source(), /^import BrickPrefix/);
+  assert.match(p.source(), /^import BrickGoalTrace\nimport BrickPrefix/);
   assert.equal(p.source().split('\n').length, document.source.split('\n').length);
   assert.equal(p.source().slice(p.source().indexOf('theorem brickChallenge')),
     document.source.slice(document.source.indexOf('theorem brickChallenge')));

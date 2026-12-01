@@ -1,3 +1,5 @@
+import { traceImport } from './trace-import.mjs';
+
 // Share background readiness with real proof checks without letting a warm-up
 // report a grade or change the student's proof.
 export function prepareRuntime(compile, dispose) {
@@ -31,7 +33,7 @@ export function prepareRuntime(compile, dispose) {
       notify({phase:'starting'});
       // Start immediately, alongside the course text request. Use the current
       // course pack so that the first submitted proof reuses its environment.
-      void check(level.prelude + '\nexample : True := True.intro\n', {
+      void check(traceImport + level.prelude + '\nexample : True := True.intro\n', {
         levelId:level.id, trustedPreludeLength:level.prelude.length,
       }).catch(() => { /* The student's next check retries and can show the error. */ });
     },

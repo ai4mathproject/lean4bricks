@@ -77,13 +77,18 @@ async function initialize() {
 
 self.onmessage = ({data}) => {
   queue = queue.then(async () => {
+    let operation = 'initialize';
     try {
       engine ??= initialize();
       const check = await engine;
+      operation = 'lean_wasm_compile';
       const result = await check(data.source, data);
       self.postMessage({type: 'result', id: data.id, result});
     } catch (error) {
-      self.postMessage({type: 'fatal', message: String(error?.message || error)});
+      const message = error?.name === 'RangeError' && /stack/i.test(error.message)
+        ? operation + '\n' + String(error.stack || error).split('\n').slice(0, 9).join('\n')
+        : String(error?.message || error);
+      self.postMessage({type: 'fatal', message});
     }
   });
 };
