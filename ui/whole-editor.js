@@ -31,11 +31,11 @@ export function setupWholeEditor(textarea, {onCursor = () => {}} = {}) {
       for (const arg of block.args || []) {
         const value = typeof arg === 'string' ? arg : arg.value;
         for (const [name] of value.matchAll(/[\p{L}_][\p{L}\p{M}\p{N}_'.!?]*/gu)) {
-          words.set(name, {label:name, detail:msg("积木参数", "Block argument")});
+          words.set(name, {label:name, detail:msg("策略参数", "Block argument")});
         }
       }
       const tactic = block.code.match(/^[\p{L}_][\p{L}\p{M}\p{N}_'.!?]*/u)?.[0];
-      if (tactic) words.set(tactic, {label:tactic, detail:msg("本关积木", "Level block"), boost:2});
+      if (tactic) words.set(tactic, {label:tactic, detail:msg("本关策略", "Level block"), boost:2});
     }
     const context = goalStates?.[0]?.context ?? level?.context;
     for (const binding of Array.isArray(context) ? context : []) {

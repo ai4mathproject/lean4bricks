@@ -74,7 +74,7 @@ export function goalReading(target, context = '') {
     case '=':
       if (left === right) return msg("等号两边已经是同一个式子。", "Both sides of the equation are the same expression.");
       if (/[?][\p{L}\p{N}_]/u.test(target)) return msg("问号开头的项还未确定。目标是证明等号两边相等。", "Terms with a question mark are still undetermined. The two sides must be equal.");
-      return msg("需要说明等号两边表示同一个值。", "Show that both sides of the equation have the same value.");
+      return '';
     case '≤': return msg("需要说明左边小于或等于右边。", "Show that the left side is at most the right side.");
     case '≥': return msg("需要说明左边大于或等于右边。", "Show that the left side is at least the right side.");
     case '<': return msg("请证明左边小于右边。", "Show that the left side is strictly smaller.");
@@ -130,17 +130,17 @@ export function renderGoalStage(root, level, result, selected = 0) {
     }));
   }
   branches.value = String(current.index);
-  count.hidden = !active;
+  count.hidden = states.length < 2;
   count.textContent = active ? (result?.beforeError ? msg("当时有 {n} 个目标", "Goals at this point: {n}", {n:states.length}) : msg("剩余 {n} 个目标", "Goals remaining: {n}", {n:states.length})) : '';
   const prefixClosed = Boolean(result?.prefixComplete && !active);
-  const cursor = Number.isInteger(result?.cursorLine) ? msg("光标所在行 · 第 {n} 行", "Cursor at line {n}", {n:result.cursorLine}) : '';
+  const cursor = Number.isInteger(result?.cursorLine) ? msg("第 {n} 行", "Line {n}", {n:result.cursorLine}) : '';
   const cursorClosed = !!result?.cursorClosed;
   const noCursor = !!result?.cursorUnavailable;
   const cursorPending = !!result?.cursorPending;
   let label = msg("本关要证明", "Level goal");
   if (prefixClosed) label = msg("这一步之后", "After this step");
   else if (result?.completion === 'story') label = msg("彩蛋中的命题", "Epilogue statement");
-  else if (result?.ok) label = msg("已证明的命题", "Proved statement");
+  else if (result?.ok) label = msg("已证明", "Proved");
   else if (result?.beforeError && active) label = msg("出错前的目标", "Goal before the error");
   else if (active) label = states.length === 1 && active.name ? msg("还要证明 · {branch}", "To prove · {branch}", {branch:options[0]}) : msg("还要证明", "To prove");
   if (cursor) {

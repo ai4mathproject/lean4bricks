@@ -31,8 +31,8 @@ test('regional UI strings use native labels and an English fallback without alte
     assert.equal(uiText('课程地图'), 'Kurskarte');
     assert.equal(msg('填入 {x}', 'Insert {x}', {x:'h : α → β'}), 'Insert h : α → β');
     configureUI('en');
-    assert.equal(uiText('积木和 Lean'), 'Labels + Lean');
+    assert.equal(uiText('策略和 Lean'), 'Labels + Lean');
     configureUI('zh');
-    assert.equal(uiText('积木和 Lean'), '积木和 Lean');
+    assert.equal(uiText('策略和 Lean'), '策略和 Lean');
   } finally { configureUI('zh'); }
 });

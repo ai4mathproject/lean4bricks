@@ -110,8 +110,8 @@ body { margin:0; }
 .brick-game .custom-head button,.brick-game .form-actions button { font-size:.76rem; padding:.25rem .45rem; }
 .brick-game [data-custom] { display:flex; gap:8px; flex-wrap:wrap; }
 .brick-game button.custom-piece,.brick-game .step-custom { background:var(--custom); border-color:var(--custom-lip); box-shadow:inset 0 -1px 0 var(--custom-lip); }
-.brick-game .custom-empty,.brick-game .tool-note { color:var(--muted); line-height:1.6; font-size:.8rem; }
-.brick-game .tool-note:empty,.brick-game [data-hint]:empty { display:none; }
+.brick-game .tool-note { color:var(--muted); line-height:1.6; font-size:.8rem; }
+.brick-game .tool-note:empty,.brick-game [data-feedback-title]:empty,.brick-game [data-custom]:empty,.brick-game [data-hint]:empty { display:none; }
 .brick-game [data-make-form] { display:grid; gap:8px; }
 .brick-game [data-make-form] label { font-size:.85rem; display:grid; gap:5px; }
 .brick-game [data-name] { width:100%; min-width:0; padding:.4rem; border-radius:5px; border:1px solid var(--line); background:var(--panel); }
@@ -285,3 +285,5 @@ body { margin:0; }
 .brick-game .step-row:has(.branch-heading), .brick-game .pending-branch { margin-top:.6rem; }
 .brick-game .pending-branch { border-inline-start:2px solid var(--detail); padding-inline-start:.45rem; }
 .brick-game .pending-branch[data-waiting] .branch-heading strong { color:var(--muted); }
+
+.brick-game :is(.tactic-help,.new-tactic) a { color:var(--leaf); }

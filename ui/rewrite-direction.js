@@ -1,16 +1,16 @@
 import { activeLocale, msg } from '../i18n/ui.js';
 
 const messages = {
-  zh: { forward: '正向', reverse: '反向', replace: '换成', unknown: '请查看 Lean 改写表达式', goal: '目标', at: '作用于' },
-  en: { forward: 'Forward', reverse: 'Reverse', replace: 'becomes', unknown: 'See the Lean rewrite expression', goal: 'goal', at: 'In' },
-  de: { forward: 'Vorwärts', reverse: 'Rückwärts', replace: 'wird zu', unknown: 'Siehe Lean-Ausdruck', goal: 'Ziel', at: 'In' },
-  es: { forward: 'Directa', reverse: 'Inversa', replace: 'se convierte en', unknown: 'Consulta la expresión de Lean', goal: 'objetivo', at: 'En' },
-  fr: { forward: 'Sens direct', reverse: 'Sens inverse', replace: 'devient', unknown: 'Voir l’expression Lean', goal: 'but', at: 'Dans' },
-  it: { forward: 'Diretta', reverse: 'Inversa', replace: 'diventa', unknown: 'Vedi l’espressione Lean', goal: 'obiettivo', at: 'In' },
-  ko: { forward: '정방향', reverse: '역방향', replace: '대신', unknown: 'Lean 재작성 식을 확인하세요', goal: '목표', at: '적용 위치' },
-  pt: { forward: 'Direta', reverse: 'Inversa', replace: 'passa a', unknown: 'Consulte a expressão Lean', goal: 'objetivo', at: 'Em' },
-  ru: { forward: 'Прямое', reverse: 'Обратное', replace: 'заменяется на', unknown: 'См. выражение Lean', goal: 'цель', at: 'Где:' },
-  uk: { forward: 'Прямий напрям', reverse: 'Зворотний напрям', replace: 'замінюється на', unknown: 'Див. вираз Lean', goal: 'ціль', at: 'Де:' },
+  zh: { replace: '换成', goal: '目标', at: '作用于' },
+  en: { replace: 'becomes', goal: 'goal', at: 'In' },
+  de: { replace: 'wird zu', goal: 'Ziel', at: 'In' },
+  es: { replace: 'se convierte en', goal: 'objetivo', at: 'En' },
+  fr: { replace: 'devient', goal: 'but', at: 'Dans' },
+  it: { replace: 'diventa', goal: 'obiettivo', at: 'In' },
+  ko: { replace: '대신', goal: '목표', at: '적용 위치' },
+  pt: { replace: 'passa a', goal: 'objetivo', at: 'Em' },
+  ru: { replace: 'заменяется на', goal: 'цель', at: 'Где:' },
+  uk: { replace: 'замінюється на', goal: 'ціль', at: 'Де:' },
 };
 
 function words(lang = activeLocale()) {
@@ -160,7 +160,7 @@ export function rewriteOptionLabel(source, level, context, fallback, showSchema 
   if (!rewrite?.rules.length) return fallback;
   const t = words();
   const labels = rewrite.rules.map(({term, reverse, sides}) => {
-    const label = (reverse ? t.reverse : t.forward) + ' · ' + term;
+    const label = reverse ? '← ' + term : term;
     if (!showSchema) return label;
     const [from, to] = sides ?? (reverse ? ['?rhs', '?lhs'] : ['?lhs', '?rhs']);
     return label + ' · ' + from + ' → ' + to;
@@ -202,28 +202,22 @@ export function rewriteMenu(block, presets, level, hard, context) {
 
 export function paintRewrite(host, source, level, context, match = null, difficulty = 'hard') {
   const result = describeRewrite(source, level, context);
-  const wasOpen = host.querySelector?.('details')?.open;
   host.replaceChildren();
-  host.hidden = !result || (difficulty === 'easy' && !match && !result.invalidForward);
+  host.hidden = !result || (!result.rules.length && !result.invalidForward) || (difficulty === 'easy' && !match && !result.invalidForward);
   if (host.hidden) return;
   const doc = host.ownerDocument;
   const lang = (doc.documentElement.lang || 'zh').toLowerCase().split('-')[0];
   const t = words(lang);
   if (!result.rules.length) {
-    host.textContent = result.invalidForward
-      ? msg('正向改写直接写规则名，例如 rw [h]。','For a forward rewrite, write the rule name directly, as in rw [h].') : t.unknown;
+    host.textContent = msg('请写 rw [h]', 'Use rw [h]');
     return;
   }
   for (const {term, reverse, sides} of result.rules) {
     const row = doc.createElement('div');
     row.className = 'rewrite-rule';
-    const label = doc.createElement('span');
-    label.className = 'rewrite-arrow';
-    label.textContent = reverse ? t.reverse : t.forward;
-    row.append(label);
     if (!sides && !match) {
       const rule = doc.createElement('code');
-      rule.textContent = term;
+      rule.textContent = reverse ? '← ' + term : term;
       row.append(rule);
     }
     // When the equation is unknown, name its sides instead of inventing terms.
@@ -245,21 +239,21 @@ export function paintRewrite(host, source, level, context, match = null, difficu
     row.append(detail);
     host.append(row);
   }
-  if (match?.before && match.resultingExpression) {
-    const comparison = doc.createElement('details');
+  if (match?.before && match.resultingExpression && match.before !== match.resultingExpression
+      && (match.before !== match.from || match.resultingExpression !== match.to)) {
+    const comparison = doc.createElement('div');
     comparison.className = 'rewrite-comparison';
-    comparison.open = !!wasOpen;
-    const summary = doc.createElement('summary');
-    summary.textContent = match.location === '⊢' ? msg('比较改写前后的目标', 'Compare the goal before and after')
-      : msg('比较改写前后的假设 {name}', 'Compare hypothesis {name} before and after', {name:match.location});
-    comparison.append(summary);
-    for (const [caption, text] of [[msg('改写前', 'Before'), match.before], [msg('改写后', 'After'), match.resultingExpression]]) {
-      const line = doc.createElement('div'), label = doc.createElement('span'), expression = doc.createElement('code');
-      label.textContent = caption;
-      expression.textContent = text;
-      line.append(label, expression);
-      comparison.append(line);
-    }
+    comparison.setAttribute('role', 'group');
+    comparison.setAttribute('aria-label', match.location === '⊢' ? t.goal : match.location);
+    const before = doc.createElement('code'), after = doc.createElement('code');
+    before.textContent = match.before;
+    after.textContent = match.resultingExpression;
+    before.setAttribute('aria-label', msg('改写前：{value}', 'Before: {value}', {value:match.before}));
+    after.setAttribute('aria-label', msg('改写后：{value}', 'After: {value}', {value:match.resultingExpression}));
+    const arrow = doc.createElement('span');
+    arrow.setAttribute('aria-hidden','true');
+    arrow.textContent = ' ⇒ ';
+    comparison.append(before, arrow, after);
     host.append(comparison);
   }
   if (result.location) {

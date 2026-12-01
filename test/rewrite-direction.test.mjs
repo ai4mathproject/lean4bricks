@@ -7,10 +7,10 @@ const find = id => levels.find(level => level.id === id);
 const goal = find('tutorial-4');
 
 test('the visible arrow always points from the old expression to the replacement', () => {
-  const doc = { documentElement:{lang:'en'}, createElement() {
+  const doc = { documentElement:{lang:'en'}, createElement(tag) {
     return {
-      ownerDocument:doc, children:[], textContent:'',
-      replaceChildren() { this.children = []; }, setAttribute() {},
+      tag, ownerDocument:doc, children:[], textContent:'',
+      replaceChildren() { this.children = []; }, setAttribute(k,v) { this[k]=v; },
       append(...items) { this.children.push(...items); },
     };
   }};
@@ -26,8 +26,9 @@ test('the visible arrow always points from the old expression to the replacement
     from:'a', to:'b', location:'hx', before:'f a = a', resultingExpression:'f b = b',
   }, 'auto');
   const comparison = host.children.find(n => n.className === 'rewrite-comparison');
-  assert.ok(comparison.children[0].textContent.includes('hx'));
-  assert.deepEqual(comparison.children.slice(1).map(line => line.children[1].textContent), ['f a = a', 'f b = b']);
+  assert.equal(comparison.tag,'div');
+  assert.equal(comparison['aria-label'],'hx');
+  assert.deepEqual(comparison.children.map(n => n.textContent), ['f a = a', ' ⇒ ', 'f b = b']);
 });
 
 test('tutorial rewrites display the substitution in application order', () => {

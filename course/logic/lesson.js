@@ -26,7 +26,7 @@ macro "nth_rewrite" n:num rules:rwRuleSeq : tactic =>
 local infixl:85 " ≫ " => fun a b => Function.comp b a`;
 
 const labels = {
-  exact: '提交证据', refine: '搭建证明项', have: '保存中间证据',
+  exact: '恰好就是', refine: '搭建证明项', have: '保存中间证据',
   assumption: '寻找已有证据', intro: '引入假设', apply: '应用规则',
   cases: '拆开证据', constructor: '构造目标', left: '选择左侧', right: '选择右侧',
   contradiction: '从矛盾推出', exfalso: '转为证明假', repeat: '重复操作',

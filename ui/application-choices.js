@@ -121,18 +121,16 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
       .map(a => a.name.replace(/^\?/,'') + ' := ' + a.value);
     if (binding.length) detail.append(el('code','application-bindings',binding.join(' · ')));
     const goals = row.goals || [];
-    detail.append(el('small','', goals.length
-      ? msg('还需证明 {n} 个目标','Remaining goals: {n}',{n:goals.length})
-      : msg('这一步可以完成当前目标。','This step closes the current goal.')));
     if (goals.length) {
       const list = el('ul','application-goals');
       for (const goal of goals) {
         const item = el('li');
-        item.append(el('code','',typeof goal === 'string' ? goal : goal.target));
+        item.append(el('code','','⊢ ' + (typeof goal === 'string' ? goal : goal.target)));
         list.append(item);
       }
       detail.append(list);
     }
+    detail.hidden = !binding.length && !goals.length;
   }
 
   function renderNamed() {
@@ -151,30 +149,22 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
     const term = chosenTerm();
     schemaText.hidden = !hard;
     schemaText.textContent = !hard ? '' : (spec.explicit && spec.selected) || applicationTemplate(spec.block,spec.level);
-    query.hidden = hard && !term;
+    query.hidden = hard ? !term : !problem;
     manual.hidden = !onManual || !hard;
     query.disabled = pending || (!hard && !ready) || (hard && !knownSchema(term,spec.level) && !ready);
     query.setAttribute('aria-expanded',String(opened));
-    query.textContent = opened && !problem ? msg('收起','Collapse')
-      : problem ? msg('重新查询','Retry lookup') : hard ? msg('查看参数声明','Show parameters')
-      : msg('查看可用步骤','Show matching steps');
-    select.hidden = hard || !opened || !rows.length;
+    query.textContent = problem ? msg('重试','Retry') : opened ? msg('收起','Collapse') : msg('参数','Parameters');
+    actions.hidden = query.hidden && manual.hidden;
+    const easy = spec.difficulty === 'easy';
+    const alternatives = rows.some(row => row.tactic !== spec.selected);
+    select.hidden = hard || !ready || (easy ? opened && !pending && !rows.length : !alternatives);
     more.hidden = hard || !opened || nextPage == null;
     more.disabled = pending;
     let message = '';
-    if (pending) message = msg('正在查询 Lean…','Checking with Lean…');
+    if (pending && (hard || easy)) message = msg('匹配中…','Finding matches…');
     else if (problem && opened) message = problem;
     else if (hard && opened && schema) message = schema.type || '';
-    else if (!hard && !ready && (opened || spec.difficulty === 'easy')) message = spec.state === 'closed'
-      ? msg('当前没有待证目标。','There are no open goals.') : msg('正在读取这一步的证明状态。','Waiting for the proof state.');
-    else if (!hard && opened) {
-      if (spec.difficulty === 'auto' && spec.selected) message = rows.length
-        ? msg('Lean 已验证所选步骤。','Lean checked the selected step.')
-        : msg('所选步骤无法匹配当前目标。','The current selection does not match this goal.');
-      else message = rows.length
-        ? msg('候选步骤来自当前假设、本关积木和已学定理。','Choices come from the current context, toolbox and course theorems.')
-        : msg('用当前假设、本关积木和已学定理，都没有找到适用的步骤。','No matching step was found in this context and course toolbox.');
-    }
+    else if (!hard && ready && opened && !pending && !rows.length) message = msg('无匹配步骤','No matching step');
     status.textContent = message; status.hidden = !message;
     const candidates = rows.map(row => {
       const goals = row.goals || [];
@@ -182,12 +172,13 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
         : msg('还剩 {n} 个目标','{n} remaining goal(s)', {n:goals.length});
       return option(row.tactic, row.tactic + ' · ' + effect);
     });
-    const placeholder = option('',msg('请选择一个通过 Lean 验证的步骤','Choose a step verified by Lean'));
+    const placeholder = option('',msg('选择步骤…','Choose a step…'));
     placeholder.disabled = true;
     select.replaceChildren(placeholder,...candidates);
     select.value = rows.some(r => r.tactic === spec.selected) ? spec.selected : '';
     updateDetails(!hard && opened ? rows.find(r => r.tactic === select.value) : null);
     renderNamed();
+    node.hidden = actions.hidden && schemaText.hidden && status.hidden && select.hidden && more.hidden && detail.hidden && named.hidden;
   }
 
   async function inspect(start = 1) {
@@ -205,7 +196,7 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
       const result = await probe(spec.level, spec.prefix, base, {schemaOnly:hard,start,signal:abort.signal});
       if (destroyed || mine !== generation) return;
       if (result?.available === false || !result) {
-        problem = msg('暂时无法读取这一步的匹配结果，请重试。','This information is unavailable here. Try again.');
+        problem = msg('匹配结果暂不可用','Matches unavailable');
       } else if (hard) {
         schema = result.schema;
         if (!schema) problem = msg('暂时无法读取所选规则的声明。','The declaration is unavailable here.');
@@ -219,15 +210,19 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
       }
     } catch {
       if (destroyed || mine !== generation) return;
-      problem = msg('匹配尚未完成，请重试。','The lookup did not finish. Try again.');
+      problem = msg('匹配失败','Lookup failed');
     } finally {
       if (!destroyed && mine === generation) { pending=false; paint(); }
     }
   }
 
+  function inspectOnDemand() {
+    if (spec && !isHard() && !opened && spec.state === 'ready') void inspect();
+  }
+  select.addEventListener('focus',inspectOnDemand);
+  select.addEventListener('pointerdown',inspectOnDemand);
   query.addEventListener('click',() => {
-    if (opened && !problem) {opened=false; paint(); return;}
-    if (!isHard() && rows.length && !problem) {opened=true; paint(); return;}
+    if (isHard() && opened && !problem) {opened=false; paint(); return;}
     void inspect(rows.length && nextPage ? nextPage : 1);
   });
   more.addEventListener('click',() => { if (nextPage != null) void inspect(nextPage); });
@@ -250,7 +245,7 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
     if (tactic && applicationArgument(spec.block,tactic) !== null) onChoice(tactic);
   });
   return {
-    node,
+    node, inspectOnDemand,
     update(next) {
       if (destroyed) return;
       const newKey = JSON.stringify([next.level.id,next.prefix,next.block.code,next.state,next.difficulty,

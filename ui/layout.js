@@ -62,7 +62,7 @@ export function arrangeStudio(root) {
     navButton.setAttribute('aria-expanded', String(!picker.hidden));
     toolButton.setAttribute('aria-expanded', String(!tools.hidden));
     toolButton.textContent = uiText(tools.hidden ? '展开' : '收起');
-    toolButton.setAttribute('aria-label', uiText(tools.hidden ? '展开积木箱' : '收起积木箱'));
+    toolButton.setAttribute('aria-label', uiText(tools.hidden ? '展开工具箱' : '收起工具箱'));
     find('[data-tool-hint]').hidden = !tools.hidden || !hasToolHint;
   }
   function reflow() {

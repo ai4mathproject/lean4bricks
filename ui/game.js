@@ -311,7 +311,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const moving = zone.dataset.moving === 'true';
     zone.hidden = !moving && !canAddBrick();
     const text = moving ? msg('移到最后', 'Move to end')
-      : uiText(draft.steps.length ? '＋ 继续添加积木' : '拖入一块积木，或点选积木箱中的积木');
+      : uiText(draft.steps.length ? '＋ 添加策略' : '点选或拖入策略');
     if (zone.textContent !== text) zone.textContent = text;
   }
   stackCanvas.addEventListener('dragstart', event => {
@@ -576,17 +576,17 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     if (ruleFilter.state !== 'off') {
       const labels = {
         waiting:msg('正在读取当前目标…','Waiting for the current proof state…'),
-        loading:msg('Lean 正在查找适用于当前目标的规则…','Lean is checking which rules match…'),
+        loading:msg('筛选中…','Filtering…'),
         invalid:msg('前面的证明尚未通过。','Check the preceding proof first.'),
-        closed:msg('当前没有待证目标。','There is no open goal.'),
+        closed:'',
         unavailable:msg('暂时无法判断哪些规则适用。','Available rules could not be confirmed.'),
-        done:ruleFilter.uncertain.length ? msg('列表中是已确认适用的规则。其余规则暂时无法判断。','Only confirmed rules are shown; some rules could not be tested.')
-          : ruleFilter.size ? msg('以下规则经 Lean 确认，可用于当前目标。','Only rules Lean confirmed at this goal are shown.')
+        done:ruleFilter.uncertain.length ? msg('部分规则未能检查','Some rules could not be checked')
+          : ruleFilter.size ? ''
           : msg('没有规则能匹配当前目标。','No rules match the current goal.'),
       };
       const note = element('p','rule-filter-status',labels[ruleFilter.state]);
       note.setAttribute('role','status');
-      palette.append(note);
+      if (note.textContent) palette.append(note);
     }
     for (const item of level.blocks) {
       const entry = element('div', 'palette-entry');
@@ -616,7 +616,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       const first = app && mode !== 'auto' ? undefined : args[0];
       const {argument, free} = (useSaved && savedArg) || {argument:first?.value ?? '', free:!!first?.free};
       const label = uiText(item.label);
-      const brick = button('', msg('添加积木：{label}', 'Add block: {label}', {label}), 'piece palette-piece');
+      const brick = button('', msg('添加策略：{label}', 'Add block: {label}', {label}), 'piece palette-piece');
       const trigger = element('span', 'tactic-trigger');
       trigger.append(brick);
       const inlineCode = element('code', 'piece-inline-code');
@@ -647,7 +647,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
         const state = !draft.source.trim() ? 'ready' : !liveOutcome ? 'waiting'
           : liveOutcome.ok ? 'closed' : liveOutcome.incomplete ? 'ready' : 'invalid';
         control.update({level, prefix:draft.source, rule:baseStep()?.text || '', context:paletteContext(), state,
-          selected:requestedChoice, auto:draft.mode === 'blocks'});
+          selected:requestedChoice, auto:draft.mode === 'blocks' && toolTabs.active === 'tactics' && !$('#tool-contents').hidden});
       };
       attachDrag(brick, payload);
       const setAvailable = bindAddButton(brick, trigger, label);
@@ -709,6 +709,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
             palette:true, auto:draft.mode === 'blocks' && toolTabs.active === 'tactics' && !$('#tool-contents').hidden,
             selected:baseStep()?.text, explicit:!!payload.argument});
         }
+        entry.addEventListener('focusin', inspector.inspectOnDemand);
+        entry.addEventListener('pointerdown', inspector.inspectOnDemand);
         refreshApplication = refresh;
         refreshMatches.push(refresh);
         paletteMatches.push(inspector);
@@ -727,14 +729,14 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
           payload.matchFrom = match?.from;
           payload.matchTo = match?.to;
           paintButton();
-        }, true, true, mode, level.courseLibrary?.rewritePractice);
+        }, true, true, mode);
         paletteMatches.push(control);
         refreshMatches.push(updateMatches);
         entry.append(control.node);
       }
       update();
       entry.append(direction, code);
-      appendTacticHelp(entry, guides.get(item.code.split(' ')[0]), activeLocale());
+      appendTacticHelp(entry, guides.get(item.code.split(' ')[0]), activeLocale(), level);
       palette.append(entry);
     }
     const customList = $('[data-custom]');
@@ -743,7 +745,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     customs.forEach((savedCustom, i) => {
       const step = availableCustom(savedCustom, level);
       if (!step) return;
-      const brick = button('', msg('添加我的积木：{name}', 'Add my block: {name}', {name:step.name}), 'piece custom-piece');
+      const brick = button('', msg('添加自定义策略：{name}', 'Add my block: {name}', {name:step.name}), 'piece custom-piece');
       brick.append(element('span','piece-caption',step.name),element('code','piece-inline-code',step.text));
       brick.addEventListener('click', () => addStep(step));
       attachDrag(brick, { kind: 'custom', index: i });
@@ -753,7 +755,6 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       tooltips.bind(trigger, () => ({label:step.name, parts:tooltipForStep(step, paletteContext())}));
       customList.append(trigger);
     });
-    if (!customList.children.length) customList.append(element('p', 'custom-empty', uiText('通关后，可以把这段证明保存为一块积木。')));
     $('[data-make-form]').hidden = !makerOpen;
   }
 
@@ -802,6 +803,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
         tactic => replace(applicationStep(def,tactic)),
         () => askArgument(def,step.argument,label,arg => replace(builtInStep(def,arg,true)),
           () => $('[data-steps]').children[i]?.querySelector('.application-manual')));
+      body.addEventListener('focusin', inspector.inspectOnDemand);
+      body.addEventListener('pointerdown', inspector.inspectOnDemand);
       const prefix = serializeSteps(draft.steps.slice(0,i));
       rowMatches.push({destroy:inspector.destroy, refresh:() => inspector.update({
         level, prefix, block:def, state:phase === 'idle' ? 'ready' : 'waiting',
@@ -979,7 +982,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const titles = { idle:'', waiting:'等待检查…', preparing:msg('Lean 就绪后会自动检查','Your proof will be checked when Lean is ready'), checking:'Lean 正在检查…', stopped:'已停止检查',
       step: (draft.mode === 'lines' ? msg('回看第 {n} 行','Reviewing line {n}',{n:stepCursor}) : msg('回看第 {n} 步','Reviewing step {n}',{n:stepCursor})),
       passed:outcome?.completion === 'story' ? '已完成剧情彩蛋' : '关卡完成！🎉',
-      incomplete:'证明尚在进行', unavailable:'检查暂时不可用', open:'这一步需要调整' };
+      incomplete:'', unavailable:'', open:'' };
+    $('[data-feedback]').hidden = state === 'incomplete';
+    const canSave = !!liveOutcome?.ok && liveOutcome.completion !== 'story';
+    $('[data-make]').hidden = !canSave;
+    $('.custom-head').hidden = !canSave && !$('[data-custom]').childElementCount;
     const title = uiText(titles[state]);
     const feedbackTitle = $('[data-feedback-title]');
     if (feedbackTitle.textContent !== title) feedbackTitle.textContent = title;
@@ -988,7 +995,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       renderDiagnostics(diagnostics, problem, {mode:draft.mode, stepForLine, onLocate:locate});
     } else {
       const text = state === 'passed' ? (outcome.completion === 'story' ? outcome.message : (level.genericConclusion ? '' : level.conclusion))
-        : state === 'checking' ? progressMessage : state === 'step' && outcome?.prefixComplete ? uiText('到这里，已经没有待证目标。') : '';
+        : state === 'checking' ? progressMessage : '';
       if (diagnostics.textContent !== (text || '') || diagnostics.childElementCount) diagnostics.textContent = text || '';
     }
     $('[data-retry]').hidden = phase !== 'idle' || !(outcome?.failed || outcome?.stopped);
@@ -1292,10 +1299,10 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   }, observedGoal(cursorOutcome ?? outcome, selectedBranch)));
   $('[data-make]').addEventListener('click', () => {
     const note = $('[data-tool-note]');
-    if (!liveOutcome?.ok || liveOutcome.completion === 'story') { note.textContent = uiText('只有经 Lean 验证的证明可以保存为积木。'); return; }
+    if (!liveOutcome?.ok || liveOutcome.completion === 'story') { note.textContent = uiText('证明通过后可保存策略。'); return; }
     syncBlocks();
     if (!customParts(draft).every(step => step.kind === 'brick')) {
-      note.textContent = uiText('请用本关积木箱里的积木搭好证明，再保存为新积木。'); return;
+      note.textContent = uiText('请先用本关策略完成证明。'); return;
     }
     makerOpen = true;
     note.textContent = '';
@@ -1304,9 +1311,9 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   });
   $('[data-save-custom]').addEventListener('click', () => {
     const name = $('[data-name]').value.trim();
-    if (!name) { $('[data-tool-note]').textContent = uiText('请为积木命名。'); return; }
+    if (!name) { $('[data-tool-note]').textContent = uiText('请输入策略名称。'); return; }
     if (customs.some(item => item?.name === name)) {
-      $('[data-tool-note]').textContent = uiText('已有同名积木，请换一个名称。'); return;
+      $('[data-tool-note]').textContent = uiText('策略名称已存在。'); return;
     }
     if (!makerOpen || !liveOutcome?.ok) return;
     customs.push({ name, originLevelId: level.id, parts: customParts(draft) });

@@ -11,8 +11,8 @@ const level = levels.find(l => l.id === 'tutorial-6');
 test('easy displays rule names while hard generalizes formerly prefilled examples', () => {
   const rw = level.blocks.find(b => b.id === 'rw');
   const menu = hard => rewriteMenu(rw,choices(rw),level,hard);
-  assert.deepEqual(menu(false).map(o => o.label), ['正向 · add_zero']);
-  assert.deepEqual(menu(true).map(o => o.label), ['正向 · add_zero · ?a + 0 → ?a']);
+  assert.deepEqual(menu(false).map(o => o.label), ['add_zero']);
+  assert.deepEqual(menu(true).map(o => o.label), ['add_zero · ?a + 0 → ?a']);
   assert.equal(menu(true)[0].value, 'add_zero');
 });
 
@@ -25,7 +25,7 @@ function simulatedDocument() {
   }};
 }
 
-test('automatic matching stays collapsed; easy only offers the verified concrete replacements', async t => {
+test('standard position choices load on focus; easy directly lists verified replacements', async t => {
   t.mock.timers.enable({apis:['setTimeout']});
   let calls = 0, observed;
   const matches = ['b','c'].map((x, i) => ({
@@ -38,11 +38,14 @@ test('automatic matching stays collapsed; easy only offers the verified concrete
   const auto = create('auto');
   auto.update(spec); t.mock.timers.tick(150); await Promise.resolve();
   assert.equal(calls,0);
-  assert.ok(!auto.node.children.find(n=>n.tag==='details').open);
+  assert.ok(!auto.node.children.some(n => n.tag === 'details'));
+  const autoSelect = auto.node.children[0].children[0];
+  autoSelect.dispatchEvent(new Event('focus')); t.mock.timers.tick(150); await Promise.resolve();
+  assert.deepEqual(autoSelect.children.map(o => o.value), ['', ...matches.map(m => m.tactic)]);
   auto.destroy();
   const easy = create('easy'); easy.update(spec); t.mock.timers.tick(150); await Promise.resolve();
-  assert.equal(calls,1);
-  const select = easy.node.children.find(n=>n.tag==='label').children[1];
+  assert.equal(calls,2);
+  const select = easy.node.children.find(n=>n.tag==='label').children[0];
   assert.deepEqual(select.children.map(o=>o.value),matches.map(m=>m.tactic));
   assert.ok(select.children.every(o=>!o.textContent.includes('?')));
   assert.ok(select.children[0].textContent.endsWith('b + 0 → b'));
@@ -76,7 +79,7 @@ test('rule filtering clears old options before Lean answers and separates unavai
 test('forward and reverse presets display ordinary labels and insert valid Lean without changing user source', () => {
   const block = {id:'rw', code:'rw [{arg}]', args:['->h', '← h', '→ h', '<-h']};
   const menu = rewriteMenu(block, choices(block), level, true, ['h : a = b']);
-  assert.deepEqual(menu.map(m => m.label), ['正向 · h · a → b', '反向 · h · b → a']);
+  assert.deepEqual(menu.map(m => m.label), ['h · a → b', '← h · b → a']);
   assert.deepEqual(menu.map(m => builtInStep(block, m.value, m.free).text), ['rw [h]', 'rw [← h]']);
   assert.equal(builtInStep(block, '->h').text, 'rw [h]');
   assert.equal(builtInStep(block, '->h', true).text, 'rw [->h]');
@@ -98,4 +101,17 @@ test('automatic and selected occurrences expose the correct complete expression'
   row.update({...spec, selected:match.tactic});
   assert.equal(observed.resultingExpression, 'd = d + 0');
   row.destroy();
+});
+
+test('a placed automatic rewrite with one match shows no position picker or repeated rule name', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const match = {occurrence:1, location:'⊢', from:'y', to:'x + 7', tactic:'rw [h]',
+    auto:true, autoCount:1, instantiatedTerm:'h', assignments:[], autoAfter:'Q', before:'P'};
+  const widget = createMatchControl(simulatedDocument(), async () => ({available:true,matches:[match]}),
+    () => {}, () => {}, true, false, 'auto');
+  widget.update({level, prefix:'', rule:'rw [h]', state:'ready'});
+  t.mock.timers.tick(100); await Promise.resolve();
+  assert.ok(widget.node.hidden);
+  assert.equal(widget.node.children[1].textContent,'');
+  widget.destroy();
 });

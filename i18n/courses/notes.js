@@ -112,7 +112,7 @@ export function renderNotesText(parent, text) {
 }
 
 const currentControls = {
-  zh:'原文沿用原版游戏的按钮名称。在这里，关卡打开后就能开始，编辑后会自动检查。工作区可切换积木、逐行代码和整块代码，本关的策略、定理和定义可直接查阅。',
+  zh:'原文沿用原版游戏的按钮名称。在这里，关卡打开后就能开始，编辑后会自动检查。工作区可切换证明策略、逐行代码和整块代码，本关的策略、定理和定义可直接查阅。',
   en:'The text uses the original game’s control names. This level starts when opened and checks edits automatically. Use the workspace tabs for blocks, line-by-line or full code, and the level’s lists for tactics, theorems and definitions.',
   de:'Der Text nennt die Bedienelemente des Originalspiels. Hier startet das Level direkt und Änderungen werden automatisch geprüft. Im Arbeitsbereich wechselst du zwischen Blöcken, einzelnen Zeilen und vollständigem Code. Taktiken, Sätze und Definitionen findest du in den Listen des Levels.',
   es:'El texto usa los controles del juego original. Aquí el nivel empieza al abrirse y se comprueba al editar. En el área de trabajo puedes alternar entre bloques, líneas y código completo. El nivel incluye listas de tácticas, teoremas y definiciones.',

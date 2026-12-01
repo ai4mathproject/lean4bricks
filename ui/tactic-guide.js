@@ -1,3 +1,4 @@
+import {levelURL} from './catalog.js';
 import {msg} from '../i18n/ui.js';
 import {renderNotesText} from '../i18n/courses/notes.js';
 import {inductionCaseLines} from '../i18n/courses/induction.js';
@@ -44,6 +45,18 @@ function explanation(doc, tactic, lang) {
   return body;
 }
 
+function practiceLink(host, level, tactic) {
+  if (tactic.name !== 'rw') return;
+  const target = level.courseLibrary ? level.courseLibrary.rewritePractice : 'tutorial-5';
+  if (!target || target === level.id) return;
+  const doc = host.ownerDocument;
+  const url = levelURL(doc.URL,target);
+  url.searchParams.set('mode','blocks');
+  const link = line(doc, 'a', msg('改写练习', 'Rewrite practice'));
+  link.href = url.href;
+  host.append(link);
+}
+
 export function renderNewTactics(host, level, guides, lang) {
   const doc = host.ownerDocument;
   host.replaceChildren();
@@ -56,13 +69,14 @@ export function renderNewTactics(host, level, guides, lang) {
     const title = line(doc, 'h3', msg('新策略 · {name}', 'New tactic · {name}', {name:tactic.name}));
     section.append(title, explanation(doc, tactic, lang));
     example(doc, section, tactic);
+    practiceLink(section,level,tactic);
     host.append(section);
     host.hidden = false;
   }
 }
 
-export function appendTacticHelp(entry, tactic, lang) {
-  if (!tactic) return;
+export function appendTacticHelp(entry, tactic, lang, level) {
+  if (!tactic || (level && tactic.firstAppearance === level.id)) return;
   const doc = entry.ownerDocument;
   const details = doc.createElement('details');
   details.className = 'tactic-help';
@@ -70,5 +84,6 @@ export function appendTacticHelp(entry, tactic, lang) {
   const summary = line(doc, 'summary', msg('{name} 怎么用', 'How to use {name}', {name:tactic.name}));
   details.append(summary, explanation(doc, tactic, lang));
   example(doc, details, tactic);
+  if (level) practiceLink(details,level,tactic);
   entry.append(details);
 }

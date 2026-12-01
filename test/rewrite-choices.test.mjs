@@ -73,7 +73,7 @@ test('paging exposes all results and ignores the old A page after A → B → A'
     new Promise(resolve => pending.push({prefix,current,start,resolve}));
   const widget = createMatchControl(doc, lookup, () => {}, () => {}, true);
   const [label,,more] = widget.node.children;
-  const select = label.children[1];
+  const select = label.children[0];
   const spec = prefix => ({level, prefix, rule:'rw [add_zero]', state:'ready'});
   const match = n => ({occurrence:n, tactic:'occurrence ' + n, location:'⊢', from:'A', to:'B', assignments:[]});
   const page = (lo, n, next) => ({available:true, matches:Array.from({length:n},(_,i)=>match(lo+i)), next});
@@ -99,7 +99,7 @@ test('paging exposes all results and ignores the old A page after A → B → A'
   widget.update({...spec('A'), rule:'rw [← add_zero]'}); t.mock.timers.tick(100);
   pending.shift().resolve({available:false, matches:[], reason:'pattern-needs-argument'}); await Promise.resolve();
   assert.equal(select.children[0].textContent,'请先指定参数');
-  assert.match(widget.node.children[1].textContent,/← add_zero b/);
+  assert.equal(widget.node.children[1].textContent,'请指定 add_zero 的参数');
   assert.equal(widget.node.children[1].hidden,false);
   widget.destroy();
 });

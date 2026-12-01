@@ -82,7 +82,7 @@ export function makeProofChecker(compile) {
   }
   return async (level, body, onProgress, { steps, preview = false } = {}) => {
     if (!body.trim()) {
-      return { ok: false, goals: [level.statement], diagnostics: [], message: msg("放入一块积木，或写下第一步证明。", "Add a block or write the first proof step.") };
+      return { ok: false, goals: [level.statement], diagnostics: [], message: msg("选择策略或输入证明。", "Add a block or write the first proof step.") };
     }
     if (cachedLevel !== level) { cachedLevel = level; previews.clear(); }
     const traceable = Array.isArray(steps) && steps.length > 0

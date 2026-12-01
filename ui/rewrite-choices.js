@@ -1,5 +1,4 @@
 import { msg } from '../i18n/ui.js';
-import { levelURL } from './catalog.js';
 import { rewriteRules } from './rewrite-direction.js';
 
 export function canPickRewrite(tactic) {
@@ -61,61 +60,31 @@ export function bindingsText(match) {
 }
 
 function locationText(match) {
-  const location = match.location && match.location !== '⊢' ? match.location : msg('目标', 'Goal');
+  const location = match.location && match.location !== '⊢' ? match.location + ' ' : '';
   const side = match.side === 'left' ? msg('左侧','left side')
     : match.side === 'right' ? msg('右侧','right side') : '';
-  return [location + ' #' + match.occurrence, side].filter(Boolean).join(' · ');
+  return [location + '#' + match.occurrence, side].filter(Boolean).join(' · ');
 }
 
 // A selection belongs to one rule, at one point in one proof. As soon as that
 // changes discard its old query result, even while the previous Wasm call runs.
-export function createMatchControl(doc, lookup, onChoice, onInstance, eager, toolbox = false, difficulty = 'easy', practiceLevel = 'tutorial-5') {
+export function createMatchControl(doc, lookup, onChoice, onInstance, eager, toolbox = false, difficulty = 'easy') {
   const node = doc.createElement('div');
   node.className = 'rewrite-matches';
   const label = doc.createElement('label');
-  const title = doc.createElement('span');
-  title.textContent = msg('匹配位置', 'Match position');
   const select = doc.createElement('select');
   select.className = 'rewrite-match-select';
+  select.setAttribute('aria-label', msg('匹配位置', 'Match position'));
+  select.title = msg('匹配位置', 'Match position');
   const status = doc.createElement('small');
   status.className = 'rewrite-assignment'; status.setAttribute('role', 'status');
   const retry = doc.createElement('button');
   retry.type = 'button'; retry.hidden = true; retry.textContent = msg('重试匹配', 'Retry matching');
   const more = doc.createElement('button');
   more.type = 'button'; more.hidden = true;
-  label.append(title, select); node.append(label, status, more, retry);
-  let brief;
-  if (toolbox) {
-    node.classList.add('palette-matches');
-    brief = doc.createElement('p');
-    node.prepend(brief);
-    const help = doc.createElement('details'), summary = doc.createElement('summary');
-    summary.textContent = msg('rw 怎么用？', 'How does rw work?');
-    const sample = doc.createElement('p');
-    sample.textContent = msg('若 h : A = B，rw [h] 把 A 换成 B，rw [← h] 把 B 换成 A。默认在目标中改写，rw [h] at hx 则改写假设 hx。指定位置可以只替换其中一处。', 'Given h : A = B, rw [h] replaces A with B and rw [← h] replaces B with A. The default location is the goal. Use rw [h] at hx to rewrite hypothesis hx, or select an occurrence to change just that one.');
-    help.append(summary, sample);
-    if (practiceLevel) {
-      const link = doc.createElement('a');
-      const url = levelURL(doc.URL,practiceLevel);
-      url.searchParams.set('mode','blocks');
-      link.href = url.href;
-      link.textContent = msg('练习选择改写位置', 'Practice choosing where to rewrite');
-      help.append(link);
-    }
-    node.append(help);
-  }
+  label.append(select); node.append(label, status, more, retry);
+  if (toolbox) node.classList.add('palette-matches');
   const automatic = difficulty === 'auto';
-  let holder = node, disclosure;
-  if (automatic) {
-    holder = doc.createElement('div');
-    holder.className = 'rewrite-auto';
-    disclosure = doc.createElement('details');
-    const summary = doc.createElement('summary');
-    summary.textContent = msg('指定改写位置…', 'Choose a rewrite occurrence…');
-    if (toolbox) status.textContent = msg('由 Lean 自动匹配。', 'Lean chooses the match.');
-    disclosure.append(summary, node);
-    holder.append(status, disclosure);
-  }
   let key, spec, found, timer, generation = 0, dead = false, visible = eager, paging = false, pageError = false;
   function option(value, text) {
     const opt = doc.createElement('option'); opt.value = value; opt.textContent = text; return opt;
@@ -125,55 +94,52 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
     const matches = found?.matches ?? [];
     const chosen = spec.selected ? matches.find(m => m.tactic === spec.selected)
       : toolbox && !automatic ? matches[0] : matches.find(m => m.auto);
-    const idle = msg('查看此处的匹配', 'Inspect matches here');
     const needsArgument = found?.reason === 'pattern-needs-argument';
     let note = '';
     if (spec.state === 'closed') note = msg('没有待证目标', 'No open goal');
     else if (spec.state === 'waiting') note = msg('正在更新目标…', 'Updating goal…');
     else if (spec.state === 'invalid') note = msg('前面的证明尚未通过', 'Check the preceding proof first');
     else if (found === null) note = msg('正在查找匹配…', 'Finding matches…');
-    else if (!found) note = idle;
+    else if (!found) note = msg('选择位置…','Choose an occurrence…');
     else if (needsArgument) note = msg('请先指定参数', 'Set a rule argument first');
     else if (!found.available) note = msg('此处暂不能列出具体匹配', 'Matches are unavailable here');
     else if (!matches.length) note = msg('没有匹配的式子', 'No match at this point');
-    title.textContent = found?.available && matches.length
-      ? msg('可匹配的位置（{n}）', 'Matches ({n})', {n: matches.length + (found.next ? '+' : '')})
-      : msg('匹配位置', 'Match position');
     const options = [];
     if (automatic) {
-      options.push(option('', msg('Lean 自动匹配','Let Lean choose')));
+      options.push(option('', msg('自动', 'Auto')));
     } else if (!matches.length || (!toolbox && !spec.selected) || (spec.selected && !chosen)) {
       const placeholder = option('', note || (spec.selected
-        ? msg('已指定的位置','Specified occurrence') : msg('选择具体位置…','Choose a specific occurrence…')));
+        ? msg('已指定的位置','Specified occurrence') : msg('选择位置…','Choose an occurrence…')));
       placeholder.disabled = true;
       options.push(placeholder);
     }
     for (const m of matches) options.push(option(m.tactic, locationText(m) + ' · ' + m.from + ' → ' + m.to));
     select.replaceChildren(...options);
-    if (toolbox) select.size = Math.min(6, options.length);
+    if (toolbox && !automatic) select.size = Math.min(6, options.length);
     select.value = chosen && ((!automatic && toolbox) || spec.selected) ? chosen.tactic : '';
     select.disabled = spec.state !== 'ready' || Boolean(found && matches.length === 0);
-    const applied = chosen && !toolbox && (automatic || !spec.selected);
-    status.textContent = applied ? [
-      msg('实际使用：{term}', 'Applied: {term}', {term:chosen.instantiatedTerm || spec.rule}),
+    const singleDefault = matches.length === 1 && !found.next && chosen?.autoCount === 1 && !spec.selected;
+    // Keep a focused control in the tab order until the user has left it.
+    label.hidden = doc.activeElement !== select && (spec.state !== 'ready'
+      || (found && !matches.length) || (singleDefault && (automatic || !toolbox)));
+    const term = rewriteRules(spec.rule).rules[0].term;
+    const instance = chosen?.instantiatedTerm;
+    const count = !spec.selected && chosen?.autoCount > 1
+      ? msg('匹配 {n} 处', '{n} occurrences', {n:chosen.autoCount}) : '';
+    status.textContent = !toolbox && chosen ? [
+      instance && instance !== term ? instance : '',
       automatic ? bindingsText(chosen) : '',
-      (!spec.selected && chosen.autoCount > 1 ? msg('匹配 {n} 处', '{n} occurrences', {n:chosen.autoCount}) : ''),
-    ].filter(Boolean).join(' · ') : automatic && toolbox && !spec.selected
-      ? msg('由 Lean 自动匹配。', 'Lean chooses the match.') : '';
-    if (!matches.length && (found || spec.state === 'closed') && !chosen) status.textContent = note;
-    if (needsArgument) {
-      const rule = rewriteRules(spec.rule).rules[0];
-      const example = rule.term === 'add_zero' ? (rule.reverse ? '← add_zero b' : 'add_zero b') : '';
-      status.textContent = msg('改写规则的这一侧只有一个待定参数。请先用“手动输入参数…”为 {rule} 指定一个值，再选择位置。',
-        'The pattern is an undetermined parameter. Use “Custom argument…” to supply a value for {rule}, then choose an occurrence.', {rule:rule.term});
-      if (example) status.textContent += msg(' 例如，目标中有 b 时可填写 {example}。', ' For example, if b is in scope, enter {example}.', {example});
-    }
+      count,
+    ].filter(Boolean).join(' · ') : '';
+    if (spec.state === 'ready' && found && !matches.length) status.textContent = note;
+    if (needsArgument) status.textContent = msg('请指定 {rule} 的参数', 'Set an argument for {rule}', {rule:term});
     status.hidden = !status.textContent;
     retry.hidden = !(spec.state === 'ready' && found && !found.available && !needsArgument);
     more.hidden = !found?.next;
     more.disabled = paging;
     more.textContent = paging ? msg('正在加载…','Loading…') : pageError
-      ? msg('重试下一页','Retry next page') : msg('列出更多匹配','Show more matches');
+      ? msg('重试下一页','Retry next page') : msg('更多位置','More occurrences');
+    node.hidden = label.hidden && status.hidden && retry.hidden && more.hidden;
     onInstance(chosen ? {...chosen,
       resultingExpression:(spec.selected || toolbox && !automatic) ? chosen.after : chosen.autoAfter,
     } : null);
@@ -215,28 +181,27 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
   select.addEventListener('change', () => onChoice(select.value || null));
   retry.addEventListener('click', () => { found = undefined; request(); });
   more.addEventListener('click', () => { void loadPage(found?.next); });
-  disclosure?.addEventListener('toggle', () => { if (disclosure.open) request(); });
-  const Observer = !toolbox && doc.defaultView?.IntersectionObserver;
-  const observer = !eager && Observer ? new Observer(entries => {
-    if (entries.some(e => e.isIntersecting)) { request(); observer.disconnect(); }
+  // Keep off-screen and hidden palettes cheap. Visible standard-mode menus
+  // can present alternatives directly, without a separate disclosure click.
+  const Observer = doc.defaultView?.IntersectionObserver;
+  const observe = automatic && toolbox || !eager;
+  if (observe) visible = false;
+  const observer = observe && Observer ? new Observer(entries => {
+    visible = entries.some(e => e.isIntersecting);
+    if (visible && spec?.auto !== false && !doc.defaultView?.navigator?.connection?.saveData) request();
   }) : null;
   observer?.observe(node);
   return {
-    node:holder,
+    node,
     update(next) {
       const nextKey = JSON.stringify([next.level.id, next.prefix, next.rule, next.state, next.auto !== false]);
       if (spec && nextKey === key && next.selected === spec.selected) return;
       if (nextKey !== key) { generation++; clearTimeout(timer); timer = undefined; found = undefined; paging = pageError = false; lookup.retire?.(); }
       key = nextKey; spec = next;
-      holder.hidden = !canPickRewrite(spec.rule);
-      if (holder.hidden) { onInstance(null); return; }
-      if (brief) {
-        brief.textContent = msg('选择 {rule} 要改写的位置。箭头从原式指向替换后的式子。',
-          'Choose where to apply {rule}. The arrow points from the original expression to its replacement.',
-          {rule:rewriteRules(spec.rule).rules[0].term});
-      }
+      node.hidden = !canPickRewrite(spec.rule);
+      if (node.hidden) { onInstance(null); return; }
       paint();
-      if (next.auto !== false && visible && (!automatic || !toolbox || disclosure.open)
+      if (next.auto !== false && visible
           && !doc.defaultView?.navigator?.connection?.saveData) request();
     },
     destroy() { dead = true; generation++; clearTimeout(timer); observer?.disconnect(); lookup.retire?.(); },

@@ -25,3 +25,5 @@
 .application-status { white-space:pre-wrap; }
 .step-block .application-choices { margin-block-start:.3rem; color:inherit; }
 .step-block .application-choices button { background:var(--panel); color:var(--ink); }
+
+.brick-game:not([data-brick-display="blocks"]) .application-schema {display:none;}

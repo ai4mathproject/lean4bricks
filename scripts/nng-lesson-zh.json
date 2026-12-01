@@ -1,5 +1,5 @@
 {
-  "nng.intro": "在自然数游戏里，你要从零和后继出发，一步步证明熟悉的算术规律。先试试 `2 + 2 = 4`，再来证明换个顺序相加也一样：`x + y = y + x`。\n\n每关都有一个待证的结论，Lean 把它叫作“目标”。读清目标，再挑积木或写一行 Lean，观察这一步让目标发生了什么变化。",
+  "nng.intro": "在自然数游戏里，你要从零和后继出发，一步步证明熟悉的算术规律。先试试 `2 + 2 = 4`，再来证明换个顺序相加也一样：`x + y = y + x`。\n\n每关都有一个待证的结论，Lean 把它叫作“目标”。读清目标，再选策略或写一行 Lean，观察这一步让目标发生了什么变化。",
   "tutorial.intro": "这一组关卡会带你认识 Lean 的目标、假设和策略。你会先学怎样证明两边相同的等式，再学怎样用已知等式改写目标。到了最后一关，就可以自己证明 `2 + 2 = 4`。",
   "addition.intro": "这一世界的目标之一是证明 `x + y = y + x`。你已经会用 `rw` 改写等式，也会用 `rfl` 证明两边相同的等式。接下来学一个新策略 `induction`，用数学归纳法处理任意自然数。乘法和幂的许多性质也能用这三个策略证明。",
   "multiplication.intro": "怎样算 `37 * x`？看右边的因数。`37 * 0 = 0`。如果已经知道 `37 * d`，再多取一个 37，就得到 `37 * succ d = 37 * d + 37`。\n\n换成任意的 `a`，这两条规则就是：\n\n* `mul_zero a : a * 0 = 0`\n* `mul_succ a d : a * succ d = a * d + a`\n\n你会用它们证明乘法交换律，以及乘法和加法之间的分配律。",
@@ -77,7 +77,7 @@
   "algorithm-7.intro": "怎样判断两个自然数是否相等？\n\n* 两个都是零，回答“相等”。\n* 一个是零、另一个是后继，回答“不相等”。\n* 两个都是后继，就比较它们各自的前一个数。\n\n每个回答都要附上证明。前两种情形已经有 `rfl`、`zero_ne_succ` 和 `succ_ne_zero`。若 `m = n`，用这条等式改写就能证明 `succ m = succ n`。还剩一个方向：若 `a ≠ b`，怎样证明 `succ a ≠ succ b`？",
   "algorithm-8.intro": "下面的程序同时给出判断结果和证明。`isTrue` 带着相等的证明，`isFalse` 带着不相等的证明；两个输入都是后继时，它先去比较前一个数。\n\n```\ninstance instDecidableEq : DecidableEq ℕ\n| 0, 0 => isTrue <| by\n  show 0 = 0\n  rfl\n| succ m, 0 => isFalse <| by\n  show succ m ≠ 0\n  exact succ_ne_zero m\n| 0, succ n => isFalse <| by\n  show 0 ≠ succ n\n  exact zero_ne_succ n\n| succ m, succ n =>\n  match instDecidableEq m n with\n  | isTrue (h : m = n) => isTrue <| by\n    show succ m = succ n\n    rw [h]\n    rfl\n  | isFalse (h : m ≠ n) => isFalse <| by\n    show succ m ≠ succ n\n    exact succ_ne_succ m n h\n```\n\n游戏已经准备好这个判定过程。用 `decide` 就能让 Lean 计算具体的数，再用计算结果证明目标。",
   "algorithm-9.intro": "之前你一步步证明过 `2 + 2 ≠ 5`。现在回到同一个目标，试试刚学的判定方法。",
-  "tutorial-1.hint.1": "等号两边完全一样。放入“自反”积木，或者输入 `rfl`，看看目标会怎样变化。",
+  "tutorial-1.hint.1": "等号两边完全一样。选择「自反」，或者输入 `rfl`，看看目标会怎样变化。",
   "tutorial-2.hint.1": "已知等式左边是 `y`，右边是 `x + 7`。用 `rw [h]` 可以把目标中匹配的 `y` 换成 `x + 7`。",
   "tutorial-2.hint.2": "左边的 `y` 已经换成 `x + 7`。两边相同，本版本的 `rw [h]` 会直接完成这关。",
   "tutorial-3.hint.1": "`two_eq_succ_one` 告诉你 `2 = succ 1`。用它改写目标里的 2。",

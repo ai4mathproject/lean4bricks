@@ -57,7 +57,8 @@ test('the default inspector is opt-in, and Easy offers verified steps with their
   assert.equal(calls.length,0);
   assert.ok(f.select.hidden);
   assert.ok(f.manual.hidden);
-  f.click(f.query); await tick();
+  assert.equal(f.query.hidden,true);
+  f.control.inspectOnDemand(); await tick();
   assert.equal(calls[0].base,'exact and_intro');
   assert.deepEqual(f.select.children.slice(1).map(o=>o.value),['exact and_intro hp hq']);
   f.select.value='exact and_intro hp hq'; f.select.dispatchEvent(new Event('change'));
@@ -118,4 +119,15 @@ test('in Hard a named theorem exposes its declaration on request without queryin
   assert.equal(withNamedArgument('apply','apply Eq.trans (b := n)','Eq.trans','b','t'),null);
   assert.equal(withNamedArgument('apply','apply Eq.trans','Eq.trans','b','x\n  rfl'),null);
   assert.equal(withNamedArgument('apply','apply Eq.trans (a := a) hp','Eq.trans','b','v'),'apply Eq.trans (b := v) (a := a) hp');
+});
+
+test('a standard exact step has no second selector or confirmation when it is already fully specified', async () => {
+  const exact = {id:'exact',label:'恰好就是',code:'exact {arg}',args:['atTwo']};
+  const f = fixture(async () => ({available:true,matches:[{tactic:'exact atTwo',assignments:[],goals:[]}]}),exact,
+    {difficulty:'auto',selected:'exact atTwo',explicit:true});
+  assert.ok(f.query.hidden && f.control.node.hidden);
+  f.control.inspectOnDemand(); await tick();
+  assert.equal(f.status.textContent,'');
+  assert.ok(f.query.hidden && f.select.hidden && f.detail.hidden && f.control.node.hidden);
+  f.control.destroy();
 });

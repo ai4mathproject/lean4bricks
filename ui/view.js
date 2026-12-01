@@ -29,7 +29,7 @@ export function shell(root) {
   root.innerHTML = `
     <header class="topbar">
       <div class="topbar-inner">
-        <div class="identity"><span class="brand-mark" aria-hidden="true">⊢</span><strong>Lean 积木工作室</strong></div>
+        <div class="identity"><span class="brand-mark" aria-hidden="true">⊢</span><strong>Lean 证明工作室</strong></div>
         <div class="nav-actions"><button type="button" data-nav-toggle aria-controls="course-picker" aria-expanded="false" aria-label="选择关卡">关卡</button>
           <button type="button" data-map aria-haspopup="dialog">课程地图</button></div>
         <nav class="course-nav" id="course-picker" aria-label="课程导航"><label>课程 <select data-game aria-label="选择课程"></select></label>
@@ -51,20 +51,20 @@ export function shell(root) {
             <span data-prep-detail></span></div></div>
       </div>
       <div class="studio">
-        <section class="panel toolbox" data-panel="toolbox" aria-label="积木箱">
-          <div class="panel-title tool-tab-head"><div class="tool-tabs" role="tablist" aria-label="${msg('积木箱','Toolbox')}">${tabs}</div><span data-tool-hint hidden>有提示</span>
-            <button class="tool-disclosure" data-tool-toggle aria-controls="tool-contents" aria-expanded="true" type="button">展开积木箱</button></div>
+        <section class="panel toolbox" data-panel="toolbox" aria-label="工具箱">
+          <div class="panel-title tool-tab-head"><div class="tool-tabs" role="tablist" aria-label="${msg('工具箱','Toolbox')}">${tabs}</div><span data-tool-hint hidden>有提示</span>
+            <button class="tool-disclosure" data-tool-toggle aria-controls="tool-contents" aria-expanded="true" type="button">展开工具箱</button></div>
           <div class="tool-groups" id="tool-contents">
           <div class="tool-tactics" data-tool-page="tactics" id="tool-page-tactics" role="tabpanel" aria-labelledby="tool-tab-tactics"><div data-new-tactics hidden></div><div class="tool-preferences">
           ${difficultyBar()}
-          <button type="button" class="tool-settings-toggle" data-tool-settings aria-controls="brick-settings" aria-expanded="false" aria-label="${uiText('积木设置')}" title="${uiText('积木设置')}"><span aria-hidden="true">⚙︎</span></button>
+          <button type="button" class="tool-settings-toggle" data-tool-settings aria-controls="brick-settings" aria-expanded="false" aria-label="${uiText('策略设置')}" title="${uiText('策略设置')}"><span aria-hidden="true">⚙︎</span></button>
           <div class="brick-settings" id="brick-settings" hidden>
             <label class="match-filter" title="${uiText('只显示适用于当前目标的改写和化简规则')}"><input type="checkbox" data-match-only> ${uiText('只显示适用规则')}</label>
-            <label class="brick-display-choice">积木外观 <select data-brick-display>
-              <option value="blocks">只看积木</option><option value="both" selected>积木和 Lean</option><option value="code">只看 Lean</option>
+            <label class="brick-display-choice">显示方式 <select data-brick-display>
+              <option value="blocks">只看策略</option><option value="both" selected>策略和 Lean</option><option value="code">只看代码</option>
             </select></label></div></div><div data-palette></div>
-          <div class="custom-head"><h3 class="group-label">我的积木</h3><button type="button" data-make title="把验证通过的步骤保存为一块新积木">制作积木</button></div>
-          <div data-custom></div><div data-make-form hidden><label>积木名称<input type="text" data-name maxlength="32" autocomplete="off"></label>
+          <div class="custom-head"><h3 class="group-label">我的策略</h3><button type="button" data-make title="保存当前证明步骤">保存策略</button></div>
+          <div data-custom></div><div data-make-form hidden><label>策略名称<input type="text" data-name maxlength="32" autocomplete="off"></label>
           <div class="form-actions"><button type="button" data-save-custom>保存</button><button type="button" data-cancel-custom>取消</button></div></div>
           <p class="tool-note" data-tool-note aria-live="polite"></p><div data-hint="toolbox"></div></div>
           <div data-tool-page="definitions" id="tool-page-definitions" role="tabpanel" aria-labelledby="tool-tab-definitions" hidden></div>
@@ -73,7 +73,7 @@ export function shell(root) {
         </section>
         <section class="panel desk" data-panel="workspace" aria-label="证明工作区">
           <div class="desk-head"><div class="desk-identity"><div class="panel-title"><span class="panel-icon" aria-hidden="true">▤</span><h2>工作区</h2></div>
-            <div class="mode-switch" role="group" aria-label="输入模式"><button type="button" data-mode="blocks">积木</button><button type="button" data-mode="lines">逐行代码</button><button type="button" data-mode="code">整块代码</button></div></div>
+            <div class="mode-switch" role="group" aria-label="输入模式"><button type="button" data-mode="blocks">证明策略</button><button type="button" data-mode="lines">逐行代码</button><button type="button" data-mode="code">整块代码</button></div></div>
             <div class="desk-actions"><button type="button" class="undo" data-undo>↶ 撤销</button>
               <button type="button" class="single-step" data-single hidden>单步回看</button>
               <button type="button" data-live hidden>回到当前证明</button></div>
@@ -90,7 +90,7 @@ export function shell(root) {
         <section class="panel stage" data-panel="stage" aria-label="证明状态">
           <div class="panel-title"><span class="panel-icon icon-goal" aria-hidden="true">⊢</span><h2>证明状态</h2>
             <div class="stage-actions"><button type="button" class="help" data-help>获取提示</button><button type="button" class="next" data-next hidden>下一关 →</button></div></div>
-          <div class="stage-contents" tabindex="0" role="region" aria-label="目标与条件"><label class="branch-select" data-branch-wrap hidden>选择要查看的目标<select data-branch></select></label>
+          <div class="stage-contents" tabindex="0" role="region" aria-label="目标与条件"><label class="branch-select" data-branch-wrap hidden>目标<select data-branch></select></label>
           <div class="goal-box"><div class="goal-heading"><h3 data-goal-label>本关要证明</h3><span class="goal-count" data-goal-count hidden></span></div>
             <div class="goal-formula"><span aria-hidden="true" data-turnstile>⊢</span><pre data-goals></pre></div>
             <p class="goal-reading" data-goal-reading hidden></p></div>

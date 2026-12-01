@@ -5,7 +5,7 @@ import { syncPickerFocus } from './ui/dialog-focus.js';
 
 const fields = {
   trigger: { help: '学生点击「获取提示」', error: 'Lean 报告步骤有误', goal: '当前目标满足条件' },
-  anchor: { stage: '证明状态', workspace: '工作区', toolbox: '积木箱' },
+  anchor: { stage: '证明状态', workspace: '工作区', toolbox: '工具箱' },
   kind: { text: '文字', focus: '高亮并提示', example: '代码示例' },
 };
 

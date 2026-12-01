@@ -13,7 +13,7 @@ const english = {
   '↑ 上移':'↑ Move up', '↓ 下移':'↓ Move down', '删除这条提示':'Remove hint', '恢复默认提示':'Restore course defaults',
   '修改保存在本机':'Changes are saved locally', '取消':'Cancel', '仅用于本次试玩':'Use for this session', '保存并试玩':'Save and try',
   '学生点击「获取提示」':'The student requests help', 'Lean 报告步骤有误':'Lean rejects a step', '当前目标满足条件':'The current goal matches',
-  '证明状态':'Proof state', '工作区':'Workspace', '积木箱':'Toolbox', '文字':'Text', '高亮并提示':'Highlight and hint', '代码示例':'Code example',
+  '证明状态':'Proof state', '工作区':'Workspace', '工具箱':'Toolbox', '文字':'Text', '高亮并提示':'Highlight and hint', '代码示例':'Code example',
   '预览 · {anchor}':'Preview · {anchor}', '新提示':'New hint', '还没有提示':'No hints yet',
   '请为第 {n} 条提示填写分支名或目标中的文字。':'Enter a branch name or goal text for hint {n}.',
   '请补全第 {n} 条提示，或移除空提示。':'Fill in hint {n} or remove the empty hint.',
