@@ -5,7 +5,7 @@ import { syncPickerFocus } from './ui/dialog-focus.js';
 
 const fields = {
   trigger: { help: '学生点击求助', error: 'Lean 指出步骤有误', goal: '当前证明目标匹配' },
-  anchor: { stage: '证明舞台', workspace: '工作区', toolbox: '积木箱' },
+  anchor: { stage: '证明状态', workspace: '工作区', toolbox: '积木箱' },
   kind: { text: '文字', focus: '高亮并提示', example: '代码示例' },
 };
 
@@ -82,8 +82,8 @@ export function editHints(level, onSaved, currentGoal) {
           <label>分支名<input data-field="branch" placeholder="例如 succ"></label>
           <label>结论包含的文字<input data-field="contains" placeholder="例如 0 +"></label>
           <small>可填一项或两项。两项都填时须同时匹配。同一目标按顺序显示第一条匹配提示。</small>
-          <button type="button" data-capture>使用舞台当前分支和结论</button>
-          <small data-no-goal>舞台显示尚待证明的目标时，可以从当前分支填入条件。</small>
+          <button type="button" data-capture>使用当前证明分支和结论</button>
+          <small data-no-goal>有待证目标时，可以从当前分支填入条件。</small>
         </fieldset>
         <details data-source-binding hidden><summary>对应的证明步骤</summary><pre data-source-prefix></pre></details>
         <label class="hint-text-label">提示内容<textarea data-field="text" rows="4" placeholder="写给学生的下一条线索…"></textarea></label>

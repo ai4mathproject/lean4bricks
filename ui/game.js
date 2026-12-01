@@ -14,7 +14,7 @@ import { setupLineEditor } from './line-editor.js';
 import { setupWholeEditor } from './whole-editor.js';
 import { buildCatalog, courseId, resumeIndex } from './catalog.js';
 import { showWorldMap } from './world-map.js';
-import { arrangeStudio, revealStep } from './layout.js';
+import { arrangeStudio, revealStep, setupToolTabs } from './layout.js';
 import { canonicalRewritePreset, paintRewrite, rewriteMenu } from './rewrite-direction.js';
 import { canPickRewrite, createMatchControl, createRewriteLookup } from './rewrite-choices.js';
 import { createRuleFilter } from './rule-filter.js';
@@ -113,6 +113,12 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   }
   const paletteMatches = [], rowMatches = [];
   const refreshMatches = [];
+  const toolTabs = setupToolTabs(root, name => {
+    tooltips.hide();
+    layout.showTools();
+    $('#tool-contents').scrollTop = 0;
+    if (name === 'tactics') for (const refresh of refreshMatches) refresh();
+  });
 
   function applicationState() {
     if (!draft.source.trim()) return 'ready';
@@ -649,7 +655,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
             paintButton();
           }
           inspector.update({level, prefix:draft.source, block:item, state:applicationState(), difficulty:mode,
-            palette:true, auto:draft.mode === 'blocks' && !$('#tool-contents').hidden,
+            palette:true, auto:draft.mode === 'blocks' && toolTabs.active === 'tactics' && !$('#tool-contents').hidden,
             selected:baseStep()?.text, explicit:!!payload.argument});
         }
         refreshApplication = refresh;
@@ -1092,8 +1098,12 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const reading = renderLessonReading($('[data-lesson-reading]'), level, activeLocale());
     $('[data-intro]').hidden = Boolean(reading) || !level.intro;
     guides = levelTactics(level, levels, activeLocale(), resources);
-    renderNewTactics($('[data-new-tactics]'), level, guides, activeLocale());
-    renderInventory($('[data-inventory]'), level, levels, resources, tooltips);
+    const newTactics = $('[data-new-tactics]');
+    renderNewTactics(newTactics, level, guides, activeLocale());
+    if (!newTactics.hidden && !draft.passed && toolTabs.active === 'tactics') layout.showTools();
+    for (const kind of ['definitions','theorems']) {
+      renderInventory($('[data-tool-page="' + kind + '"]'), level, levels, resources, tooltips, kind);
+    }
     renderPalette();
     renderEditor();
     renderStage();
@@ -1208,7 +1218,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     draft.helpCount++;
     persist();
     renderStage();
-    if (hint.anchor === 'toolbox') layout.showTools();
+    if (hint.anchor === 'toolbox') toolTabs.show('tactics');
     const anchor = root.querySelector('[data-hint="' + (['workspace', 'toolbox'].includes(hint.anchor) ? hint.anchor : 'stage') + '"]');
     const card = anchor.lastElementChild;
     card?.focus({preventScroll:true});

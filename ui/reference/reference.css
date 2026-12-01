@@ -19,6 +19,7 @@
 
 .brick-game .lesson-inventory {min-width:0;color:var(--ink);font-size:.87rem;line-height:1.45;}
 .brick-game .lesson-inventory-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:.45rem 1rem;}
+.brick-game .lesson-inventory-list.inventory-tab-list {display:block;max-height:none;overflow:visible;}
 .brick-game .lesson-inventory-list > section {min-width:0;}
 .brick-game .lesson-inventory h3 {margin:.35rem 0;color:var(--ink-soft);font-size:.88rem;font-weight:650;}
 .brick-game .inventory-names {display:flex;flex-wrap:wrap;align-content:start;align-items:start;gap:.3rem;padding:.15rem;}

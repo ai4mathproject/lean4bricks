@@ -100,3 +100,13 @@ test('all NNG theorem names in the visible inventory have a bilingual mathematic
   assert.match(nngMeanings.mul_left_cancel[1], /nonzero left factor/);
   assert.match(nngMeanings.mul_left_ne_zero[0], /右因数非零/);
 });
+
+test('all toolbox tabs use the selected UI language', async()=>{
+  const {toolboxTabLabels} = await import('../ui/reference/inventory.js');
+  const {upstream} = await import('../i18n/upstream-ui.js');
+  for (const [locale, words] of Object.entries(upstream)) {
+    assert.deepEqual(toolboxTabLabels(locale), {tactics:words.Tactics,definitions:words.Definitions,theorems:words.Theorems});
+  }
+  assert.equal(toolboxTabLabels('ru').theorems,'Теоремы');
+  assert.equal(toolboxTabLabels('pt-BR').theorems,'Teoremas');
+});

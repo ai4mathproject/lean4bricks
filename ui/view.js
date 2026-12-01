@@ -1,3 +1,4 @@
+import { toolboxTabLabels } from './reference/inventory.js';
 import { renderNotesText } from '../i18n/courses/notes.js';
 import { localizeChrome, msg, uiText } from '../i18n/ui.js';
 
@@ -17,6 +18,8 @@ export function button(text, label = text, className = 'small-action') {
 
 export function shell(root) {
   root.classList.add('brick-game');
+  const tabs = Object.entries(toolboxTabLabels()).map(([key, title]) =>
+    `<button type="button" role="tab" id="tool-tab-${key}" data-tool-tab="${key}" aria-controls="tool-page-${key}" aria-selected="${key === 'tactics'}" tabindex="${key === 'tactics' ? 0 : -1}">${title}</button>`).join('');
   root.innerHTML = `
     <header class="topbar">
       <div class="topbar-inner">
@@ -40,13 +43,13 @@ export function shell(root) {
           <div class="runtime-prep" data-runtime-prep hidden><strong data-prep-title role="status"></strong>
             <progress data-prep-bar aria-label="${msg('Lean 准备进度','Lean preparation progress')}"></progress>
             <span data-prep-detail></span></div></div>
-        <aside class="lesson-library" data-inventory></aside>
       </div>
       <div class="studio">
         <section class="panel toolbox" data-panel="toolbox" aria-label="积木箱">
-          <div class="panel-title"><span class="panel-icon icon-tool" aria-hidden="true">▦</span><h2>积木箱</h2><span data-tool-hint hidden>有提示</span>
+          <div class="panel-title tool-tab-head"><div class="tool-tabs" role="tablist" aria-label="${msg('积木箱','Toolbox')}">${tabs}</div><span data-tool-hint hidden>有提示</span>
             <button class="tool-disclosure" data-tool-toggle aria-controls="tool-contents" aria-expanded="true" type="button">展开积木箱</button></div>
-          <div class="tool-groups" id="tool-contents"><div class="tool-preferences">
+          <div class="tool-groups" id="tool-contents">
+          <div class="tool-tactics" data-tool-page="tactics" id="tool-page-tactics" role="tabpanel" aria-labelledby="tool-tab-tactics"><div data-new-tactics hidden></div><div class="tool-preferences">
           <label class="brick-display-choice">本关匹配辅助 <select data-match-override>
             <option value="inherit">跟随难度</option><option value="show">显示具体匹配</option><option value="hide">只显示待定参数</option></select></label>
           <label class="match-filter"><input type="checkbox" data-match-only> 只列可用的改写和化简规则</label>
@@ -60,6 +63,9 @@ export function shell(root) {
           <div data-custom></div><div data-make-form hidden><label>积木名称<input type="text" data-name maxlength="32" autocomplete="off"></label>
           <div class="form-actions"><button type="button" data-save-custom>保存</button><button type="button" data-cancel-custom>取消</button></div></div>
           <p class="tool-note" data-tool-note aria-live="polite"></p><div data-hint="toolbox"></div></div>
+          <div data-tool-page="definitions" id="tool-page-definitions" role="tabpanel" aria-labelledby="tool-tab-definitions" hidden></div>
+          <div data-tool-page="theorems" id="tool-page-theorems" role="tabpanel" aria-labelledby="tool-tab-theorems" hidden></div>
+          </div>
         </section>
         <section class="panel desk" data-panel="workspace" aria-label="证明工作区">
           <div class="desk-head"><div class="desk-identity"><div class="panel-title"><span class="panel-icon" aria-hidden="true">▤</span><h2>工作区</h2></div>
@@ -77,8 +83,8 @@ export function shell(root) {
             <div data-hint="workspace"></div>
           </div>
         </section>
-        <section class="panel stage" data-panel="stage" aria-label="证明舞台">
-          <div class="panel-title"><span class="panel-icon icon-goal" aria-hidden="true">⊢</span><h2>证明舞台</h2>
+        <section class="panel stage" data-panel="stage" aria-label="证明状态">
+          <div class="panel-title"><span class="panel-icon icon-goal" aria-hidden="true">⊢</span><h2>证明状态</h2>
             <div class="stage-actions"><button type="button" class="help" data-help>获取提示</button><button type="button" class="next" data-next hidden>下一关 →</button></div></div>
           <div class="stage-contents" tabindex="0" role="region" aria-label="目标与条件"><label class="branch-select" data-branch-wrap hidden>选择要查看的目标<select data-branch></select></label>
           <div class="goal-box"><div class="goal-heading"><h3 data-goal-label>本关要证明</h3><span class="goal-count" data-goal-count hidden></span></div>
@@ -87,7 +93,7 @@ export function shell(root) {
           <details class="context-box" data-context-wrap open><summary data-context-label>可以使用的条件和对象</summary><ul class="context-list" data-context></ul></details>
           <div class="feedback" data-feedback data-state="idle" role="status"><span class="story-seal" aria-hidden="true">★</span><strong data-feedback-title></strong><div data-diagnostics></div>
             <button type="button" data-retry hidden>重试检查</button><button type="button" data-cancel-check hidden>停止检查</button></div>
-          <div data-hint="stage"></div><div data-new-tactics hidden></div>
+          <div data-hint="stage"></div>
           </div>
         </section>
       </div>

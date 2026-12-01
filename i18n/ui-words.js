@@ -11,7 +11,7 @@ export const english = {
   '证明工作区':'Proof workspace', '输入模式':'Input mode', '积木':'Blocks', '逐行代码':['Line by line','Typewriter Mode'],
   '整块代码':['Lean editor','Editor Mode'], '↶ 撤销':'↶ Undo', '单步回看':'Review steps', '回到当前证明':'Live proof',
   '证明画布':'Proof canvas', '开始证明':'Start proof', '题目声明':'Theorem statement', '整块 Lean 证明':'Lean proof',
-  '在这里输入 tactic，例如 rfl':'Enter a tactic, such as rfl', '证明舞台':'Proof state', '获取提示':'Get a hint',
+  '在这里输入 tactic，例如 rfl':'Enter a tactic, such as rfl', '证明状态':'Proof state', '获取提示':'Get a hint',
   '下一关 →':'Next level →', '下一世界 →':'Next world →', '目标与条件':'Goals and hypotheses',
   '选择要查看的目标':'Choose a goal', '本关要证明':'Level goal', '可以使用的条件和对象':'Available hypotheses and objects',
   '重试检查':['Retry check','Retry'], '停止检查':'Stop checking',
@@ -79,7 +79,7 @@ const words = {
   '积木和 Lean':['Blöcke + Lean','Bloques + Lean','Blocs + Lean','Blocchi + Lean','블록 + Lean','Blocos + Lean','Блоки + Lean','Блоки + Lean'],
   '只看 Lean':['Nur Lean','Solo Lean','Lean seul','Solo Lean','Lean만','Só Lean','Только Lean','Лише Lean'],
   '开始证明':['Beweis beginnen','Iniciar prueba','Commencer la preuve','Inizia la prova','증명 시작','Iniciar prova','Начало доказательства','Початок доведення'],
-  '证明舞台':['Beweiszustand','Estado de la prueba','État de la preuve','Stato della prova','증명 상태','Estado da prova','Состояние доказательства','Стан доведення'],
+  '证明状态':['Beweiszustand','Estado de la prueba','État de la preuve','Stato della prova','증명 상태','Estado da prova','Состояние доказательства','Стан доведення'],
   '获取提示':['Hinweis zeigen','Ver pista','Voir un indice','Mostra un suggerimento','힌트 보기','Ver dica','Показать подсказку','Показати підказку'],
 };
 export const regional = Object.fromEntries(Object.entries(words).map(([key, list]) =>

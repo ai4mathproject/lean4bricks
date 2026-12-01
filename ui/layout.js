@@ -130,3 +130,31 @@ export function revealStep(root, index) {
     canvas.scrollTop += step.bottom - bounds.bottom + 8;
   }
 }
+
+export function setupToolTabs(root, onShow) {
+  const tabs = Array.from(root.querySelectorAll('[data-tool-tab]'));
+  let active = 'tactics';
+  function show(name) {
+    active = name;
+    for (const tab of tabs) {
+      const selected = tab.dataset.toolTab === name;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      root.querySelector('#' + tab.getAttribute('aria-controls')).hidden = !selected;
+    }
+    onShow(name);
+  }
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => show(tab.dataset.toolTab));
+    tab.addEventListener('keydown', event => {
+      const positions = {ArrowRight:(index + 1) % tabs.length,
+        ArrowLeft:(index + tabs.length - 1) % tabs.length, Home:0, End:tabs.length - 1};
+      if (!Object.hasOwn(positions, event.key)) return;
+      event.preventDefault();
+      const target = tabs[positions[event.key]];
+      show(target.dataset.toolTab);
+      target.focus();
+    });
+  });
+  return {show, get active() { return active; }};
+}
