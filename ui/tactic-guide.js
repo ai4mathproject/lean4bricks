@@ -32,7 +32,7 @@ function example(doc, parent, tactic) {
   parent.append(code);
   const cases = tactic.caseExamples?.(tactic.example) || [];
   if (cases.length) {
-    parent.append(line(doc,'p',msg('本关起始目标的两个分支', 'The two branches of this level’s starting goal')));
+    parent.append(line(doc,'p',msg('对本关目标做归纳后：', 'The two branches of this level’s starting goal')));
     parent.append(line(doc,'pre',cases.join('\n\n')));
   }
 }

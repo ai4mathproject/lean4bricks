@@ -134,11 +134,11 @@ export function makeProofChecker(compile) {
     const completion = ok ? (story ? 'story' : 'proof') : null;
     let message;
     if (placeholder) message = msg("证明中还有占位符，请补全相应的步骤。", "The proof contains a placeholder. Complete the missing steps.");
-    else if (completion === 'story') message = msg("彩蛋使用了本关的故事假设。费马大定理的数学证明并未在此验证。", "This epilogue uses a story assumption. A mathematical proof of Fermat’s Last Theorem has not been verified here.");
-    else if (ok) message = msg("Lean 已验证这个证明。", "Lean verified this proof.");
-    else if (incomplete) message = msg("还有待证目标。", "There are open goals.");
+    else if (completion === 'story') message = msg("本关借用一个假设来完成剧情。费马大定理本身还需要另行证明。", "This epilogue uses a story assumption. A mathematical proof of Fermat’s Last Theorem has not been verified here.");
+    else if (ok) message = msg("证明已通过 Lean 检查。", "Lean verified this proof.");
+    else if (incomplete) message = msg("还有目标需要证明。", "There are open goals.");
     else if (!errors.length && extraAxioms.length) message = msg("证明使用了本课程以外的公理：{axioms}", "This proof uses axioms outside the course: {axioms}", {axioms:extraAxioms.join(', ')});
-    else if (!witness && result.ok) message = msg("Lean 没有返回本关定理的检查结果。", "Lean did not return a verification result for this level’s theorem.");
+    else if (!witness && result.ok) message = msg("Lean 未能确认本关的证明结果。", "Lean did not return a verification result for this level’s theorem.");
     const response = { ok, completion, incomplete, beforeError, placeholder, goals: goalStates.map(goal => goal.target), goalStates, diagnostics, message };
     if (trace && witness && !placeholder) {
       // A rewrite using a local hypothesis needs its type at that step, before
@@ -156,7 +156,7 @@ export function makeProofChecker(compile) {
       for (const [count, states] of observed) {
         remember(steps.slice(0, count).join('\n'), {
           ok: false, completion: null, incomplete: true, goals: states.map(s => s.target),
-          goalStates: states, diagnostics: [], message: msg("还有待证目标。", "There are open goals."),
+          goalStates: states, diagnostics: [], message: msg("还有目标需要证明。", "There are open goals."),
         });
       }
       if (incomplete) remember(body, response);

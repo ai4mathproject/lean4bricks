@@ -1,12 +1,12 @@
 // A move selects one tactic and its argument. Each move can be run on its own.
 const commands = [
-  ['nth_rewrite', '指定出现位置'], ['repeat rw', '反复改写'], ['rw', '等式改写'],
-  ['induction', '数学归纳'], ['cases', '分类讨论'], ['rcases', '拆开条件'],
-  ['obtain', '提取见证'], ['use', '给出见证'], ['intro', '引入假设'],
-  ['apply', '应用定理'], ['exact', '交出证明'], ['symm', '交换等式两侧'],
+  ['nth_rewrite', '改写指定位置'], ['repeat rw', '反复改写'], ['rw', '改写'],
+  ['induction', '数学归纳'], ['cases', '分类讨论'], ['rcases', '拆分假设'],
+  ['obtain', '取出对象和证明'], ['use', '给出存在的对象'], ['intro', '引入假设'],
+  ['apply', '应用定理'], ['exact', '给出证明'], ['symm', '交换两边'],
   ['have', '建立中间结论'], ['replace', '更新假设'], ['rename_i', '命名局部变量'],
-  ['by_cases', '按命题分类'], ['contrapose', '改证逆否'], ['left', '选择左命题'],
-  ['right', '选择右命题'], ['rfl', '自反'], ['trivial', '证明真命题'],
+  ['by_cases', '按命题真假分类'], ['contrapose', '证明逆否命题'], ['left', '证明左边'],
+  ['right', '证明右边'], ['rfl', '自反'], ['trivial', '证明真命题'],
   ['tauto', '命题推理'], ['simp_add', '整理加法'], ['simp', '化简'],
   ['decide', '用判定算法'],
 ];
@@ -46,8 +46,8 @@ export function buildLessons(id, world, base, lessons) {
       blocks: palette(steps, lesson.tools),
       hints: [
         {trigger: 'help', anchor: 'stage', text: hint},
-        {trigger: 'help', anchor: 'toolbox', kind:'focus', text: lesson.next ?? '可以从这一步开始：' + steps[0]},
-        {trigger: 'error', anchor: 'workspace', text: lesson.error ?? '回看出错前的目标，比较你给出的证明与这一步需要的类型。'},
+        {trigger: 'help', anchor: 'toolbox', kind:'focus', text: lesson.next ?? '可以先试试 ' + steps[0] + '。'},
+        {trigger: 'error', anchor: 'workspace', text: lesson.error ?? '回到出错的那一步，比较当前目标和你使用的定理。需要的假设是否已经有了？'},
         ...(lesson.goalHints || []),
       ],
       prelude, theoremHeader: 'theorem brickChallenge ' + signature,

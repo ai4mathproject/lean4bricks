@@ -4,7 +4,7 @@ import { runtimeMessage } from './status.mjs';
 
 function describeFailure(message) {
   if (/exports count.*(?:limit|maximum)|(?:maximum|too many).*exports/i.test(message)) {
-    return msg('这个浏览器的 WebAssembly 导出数量上限过低。请使用新版浏览器，例如 Chrome 或 Edge 133 及以上版本。', 'This browser supports too few WebAssembly exports. Use a recent browser such as Chrome or Edge 133 or later.');
+    return msg('当前浏览器不支持此 Lean WebAssembly 构建所需的导出数量。请使用新版浏览器，例如 Chrome 或 Edge 133 及以上版本。', 'This browser supports too few WebAssembly exports. Use a recent browser such as Chrome or Edge 133 or later.');
   }
   return runtimeMessage(message);
 }
@@ -28,7 +28,7 @@ export function connectChecker(worker, onClosed = () => {}) {
     clearTimeout(timer);
     if (pending.size) timer = setTimeout(() => close(new Error(
       warmed ? msg('Lean 检查超时，请调整证明后重试。', 'The Lean check timed out. Adjust the proof and try again.')
-        : msg('Lean 启动或下载长时间没有进展，请重试。', 'Lean startup or download timed out. Try again.')
+        : msg('Lean 启动或下载超时，请重试。', 'Lean startup or download timed out. Try again.')
     )), warmed ? 30000 : 180000);
   }
   function receive(data) {

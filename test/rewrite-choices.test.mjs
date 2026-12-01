@@ -98,7 +98,7 @@ test('paging exposes all results and ignores the old A page after A → B → A'
   assert.ok(more.hidden);
   widget.update({...spec('A'), rule:'rw [← add_zero]'}); t.mock.timers.tick(100);
   pending.shift().resolve({available:false, matches:[], reason:'pattern-needs-argument'}); await Promise.resolve();
-  assert.equal(select.children[0].textContent,'待指定参数');
+  assert.equal(select.children[0].textContent,'请先指定参数');
   assert.match(widget.node.children[1].textContent,/← add_zero b/);
   assert.equal(widget.node.children[1].hidden,false);
   widget.destroy();

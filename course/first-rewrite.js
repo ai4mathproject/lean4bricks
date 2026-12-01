@@ -1,6 +1,6 @@
 // This lesson uses ordinary Lean rw: rewriting finishes the resulting reflexive goal.
 export const firstRewriteReading = {
-  zh: '目标是 `2 * y = 2 * (x + 7)`。已知条件 `h : y = x + 7` 告诉你，左边的 `y` 可以换成 `x + 7`。用「改写」积木选择 `h`，或者输入 `rw [h]`。替换后两边都是 `2 * (x + 7)`，Lean 会自动结束这个目标。',
+  zh: '要证明 `2 * y = 2 * (x + 7)`，先比较乘号右边的部分。假设 `h : y = x + 7` 给出了两者之间的等式。在「改写」积木中选 `h`，或者输入 `rw [h]`，就能把左边的 `y` 换成 `x + 7`。这一步之后等号两边完全相同，Lean 会自动完成证明。',
   en: 'The goal is `2 * y = 2 * (x + 7)`. The hypothesis `h : y = x + 7` lets you replace the `y` on the left with `x + 7`. Choose `h` in the Rewrite block, or enter `rw [h]`. Both sides now read `2 * (x + 7)`, so Lean closes the goal in this one step.',
   de: 'Das Ziel ist `2 * y = 2 * (x + 7)`. Mit der Annahme `h : y = x + 7` kannst du links `y` durch `x + 7` ersetzen. Wähle `h` im Umschreibeblock oder gib `rw [h]` ein. Danach sind beide Seiten gleich und Lean schließt das Ziel.',
   fr: 'Le but est `2 * y = 2 * (x + 7)`. L’hypothèse `h : y = x + 7` permet de remplacer `y` à gauche par `x + 7`. Choisis `h` dans le bloc de réécriture ou saisis `rw [h]`. Les deux membres sont alors identiques et Lean clôt le but.',

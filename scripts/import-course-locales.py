@@ -323,6 +323,14 @@ def main():
             # Keep the upstream dictionaries and their provenance intact for source notes.
             readings = json.loads(Path(__file__).with_name('nng-reading-zh.json').read_text())
             data['readings'] = {k: v for k, v in readings.items() if k in all_text and k not in translations}
+            edited = {}
+            for filename in ('nng-lesson-zh.json', 'nng-reference-zh.json'):
+                entries = json.loads(Path(__file__).with_name(filename).read_text())
+                for key, text in entries.items():
+                    if key not in all_text or key.startswith('logic') or key in edited or not text.strip():
+                        raise ValueError(f'Invalid Chinese editorial entry in {filename}: {key}')
+                    edited[key] = text
+            data['editorial'] = edited
         write_json(tag + '.json', data)
         print(tag, len(translations), 'translated fields;', len(review), 'flagged for review')
     print(len(records['worlds']), 'worlds;', len(records['levels']), 'levels;', len(all_text), 'source fields')

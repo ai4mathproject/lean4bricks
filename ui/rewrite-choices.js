@@ -1,4 +1,5 @@
 import { msg } from '../i18n/ui.js';
+import { levelURL } from './catalog.js';
 import { rewriteRules } from './rewrite-direction.js';
 
 export function canPickRewrite(tactic) {
@@ -93,8 +94,8 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
     const sample = doc.createElement('p');
     sample.textContent = msg('若 h : A = B，rw [h] 把 A 换成 B，rw [← h] 把 B 换成 A。默认在目标中改写，rw [h] at hx 则改写假设 hx。指定位置可以只替换其中一处。', 'Given h : A = B, rw [h] replaces A with B and rw [← h] replaces B with A. The default location is the goal. Use rw [h] at hx to rewrite hypothesis hx, or select an occurrence to change just that one.');
     const link = doc.createElement('a');
-    const url = new URL(doc.URL);
-    url.searchParams.set('level','tutorial-5'); url.searchParams.set('mode','blocks');
+    const url = levelURL(doc.URL,'tutorial-5');
+    url.searchParams.set('mode','blocks');
     link.href = url.href; link.textContent = msg('练习：选择加零的位置', 'Practice choosing where to rewrite');
     help.append(summary, sample, link); node.append(help);
   }
@@ -106,7 +107,7 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
     disclosure = doc.createElement('details');
     const summary = doc.createElement('summary');
     summary.textContent = msg('指定改写位置…', 'Choose a rewrite occurrence…');
-    if (toolbox) status.textContent = msg('Lean 自动匹配。', 'Lean chooses the match.');
+    if (toolbox) status.textContent = msg('由 Lean 自动匹配。', 'Lean chooses the match.');
     disclosure.append(summary, node);
     holder.append(status, disclosure);
   }
@@ -127,11 +128,11 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
     else if (spec.state === 'invalid') note = msg('前面的证明尚未通过', 'Check the preceding proof first');
     else if (found === null) note = msg('正在查找匹配…', 'Finding matches…');
     else if (!found) note = idle;
-    else if (needsArgument) note = msg('待指定参数', 'Set a rule argument first');
+    else if (needsArgument) note = msg('请先指定参数', 'Set a rule argument first');
     else if (!found.available) note = msg('此处暂不能列出具体匹配', 'Matches are unavailable here');
-    else if (!matches.length) note = msg('当前没有匹配', 'No match at this point');
+    else if (!matches.length) note = msg('没有匹配的式子', 'No match at this point');
     title.textContent = found?.available && matches.length
-      ? msg('可选匹配（{n}）', 'Matches ({n})', {n: matches.length + (found.next ? '+' : '')})
+      ? msg('可匹配的位置（{n}）', 'Matches ({n})', {n: matches.length + (found.next ? '+' : '')})
       : msg('匹配位置', 'Match position');
     const options = [];
     if (automatic) {
@@ -153,12 +154,12 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
       automatic ? bindingsText(chosen) : '',
       (!spec.selected && chosen.autoCount > 1 ? msg('匹配 {n} 处', '{n} occurrences', {n:chosen.autoCount}) : ''),
     ].filter(Boolean).join(' · ') : automatic && toolbox && !spec.selected
-      ? msg('Lean 自动匹配。', 'Lean chooses the match.') : '';
+      ? msg('由 Lean 自动匹配。', 'Lean chooses the match.') : '';
     if (!matches.length && (found || spec.state === 'closed') && !chosen) status.textContent = note;
     if (needsArgument) {
       const rule = rewriteRules(spec.rule).rules[0];
       const example = rule.term === 'add_zero' ? (rule.reverse ? '← add_zero b' : 'add_zero b') : '';
-      status.textContent = msg('待匹配的一侧只有未确定的参数。请先用“自填参数…”为 {rule} 指定一个值，再选择位置。',
+      status.textContent = msg('改写规则的这一侧只有一个待定参数。请先用“手动输入参数…”为 {rule} 指定一个值，再选择位置。',
         'The pattern is an undetermined parameter. Use “Custom argument…” to supply a value for {rule}, then choose an occurrence.', {rule:rule.term});
       if (example) status.textContent += msg(' 例如，目标中有 b 时可填写 {example}。', ' For example, if b is in scope, enter {example}.', {example});
     }

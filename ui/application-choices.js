@@ -85,16 +85,16 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
   const schemaText = el('code','application-schema');
   const actions = el('div','application-actions');
   const query = btn('application-query','');
-  const manual = btn('application-manual',msg('自填参数…','Enter an argument…'));
+  const manual = btn('application-manual',msg('手动输入参数…','Enter an argument…'));
   const status = el('small','application-status');
   status.setAttribute('role','status');
   const select = el('select','application-results');
-  select.setAttribute('aria-label',msg('Lean 确认的可用步骤','Steps checked by Lean'));
-  const more = btn('application-more',msg('列出更多选项','Show more choices'));
+  select.setAttribute('aria-label',msg('Lean 已确认可用的步骤','Steps checked by Lean'));
+  const more = btn('application-more',msg('更多选项','Show more choices'));
   const detail = el('div','application-detail');
   const named = el('div','application-named');
   const binder = el('select','application-binder');
-  binder.setAttribute('aria-label',msg('要填写的形参','Parameter to fill'));
+  binder.setAttribute('aria-label',msg('选择要指定的参数','Parameter to fill'));
   const value = el('input','application-value');
   value.type='text'; value.autocomplete='off'; value.spellcheck=false;
   value.setAttribute('aria-label',msg('参数的 Lean 表达式','Lean argument expression'));
@@ -121,8 +121,8 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
     if (binding.length) detail.append(el('code','application-bindings',binding.join(' · ')));
     const goals = row.goals || [];
     detail.append(el('small','', goals.length
-      ? msg('还要证明 {n} 项','Remaining goals: {n}',{n:goals.length})
-      : msg('这一步关闭当前目标。','This step closes the current goal.')));
+      ? msg('还需证明 {n} 个目标','Remaining goals: {n}',{n:goals.length})
+      : msg('这一步可以完成当前目标。','This step closes the current goal.')));
     if (goals.length) {
       const list = el('ul','application-goals');
       for (const goal of goals) {
@@ -165,23 +165,23 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
     else if (problem && opened) message = problem;
     else if (hard && opened && schema) message = schema.type || '';
     else if (!hard && !ready && (opened || spec.difficulty === 'easy')) message = spec.state === 'closed'
-      ? msg('当前没有待证目标。','There are no open goals.') : msg('等待此处的证明状态。','Waiting for the proof state.');
+      ? msg('当前没有待证目标。','There are no open goals.') : msg('正在读取这一步的证明状态。','Waiting for the proof state.');
     else if (!hard && opened) {
       if (spec.difficulty === 'auto' && spec.selected) message = rows.length
-        ? msg('Lean 已核对所选步骤。','Lean checked the selected step.')
-        : msg('当前选择没有匹配到目标。','The current selection does not match this goal.');
+        ? msg('Lean 已验证所选步骤。','Lean checked the selected step.')
+        : msg('所选步骤无法匹配当前目标。','The current selection does not match this goal.');
       else message = rows.length
-        ? msg('候选来自当前条件、本关工具及可用定理。','Choices come from the current context, toolbox and course theorems.')
-        : msg('这些条件和课程工具里没有找到可用步骤。','No matching step was found in this context and course toolbox.');
+        ? msg('候选步骤来自当前假设、本关积木和已学定理。','Choices come from the current context, toolbox and course theorems.')
+        : msg('用当前假设、本关积木和已学定理，都没有找到适用的步骤。','No matching step was found in this context and course toolbox.');
     }
     status.textContent = message; status.hidden = !message;
     const candidates = rows.map(row => {
       const goals = row.goals || [];
-      const effect = goals.length === 0 ? msg('关闭当前目标','Closes this goal')
-        : msg('留下 {n} 个目标','{n} remaining goal(s)', {n:goals.length});
+      const effect = goals.length === 0 ? msg('完成当前目标','Closes this goal')
+        : msg('还剩 {n} 个目标','{n} remaining goal(s)', {n:goals.length});
       return option(row.tactic, row.tactic + ' · ' + effect);
     });
-    const placeholder = option('',msg('选择一个 Lean 已确认的步骤','Choose a step verified by Lean'));
+    const placeholder = option('',msg('请选择一个通过 Lean 验证的步骤','Choose a step verified by Lean'));
     placeholder.disabled = true;
     select.replaceChildren(placeholder,...candidates);
     select.value = rows.some(r => r.tactic === spec.selected) ? spec.selected : '';
@@ -204,10 +204,10 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
       const result = await probe(spec.level, spec.prefix, base, {schemaOnly:hard,start,signal:abort.signal});
       if (destroyed || mine !== generation) return;
       if (result?.available === false || !result) {
-        problem = msg('此处暂时无法读取，请重试。','This information is unavailable here. Try again.');
+        problem = msg('暂时无法读取这一步的匹配结果，请重试。','This information is unavailable here. Try again.');
       } else if (hard) {
         schema = result.schema;
-        if (!schema) problem = msg('此处暂时无法读取声明。','The declaration is unavailable here.');
+        if (!schema) problem = msg('暂时无法读取所选规则的声明。','The declaration is unavailable here.');
       } else {
         const seen = new Set(rows.map(row=>row.tactic));
         for (const row of result.matches || []) {
@@ -218,7 +218,7 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
       }
     } catch {
       if (destroyed || mine !== generation) return;
-      problem = msg('匹配查询未完成，可以重试。','The lookup did not finish. Try again.');
+      problem = msg('匹配尚未完成，请重试。','The lookup did not finish. Try again.');
     } finally {
       if (!destroyed && mine === generation) { pending=false; paint(); }
     }

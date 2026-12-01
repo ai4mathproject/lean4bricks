@@ -54,6 +54,32 @@ test('Chinese adaptations and untranslated or upstream-published provisional tex
   assert.equal(logic.title, (await lesson('logic-and-intro-1','en')).title);
 });
 
+test('Chinese covers every NNG source key and keeps edited lessons, official translations and review flags separate', async () => {
+  const p = await loadCourseLocale('zh',read);
+  const nng = Object.keys(p.en).filter(key=>!key.startsWith('logic'));
+  for (const key of nng) assert.ok(p.translations[key], key);
+  const originalKey = 'tutorial-4.intro', referenceKey = 'nng.doc.theorems.le_trans';
+  const reverse = await lesson('tutorial-4','zh');
+  assert.equal(reverse.originalLesson.intro, p.sourceTranslations[originalKey]);
+  assert.equal(reverse.readingLesson.intro, p.editorial[originalKey]);
+  assert.ok(reverse.readingLesson.editedFields.includes('intro'));
+  assert.doesNotMatch(reverse.readingLesson.intro, /`Y`s/);
+  assert.equal(p.translations[referenceKey],p.editorial[referenceKey]);
+  for (const key of p.sourceReview) {
+    assert.equal(p.review.has(key),!Object.hasOwn(p.editorial,key));
+  }
+  const original = (await lesson('algorithm-7','zh')).originalLesson;
+  assert.match(original.hints[0].text,/succ m = succ m/);
+  const edited = await lesson('algorithm-7','zh');
+  assert.match(edited.readingLesson.hints[0].text,/succ m = succ n/);
+  assert.match(edited.sourceHints[0].text,/succ m = succ n/);
+  const supplemented = await lesson('less-or-equal-10','zh');
+  assert.ok(supplemented.originalLesson.fallbackFields.includes('conclusion'));
+  assert.ok(!supplemented.readingLesson.fallbackFields.includes('conclusion'));
+  const eng = await lesson('algorithm-7','en');
+  assert.equal(eng.readingLesson,eng.originalLesson);
+});
+
 test('translated hints retain source position and are eligible only at their reference prefix', async () => {
   const translated = await lesson('tutorial-3','de');
   const afterRewrite = translated.hints.find(h => h.sourcePrefix === 'rw [two_eq_succ_one]');

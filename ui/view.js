@@ -16,10 +16,10 @@ export function button(text, label = text, className = 'small-action') {
   return node;
 }
 
-function difficultyBar(scope, title) {
+function difficultyBar() {
   const options = [['easy','简单'], ['auto','标准'], ['hard','困难']];
-  return `<fieldset class="difficulty-picker"><legend>${title}</legend><div class="difficulty-track">${options.map(([value, label]) =>
-    `<label><input type="radio" name="brick-${scope}" data-${scope} value="${value}"><span>${uiText(label)}</span></label>`).join('')}</div></fieldset>`;
+  return `<fieldset class="difficulty-picker"><legend>${uiText('本关难度')}</legend><div class="difficulty-track">${options.map(([value, label]) =>
+    `<label><input type="radio" name="brick-difficulty" data-difficulty value="${value}"><span>${uiText(label)}</span></label>`).join('')}</div></fieldset>`;
 }
 
 export function shell(root) {
@@ -56,15 +56,14 @@ export function shell(root) {
             <button class="tool-disclosure" data-tool-toggle aria-controls="tool-contents" aria-expanded="true" type="button">展开积木箱</button></div>
           <div class="tool-groups" id="tool-contents">
           <div class="tool-tactics" data-tool-page="tactics" id="tool-page-tactics" role="tabpanel" aria-labelledby="tool-tab-tactics"><div data-new-tactics hidden></div><div class="tool-preferences">
-          ${difficultyBar('match-override', uiText('本关难度'))}
-          <label class="match-filter"><input type="checkbox" data-match-only> 只列可用的改写和化简规则</label>
-          <details class="brick-preferences"><summary>难度与积木外观</summary>
-          ${difficultyBar('difficulty', uiText('默认难度'))}
-          <button type="button" class="use-default" data-use-default>${uiText('本关跟随默认难度')}</button>
-          <label class="brick-display-choice">积木外观 <select data-brick-display>
-            <option value="blocks">只看积木</option><option value="both" selected>积木和 Lean</option><option value="code">只看 Lean</option>
-          </select></label></details></div><div data-palette></div>
-          <div class="custom-head"><h3 class="group-label">我的积木</h3><button type="button" data-make title="将已验证的积木步骤封装成新积木">制作积木</button></div>
+          ${difficultyBar()}
+          <button type="button" class="tool-settings-toggle" data-tool-settings aria-controls="brick-settings" aria-expanded="false" aria-label="${uiText('积木设置')}" title="${uiText('积木设置')}"><span aria-hidden="true">⚙︎</span></button>
+          <div class="brick-settings" id="brick-settings" hidden>
+            <label class="match-filter" title="${uiText('只显示适用于当前目标的改写和化简规则')}"><input type="checkbox" data-match-only> ${uiText('只显示适用规则')}</label>
+            <label class="brick-display-choice">积木外观 <select data-brick-display>
+              <option value="blocks">只看积木</option><option value="both" selected>积木和 Lean</option><option value="code">只看 Lean</option>
+            </select></label></div></div><div data-palette></div>
+          <div class="custom-head"><h3 class="group-label">我的积木</h3><button type="button" data-make title="把验证通过的步骤保存为一块新积木">制作积木</button></div>
           <div data-custom></div><div data-make-form hidden><label>积木名称<input type="text" data-name maxlength="32" autocomplete="off"></label>
           <div class="form-actions"><button type="button" data-save-custom>保存</button><button type="button" data-cancel-custom>取消</button></div></div>
           <p class="tool-note" data-tool-note aria-live="polite"></p><div data-hint="toolbox"></div></div>
@@ -84,7 +83,7 @@ export function shell(root) {
             <div class="lines-view" data-lines-view hidden></div>
             <div class="code-view" data-code-view hidden><div class="code-header">
               <label for="proof-code">题目声明</label><pre class="declaration-header" data-declaration></pre>
-              <textarea id="proof-code" data-code aria-label="整块 Lean 证明" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="在这里输入 tactic，例如 rfl"></textarea></div></div>
+              <textarea id="proof-code" data-code aria-label="整块 Lean 证明" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="输入 Lean 策略，例如 rfl"></textarea></div></div>
             <div data-hint="workspace"></div>
           </div>
         </section>
@@ -95,7 +94,7 @@ export function shell(root) {
           <div class="goal-box"><div class="goal-heading"><h3 data-goal-label>本关要证明</h3><span class="goal-count" data-goal-count hidden></span></div>
             <div class="goal-formula"><span aria-hidden="true" data-turnstile>⊢</span><pre data-goals></pre></div>
             <p class="goal-reading" data-goal-reading hidden></p></div>
-          <details class="context-box" data-context-wrap open><summary data-context-label>可以使用的条件和对象</summary><ul class="context-list" data-context></ul></details>
+          <details class="context-box" data-context-wrap open><summary data-context-label>当前变量与假设</summary><ul class="context-list" data-context></ul></details>
           <div class="feedback" data-feedback data-state="idle" role="status"><span class="story-seal" aria-hidden="true">★</span><strong data-feedback-title></strong><div data-diagnostics></div>
             <button type="button" data-retry hidden>重试检查</button><button type="button" data-cancel-check hidden>停止检查</button></div>
           <div data-hint="stage"></div>

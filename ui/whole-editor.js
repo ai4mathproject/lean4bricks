@@ -41,7 +41,7 @@ export function setupWholeEditor(textarea, {onCursor = () => {}} = {}) {
     for (const binding of Array.isArray(context) ? context : []) {
       const match = /^([\p{L}\p{M}\p{N}_'.✝\s]+)\s*:/u.exec(binding);
       if (match) for (const name of match[1].trim().split(/\s+/)) {
-        words.set(name,{label:name, detail:msg("局部名字", "Local name"), boost:5});
+        words.set(name,{label:name, detail:msg("局部名称", "Local name"), boost:5});
       }
     }
     return [...words.values()];
@@ -82,7 +82,7 @@ export function setupWholeEditor(textarea, {onCursor = () => {}} = {}) {
         head:backwards ? textarea.selectionStart : textarea.selectionEnd,
         labels: {
           editor:msg('整块 Lean 代码', 'Lean code editor'),
-          description:msg('反斜杠缩写可用 Tab 转为数学符号。按 Escape 后按 Tab 可离开编辑器。', 'Press Tab to expand a backslash abbreviation. Press Escape, then Tab, to leave the editor.'),
+          description:msg('输入反斜杠缩写后，按 Tab 键转换为数学符号。先按 Esc，再按 Tab 可离开编辑器。', 'Press Tab to expand a backslash abbreviation. Press Escape, then Tab, to leave the editor.'),
           error:msg('这一步需要调整。', 'Check this step.'),
         },
         onEdit(text) {

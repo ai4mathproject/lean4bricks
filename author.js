@@ -4,7 +4,7 @@ import { hasGoalFilter } from './ui/stage.js';
 import { syncPickerFocus } from './ui/dialog-focus.js';
 
 const fields = {
-  trigger: { help: '学生点击求助', error: 'Lean 指出步骤有误', goal: '当前证明目标匹配' },
+  trigger: { help: '学生点击「获取提示」', error: 'Lean 报告步骤有误', goal: '当前目标满足条件' },
   anchor: { stage: '证明状态', workspace: '工作区', toolbox: '积木箱' },
   kind: { text: '文字', focus: '高亮并提示', example: '代码示例' },
 };
@@ -80,20 +80,20 @@ export function editHints(level, onSaved, currentGoal) {
         <label>提示形式<select data-field="kind"></select></label></div>
         <fieldset data-goal-fields hidden><legend>匹配当前子目标</legend>
           <label>分支名<input data-field="branch" placeholder="例如 succ"></label>
-          <label>结论包含的文字<input data-field="contains" placeholder="例如 0 +"></label>
-          <small>可填一项或两项。两项都填时须同时匹配。同一目标按顺序显示第一条匹配提示。</small>
-          <button type="button" data-capture>使用当前证明分支和结论</button>
-          <small data-no-goal>有待证目标时，可以从当前分支填入条件。</small>
+          <label>目标中包含的文字<input data-field="contains" placeholder="例如 0 +"></label>
+          <small>至少填一项。两项都填时，必须同时满足。每个目标只显示第一条匹配的提示。</small>
+          <button type="button" data-capture>填入当前分支和目标</button>
+          <small data-no-goal>有待证目标时，可从当前分支复制匹配条件。</small>
         </fieldset>
         <details data-source-binding hidden><summary>对应的证明步骤</summary><pre data-source-prefix></pre></details>
         <label class="hint-text-label">提示内容<textarea data-field="text" rows="4" placeholder="写给学生的下一条线索…"></textarea></label>
         <div class="hint-preview" aria-label="提示预览"><strong data-preview-label></strong><div data-preview-body></div></div>
-        <div class="hint-rule-actions"><button type="button" data-up>↑ 上移</button><button type="button" data-down>↓ 下移</button><button type="button" data-remove>移除这条</button></div>
+        <div class="hint-rule-actions"><button type="button" data-up>↑ 上移</button><button type="button" data-down>↓ 下移</button><button type="button" data-remove>删除这条提示</button></div>
       </div></section>
     </div>
     <footer class="hint-editor-foot"><p class="hint-form-status" data-status role="status"></p>
-      <div class="hint-foot-left"><button type="button" data-reset>恢复课程默认</button><small>修改保存在本机</small></div>
-      <div class="hint-foot-right"><button type="button" data-cancel>取消</button><button type="button" data-session hidden>仅在本次使用</button><button type="button" class="hint-primary" data-save>保存并试玩</button></div></footer>`;
+      <div class="hint-foot-left"><button type="button" data-reset>恢复默认提示</button><small>修改保存在本机</small></div>
+      <div class="hint-foot-right"><button type="button" data-cancel>取消</button><button type="button" data-session hidden>仅用于本次试玩</button><button type="button" class="hint-primary" data-save>保存并试玩</button></div></footer>`;
   localizeAuthorTemplate(dialog);
   const $ = selector => dialog.querySelector(selector);
   $('[data-hint-language]').textContent = authorText('提示语言：{language}',{language:languageNames[locale] || locale});
@@ -198,7 +198,7 @@ export function editHints(level, onSaved, currentGoal) {
       render();
       const field = rules[missing].text.trim() ? 'branch' : 'text';
       $('[data-status]').textContent = field === 'branch'
-        ? authorText('第 {n} 条提示需要填写分支名或结论文字。',{n:missing + 1})
+        ? authorText('请为第 {n} 条提示填写分支名或目标中的文字。',{n:missing + 1})
         : authorText('请补全第 {n} 条提示，或移除空提示。',{n:missing + 1});
       $('[data-field="' + field + '"]').focus();
       return;
@@ -209,7 +209,7 @@ export function editHints(level, onSaved, currentGoal) {
         if (override === null) localStorage.removeItem(keyFor(level.id, locale));
         else localStorage.setItem(keyFor(level.id, locale), JSON.stringify(override));
       } catch {
-        $('[data-status]').textContent = authorText('当前浏览器无法保存修改。可以将这些提示应用到本次试玩。');
+        $('[data-status]').textContent = authorText('浏览器无法保存修改。你仍可在本次试玩中使用这些提示。');
         $('[data-session]').hidden = false;
         return;
       }
@@ -232,7 +232,7 @@ export function editHints(level, onSaved, currentGoal) {
     if (!currentGoal || selected < 0) return;
     rules[selected].branch = currentGoal.name || '';
     rules[selected].contains = currentGoal.target.replace(/\s+/g, ' ').trim();
-    $('[data-status]').textContent = authorText('已采用当前目标。可以缩短结论文字，以匹配其他同类目标。');
+    $('[data-status]').textContent = authorText('已填入当前目标。缩短匹配文字，可让提示也适用于类似目标。');
     render();
   });
   $('[data-add]').addEventListener('click', () => {
@@ -251,7 +251,7 @@ export function editHints(level, onSaved, currentGoal) {
   $('[data-reset]').addEventListener('click', () => {
     rules = defaults.map(normalize);
     selected = rules.length ? 0 : -1;
-    $('[data-status]').textContent = authorText('已还原默认内容，保存后生效。');
+    $('[data-status]').textContent = authorText('已恢复课程默认提示，保存后生效。');
     render();
   });
   $('[data-save]').addEventListener('click', () => save(true));

@@ -22,16 +22,16 @@ function inspectGoal(state) {
   for (const row of state.context || []) {
     const match = /^([\p{L}\p{N}_' ]+) : (.+)$/u.exec(row);
     if (match && match[2].trim() === target.trim()) {
-      return msg('看假设 {h} 的冒号右边。它与当前待证命题 {target} 有什么关系？',
+      return msg('看看假设 {h} 说的是什么。它能直接证明 {target} 吗？',
         'Read the type of {h}. How does it compare with the current goal {target}?', {h:match[1].trim().split(/ +/)[0],target});
     }
   }
   const sides = target.split(' = ');
   if (sides.length === 2 && sides[0].trim() === sides[1].trim()) {
-    return msg('现在等号两边都是 {side}。哪个策略能直接结束这样的等式？',
+    return msg('现在等号两边都是 {side}。哪条策略能直接证明这个等式？',
       'Both sides now read {side}. Which tactic closes an equality of this form?', {side:sides[0].trim()});
   }
-  return msg('只看当前目标 {target}。先在已知条件和可用定理中找相同的结论；对等式，还可以找能替换其中一部分的规则。',
+  return msg('要证的是 {target}。哪条假设或定理能给出这个结论？如果要证的是等式，也可以试着改写其中一部分。',
     'Focus on the current goal {target}. Look for an assumption or theorem with that conclusion. For an equality, also look for a rule that can replace part of it.', {target});
 }
 

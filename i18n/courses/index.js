@@ -36,7 +36,11 @@ export async function loadCourseLocale(tag, readJSON = fetchJSON) {
     return cache.get(id);
   }
   const [structure, en, localized] = await Promise.all([file('structure'), file('en'), file(language)]);
-  return {language, structure, en:en.text, translations:localized.text, readings:localized.readings || {}, review:new Set(localized.review)};
+  const editorial = {...localized.readings, ...localized.editorial};
+  const sourceReview = new Set(localized.review);
+  return {language, structure, en:en.text, editorial, sourceTranslations:localized.text, sourceReview,
+    translations:{...localized.text, ...editorial}, readings:localized.readings || {},
+    review:new Set([...sourceReview].filter(key => !Object.hasOwn(editorial,key)))};
 }
 
 // The upstream Hint tactic records goals from a reference proof. Never offer a
@@ -66,7 +70,9 @@ function excerpt(text, limit = 245) {
 }
 
 export function localizeLevel(level, resources) {
-  const {structure, language:requested, en, translations, review} = resources;
+  const {structure, language:requested, en, translations, review, editorial = {}} = resources;
+  const originalText = resources.sourceTranslations ?? translations;
+  const originalReview = resources.sourceReview ?? review;
   const lesson = structure.levels[level.id];
   if (!lesson) return level;
   const world = structure.worlds[lesson.world], game = structure.games[world.game];
@@ -74,18 +80,20 @@ export function localizeLevel(level, resources) {
   const language = requested === 'zh' ? 'zh' : originalLanguage;
   const notes = {language:originalLanguage, requestedLanguage:requested, sourceUrl:level.originalUrl,
     fallbackFields:[], reviewFields:[], hints:[]};
+  const revised = {};
   function read(name, key) {
     if (!key) return '';
-    if (!translations[key] && requested !== 'en') notes.fallbackFields.push(name);
-    else if (review.has(key)) notes.reviewFields.push(name);
-    return translations[key] || en[key] || '';
+    if (Object.hasOwn(editorial,key)) revised[name] = editorial[key];
+    if (!originalText[key] && requested !== 'en') notes.fallbackFields.push(name);
+    else if (originalReview.has(key)) notes.reviewFields.push(name);
+    return originalText[key] || en[key] || '';
   }
   for (const field of ['title','intro','description','conclusion']) notes[field] = read(field, lesson[field]);
   notes.worldTitle = read('worldTitle', world.title);
   notes.worldIntro = read('worldIntro', world.intro);
   notes.gameTitle = read('gameTitle', game.title);
   notes.gameIntro = read('gameIntro', game.intro);
-  notes.readingIntro = !translations[lesson.intro] && resources.readings?.[lesson.intro] || '';
+  notes.readingIntro = !originalText[lesson.intro] && resources.readings?.[lesson.intro] || '';
   // These pinned world texts end with a standalone Start-button prompt.
   // The level is already open. Keep the complete passage in the source notes.
   if (/\n\s*\n(?:Let's learn some basic tactics\. )?Click on "Start" (?:below\s+to begin your quest|to proceed)\.$/.test(en[world.intro] || '')) {
@@ -103,8 +111,19 @@ export function localizeLevel(level, resources) {
     return /\b(?:click|typewriter|raw code|hit "(?:Execute|Enter)"|(?:under|in) (?:the |your )?["*]?Theorems)\b/i.test(en[key] || '');
   });
   notes.hints = lesson.hints.map((hint,i) => ({...hint, text:read('hint.' + i, hint.key)}));
+  const editedFields = Object.keys(revised);
+  let edition = notes;
+  if (editedFields.length) {
+    edition = {...notes, ...Object.fromEntries(Object.entries(revised).filter(([field]) => !field.startsWith('hint.'))),
+      editedFields, fallbackFields:notes.fallbackFields.filter(field => !Object.hasOwn(revised,field)),
+      reviewFields:notes.reviewFields.filter(field => !Object.hasOwn(revised,field)),
+      legacyControls:notes.legacyControls.filter(field => !Object.hasOwn(revised,field)),
+      hints:notes.hints.map((hint,i) => ({...hint, text:revised['hint.' + i] ?? hint.text}))};
+    if (revised.intro) edition.readingIntro = revised.intro;
+    if (revised.worldIntro) edition.readingWorldIntro = revised.worldIntro;
+  }
   const meta = {
-    originalLesson:notes, requestedCourseLocale:requested, courseLocale:language, courseFallback:language !== requested,
+    originalLesson:notes, readingLesson:edition, requestedCourseLocale:requested, courseLocale:language, courseFallback:language !== requested,
     courseTitle:language === 'zh' ? (world.game === 'logic' ? '逻辑基础' : '自然数游戏') : notes.gameTitle,
     worldTitle:language === 'zh' ? level.world.split(' · ').at(-1) : notes.worldTitle,
     courseFallbackFields:[], courseReviewFields:[],
@@ -113,7 +132,7 @@ export function localizeLevel(level, resources) {
   const introField = fields.find(field => !notes.fallbackFields.includes(field)) || fields[0];
   const text = guidance[language];
   const reference = level.fixtures?.valid?.[0] || '';
-  const hints = (level.teachingIntro ? [] : notes.hints).filter(h => !/(^|\n)\s*(?:·\s*)?Branch\b/.test(h.after)).map(h => {
+  const hints = (level.teachingIntro ? [] : edition.hints).filter(h => !/(^|\n)\s*(?:·\s*)?Branch\b/.test(h.after)).map(h => {
     // The brick reference spells the focused natural-number cases as a flat
     // sequence. Allow that spelling only when it is also an actual prefix of
     // this exact level's verified brick solution.

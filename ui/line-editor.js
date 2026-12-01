@@ -22,7 +22,7 @@ export function setupLineEditor(host, {
   const doc = host.ownerDocument;
   const note = doc.createElement('p');
   note.className = 'line-editor-note';
-  note.textContent = msg("点行号查看该行之后的目标。", "Select a line number to see the goal after that line.");
+  note.textContent = msg("点击行号，查看执行这一行后的目标。", "Select a line number to see the goal after that line.");
   const list = doc.createElement('div');
   list.className = 'lean-line-list';
   list.setAttribute('role', 'group');

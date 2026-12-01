@@ -131,7 +131,7 @@ export function renderLessonReading(host, level, uiLocale) {
   if (previous?.level === level && previous.locale === uiLocale) return !host.hidden;
   rendered.set(host,{level,locale:uiLocale});
   host.replaceChildren();
-  const n = level.originalLesson;
+  const n = level.readingLesson || level.originalLesson;
   const passages = [foundationsReading(level,uiLocale), inductionReading(level,uiLocale)].filter(Boolean);
   const usable = n && (n.intro || n.readingIntro || n.description);
   // Chinese logic exercises have their own authored introductions.
@@ -179,14 +179,16 @@ export function renderLessonReading(host, level, uiLocale) {
   return true;
 }
 
-export function showSourceNotes(level, opener, uiLocale = 'zh') {
+export function showSourceNotes(level, opener, uiLocale = 'zh', showUpstream = false) {
   const doc = opener?.ownerDocument ?? document;
   if (doc.querySelector('dialog.course-notes[open]') || !level.originalLesson) return;
-  const n = level.originalLesson, t = messages[uiLocale] || messages[courseLanguage(uiLocale)];
+  const hasEdition = Boolean(level.readingLesson?.editedFields?.length);
+  const n = hasEdition && !showUpstream ? level.readingLesson : level.originalLesson;
+  const t = messages[uiLocale] || messages[courseLanguage(uiLocale)];
   const dialog = node(doc,'dialog'); dialog.className = 'course-notes';
   dialog.setAttribute('aria-label', t[0] + ' · ' + n.title);
   const head = node(doc,'header'), heading = node(doc,'div');
-  const caption = node(doc,'p',t[0]), name = node(doc,'h2',n.title);
+  const caption = node(doc,'p',hasEdition ? (showUpstream ? '上游原译' : '本课程中文讲义') : t[0]), name = node(doc,'h2',n.title);
   name.lang = n.fallbackFields.includes('title') ? 'en' : n.language;
   heading.append(caption,name);
   const close = node(doc,'button','×'); close.type = 'button'; close.setAttribute('aria-label',t[1]);
@@ -202,6 +204,15 @@ export function showSourceNotes(level, opener, uiLocale = 'zh') {
   dialog.addEventListener('cancel',event => {event.preventDefault();dismiss();});
   head.append(heading, close);
   const body = node(doc,'div'); body.className = 'course-notes-body';
+  if (hasEdition) {
+    const compare = node(doc,'button',showUpstream ? '回到本课程中文讲义' : '对照上游原译');
+    compare.type = 'button';
+    compare.addEventListener('click',() => {
+      dialog.remove();
+      showSourceNotes(level,opener,uiLocale,!showUpstream);
+    });
+    body.append(compare);
+  }
   function badge(el, field) {
     const label = n.fallbackFields.includes(field) ? t[11] : n.reviewFields.includes(field) ? t[12] : null;
     if (label) { const b = node(doc,'small',label); b.className='course-notes-status'; el.append(' ',b); }

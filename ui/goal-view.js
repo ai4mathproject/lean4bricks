@@ -59,31 +59,31 @@ export function goalReading(target, context = '') {
   const props = propNames(contextRows(context));
   const simple = left && shortName(left) && shortName(right);
   switch (op) {
-    case '∧': return simple ? msg("需要分别证明 {left} 和 {right}。", "Prove both {left} and {right}.", {left, right}) : msg("需要分别证明合取的左边和右边。", "Prove each side of the conjunction.");
-    case '∨': return simple ? msg("给出 {left} 或 {right} 的证明就够了。", "A proof of either {left} or {right} suffices.", {left, right}) : msg("给出其中一边的证明，就能得到这个析取。", "Choose a side of the disjunction and prove it.");
-    case '↔': return simple ? msg("需要从 {left} 推出 {right}，也要能反过来推。", "Show that {left} implies {right} and that {right} implies {left}.", {left, right}) : msg("既要从左边推出右边，也要从右边推出左边。", "Prove the implication in both directions.");
+    case '∧': return simple ? msg("需要分别证明 {left} 和 {right}。", "Prove both {left} and {right}.", {left, right}) : msg("分别证明合取式两边的命题。", "Prove each side of the conjunction.");
+    case '∨': return simple ? msg("给出 {left} 或 {right} 的证明就够了。", "A proof of either {left} or {right} suffices.", {left, right}) : msg("选择析取式的一边，证明这一边即可。", "Choose a side of the disjunction and prove it.");
+    case '↔': return simple ? msg("既要从 {left} 推出 {right}，也要从 {right} 推出 {left}。", "Show that {left} implies {right} and that {right} implies {left}.", {left, right}) : msg("既要从左边推出右边，也要从右边推出左边。", "Prove the implication in both directions.");
     case '→':
       if (isProposition(left, props) && isProposition(right, props)) {
         return simple ? msg("可以先假设 {left} 成立，再证明 {right}。", "Assume {left}, then prove {right}.", {left, right}) : msg("可以先引入箭头左侧的假设，再证明右侧的结论。", "Introduce the premise on the left, then prove the conclusion on the right.");
       }
-      return msg("给定左边类型的输入，构造右边所需的结果。", "Given an input of the type on the left, construct a result of the type on the right.");
-    case '¬': case '≠': return op === '≠' ? msg("如果假设两边相等，需要由此推出矛盾。", "Assume the two sides are equal and derive a contradiction.") : msg("如果假设被否定的命题成立，需要由此推出矛盾。", "Assume the negated proposition and derive a contradiction.");
+      return msg("给定一个左侧类型的输入，构造一个右侧类型的值。", "Given an input of the type on the left, construct a result of the type on the right.");
+    case '¬': case '≠': return op === '≠' ? msg("先假设两边相等，再推出矛盾。", "Assume the two sides are equal and derive a contradiction.") : msg("先假设被否定的命题成立，再推出矛盾。", "Assume the negated proposition and derive a contradiction.");
     case '∃': return msg("需要给出一个具体对象，并证明它满足条件。", "Give a witness and prove that it satisfies the condition.");
     case '∃!': return msg("需要给出满足条件的对象，并证明它是唯一的。", "Give a witness that satisfies the condition and prove it is unique.");
-    case '∀': return msg("取任意一个符合条件的输入，给出对应的结果。", "Take an arbitrary input and provide the required result.");
+    case '∀': return msg("任取一个满足条件的对象，给出相应的结果。", "Take an arbitrary input and provide the required result.");
     case '=':
       if (left === right) return msg("等号两边已经是同一个式子。", "Both sides of the equation are the same expression.");
-      if (/[?][\p{L}\p{N}_]/u.test(target)) return msg("带问号的项还有待确定，等号两边需要相等。", "Terms with a question mark are still undetermined. The two sides must be equal.");
+      if (/[?][\p{L}\p{N}_]/u.test(target)) return msg("问号开头的项还未确定。目标是证明等号两边相等。", "Terms with a question mark are still undetermined. The two sides must be equal.");
       return msg("需要说明等号两边表示同一个值。", "Show that both sides of the equation have the same value.");
     case '≤': return msg("需要说明左边小于或等于右边。", "Show that the left side is at most the right side.");
     case '≥': return msg("需要说明左边大于或等于右边。", "Show that the left side is at least the right side.");
-    case '<': return msg("需要说明左边严格小于右边。", "Show that the left side is strictly smaller.");
-    case '>': return msg("需要说明左边严格大于右边。", "Show that the left side is strictly larger.");
+    case '<': return msg("请证明左边小于右边。", "Show that the left side is strictly smaller.");
+    case '>': return msg("请证明左边大于右边。", "Show that the left side is strictly larger.");
   }
-  if (atom === 'False') return msg("这里需要从已知条件推出矛盾。", "Derive a contradiction from the assumptions.");
-  if (atom === 'True') return msg("这里要给出真命题的证明。", "Provide a proof of True.");
-  if (['Nat', 'MyNat', 'ℕ'].includes(atom)) return msg("这里需要给出一个自然数。", "Provide a natural number.");
-  if (props.has(atom)) return msg("这里需要一份 {atom} 成立的证据。", "Give a proof of {atom}.", {atom});
+  if (atom === 'False') return msg("请从已知条件推出矛盾。", "Derive a contradiction from the assumptions.");
+  if (atom === 'True') return msg("请证明 True。", "Provide a proof of True.");
+  if (['Nat', 'MyNat', 'ℕ'].includes(atom)) return msg("请给出一个自然数。", "Provide a natural number.");
+  if (props.has(atom)) return msg("请证明 {atom}。", "Give a proof of {atom}.", {atom});
   return '';
 }
 
@@ -103,7 +103,7 @@ export function describeContext(context) {
   const props = propNames(rows);
   return rows.map(text => {
     const type = /^[^:\n]+?\s+:\s+([\s\S]+)$/u.exec(text)?.[1];
-    let kind = msg("可用项", "Available term");
+    let kind = msg("局部对象", "Available term");
     if (type === 'Prop') kind = msg("命题", "Proposition");
     else if (['ℕ', 'Nat', 'MyNat'].includes(type)) kind = msg("自然数", "Natural number");
     else if (type && isProposition(type, props)) kind = msg("已知条件", "Assumption");
@@ -133,7 +133,7 @@ export function renderGoalStage(root, level, result, selected = 0) {
   count.hidden = !active;
   count.textContent = active ? (result?.beforeError ? msg("当时有 {n} 个目标", "Goals at this point: {n}", {n:states.length}) : msg("剩余 {n} 个目标", "Goals remaining: {n}", {n:states.length})) : '';
   const prefixClosed = Boolean(result?.prefixComplete && !active);
-  const cursor = Number.isInteger(result?.cursorLine) ? msg("光标第 {n} 行", "Cursor at line {n}", {n:result.cursorLine}) : '';
+  const cursor = Number.isInteger(result?.cursorLine) ? msg("光标所在行 · 第 {n} 行", "Cursor at line {n}", {n:result.cursorLine}) : '';
   const cursorClosed = !!result?.cursorClosed;
   const noCursor = !!result?.cursorUnavailable;
   const cursorPending = !!result?.cursorPending;
@@ -151,13 +151,13 @@ export function renderGoalStage(root, level, result, selected = 0) {
   find('[data-goal-label]').textContent = label;
   const noOpenGoal = prefixClosed || cursorClosed || noCursor || cursorPending;
   find('[data-turnstile]').hidden = noOpenGoal || !!result?.ok;
-  find('[data-goals]').textContent = cursorPending ? msg("正在读取这里的目标…", "Reading the goal here…") : noCursor ? msg("此处没有可读取的策略状态", "No tactic state is available here") :
+  find('[data-goals]').textContent = cursorPending ? msg("正在读取这里的目标…", "Reading the goal here…") : noCursor ? msg("此处没有策略状态", "No tactic state is available here") :
     noOpenGoal ? msg("没有待证目标", "No Goals") : current.target;
   const reading = find('[data-goal-reading]');
   reading.textContent = result?.ok || noOpenGoal ? '' : goalReading(current.target, current.context);
   reading.hidden = !reading.textContent;
   find('[data-context-wrap]').hidden = !current.context || noOpenGoal;
-  find('[data-context-label]').textContent = result?.ok ? msg("原题的条件和对象", "Original assumptions and objects") : msg("可以使用的条件和对象", "Available assumptions and objects");
+  find('[data-context-label]').textContent = result?.ok ? msg("题目给出的变量与假设", "Original assumptions and objects") : msg("当前变量与假设", "Available assumptions and objects");
   const context = find('[data-context]');
   if (context.dataset.source === current.context) return;
   context.dataset.source = current.context;

@@ -49,8 +49,8 @@ export function createWorld({ id, title, priorFacts = '', lessons }) {
       conclusion: lesson.conclusion, blocks,
       hints: [
         { trigger: 'help', anchor: 'stage', kind: 'text', text: lesson.idea },
-        { trigger: 'help', anchor: 'toolbox', kind: 'focus', text: lesson.nextHint || '可以从这一步出发：' + lesson.steps[0] },
-        { trigger: 'error', anchor: 'workspace', kind: 'text', text: lesson.errorHint || '回看出错积木前的目标。目标里有没有和改写规则左边相同的部分？' },
+        { trigger: 'help', anchor: 'toolbox', kind: 'focus', text: lesson.nextHint || '可以先试试 ' + lesson.steps[0] + '。' },
+        { trigger: 'error', anchor: 'workspace', kind: 'text', text: lesson.errorHint || '回到这一步之前，看看当时要证的是什么。如果正在改写，检查规则要替换的那一边是否出现在目标里。' },
       ],
       prelude: [makePrelude(), gameInduction, facts].filter(Boolean).join('\n\n'),
       theoremHeader: 'theorem brickChallenge ' + signature,

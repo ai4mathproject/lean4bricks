@@ -16,3 +16,14 @@ export function matchingDifficulty(difficulty, level, overrides) {
   if (preference === 'auto') return 'auto';
   return normalizeDifficulty(difficulty);
 }
+
+// Resolve the two formerly editable controls into one choice per level when
+// opening an older save. Subsequent edits only write the per-level map.
+export function restoreDifficulties(levels, saved) {
+  const choices = new Map(Object.entries(saved.difficulties || {}).map(([id, value]) => [id, normalizeDifficulty(value)]));
+  const overrides = new Map(Object.entries(saved.matchOverrides || {}));
+  for (const level of levels) {
+    if (!choices.has(level.id)) choices.set(level.id, matchingDifficulty(saved.difficulty, level, overrides));
+  }
+  return choices;
+}

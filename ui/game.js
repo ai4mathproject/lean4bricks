@@ -20,7 +20,7 @@ import { canPickRewrite, createMatchControl, createRewriteLookup } from './rewri
 import { createRuleFilter } from './rule-filter.js';
 import { applicationArgument, applicationOperation, applicationTemplate, createApplicationControl } from './application-choices.js';
 import { activeLocale, languageNames, msg, selectLanguage, uiText } from '../i18n/ui.js';
-import { matchingDifficulty, normalizeDifficulty, normalizeMatchOverride } from './matching-preference.js';
+import { restoreDifficulties, normalizeDifficulty } from './matching-preference.js';
 
 const STORAGE_KEY = 'lean4game.natural-number-bricks.v1';
 
@@ -50,13 +50,13 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   const catalog = buildCatalog(levels);
   const lastVisits = new Map(Object.entries(saved.lastVisits || {}));
   const requested = new URLSearchParams(globalThis.location?.search || '');
-  let difficulty = normalizeDifficulty(requested.get('difficulty') || saved.difficulty);
-  const matchOverrides = new Map(Object.entries(saved.matchOverrides || {}));
+  const difficulties = restoreDifficulties(levels, saved);
   const matchFilters = new Map(Object.entries(saved.matchFilters || {}));
   const requestedIndex = levels.findIndex(item => item.id === requested.get('level'));
   let index = requestedIndex >= 0 ? requestedIndex : Math.max(0, levels.findIndex(item => item.id === saved.current));
   let level = levels[index];
-  root.dataset.difficulty = matchingDifficulty(difficulty, level, matchOverrides);
+  if (requested.has('difficulty')) difficulties.set(level.id, normalizeDifficulty(requested.get('difficulty')));
+  root.dataset.difficulty = difficulties.get(level.id);
   root.dataset.matchOnly = String(matchFilters.get(level.id) ?? level.matchOnly ?? false);
   let draft = drafts.get(level.id);
   if (['blocks','lines','code'].includes(requested.get('mode'))) draft.mode = requested.get('mode');
@@ -163,7 +163,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     lastVisits.set(courseId(level) + '/' + level.world, level.id);
     const used = [...drafts].filter(([, d]) => d.source || d.passed || d.helpCount || d.mode !== 'blocks');
     const data = {current:level.id, drafts:Object.fromEntries(used), customs, brickDisplay:displaySelect.value,
-      difficulty, matchOverrides:Object.fromEntries(matchOverrides), matchFilters:Object.fromEntries(matchFilters), lastVisits:Object.fromEntries(lastVisits)};
+      difficulties:Object.fromEntries(difficulties), matchFilters:Object.fromEntries(matchFilters), lastVisits:Object.fromEntries(lastVisits)};
     try {
       localStorage.setItem(storageKey, JSON.stringify(data));
       if (globalThis.history?.state?.brickLanguageDrafts) {
@@ -292,7 +292,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
             if (!current()) return;
             const same = result?.matches?.find(m => m.tactic === data.precise && m.from === data.matchFrom && m.to === data.matchTo);
             if (same) addStep(exactRewrite(base,same.tactic),boundary);
-            else $('[data-tool-note]').textContent = msg('这个位置没有选定的替换实例。','The selected rewrite instance does not match at this position.');
+            else $('[data-tool-note]').textContent = msg('请先选择要改写的式子。','The selected rewrite instance does not match at this position.');
           });
           return;
         }
@@ -324,7 +324,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     }));
     $('[data-level]').value = String(index);
     const completed = indexes => indexes.filter(i => drafts.get(levels[i].id).passed).length;
-    $('[data-count]').textContent = msg('本世界 {world} · 本课程 {course}', 'World {world} · Course {course}', {
+    $('[data-count]').textContent = msg('本世界进度 {world} · 课程进度 {course}', 'World {world} · Course {course}', {
       world:completed(here) + '/' + here.length, course:completed(game.indexes) + '/' + game.indexes.length});
     $('[data-world]').textContent = msg('{world}　/　第 {n} 关', '{world} / Level {n}', {world:level.worldTitle || level.world, n:here.indexOf(index)+1});
     document.title = level.title + ' · ' + uiText(game.title);
@@ -359,7 +359,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     selectedBranch = 0;
     index = i;
     level = levels[i];
-    root.dataset.difficulty = matchingDifficulty(difficulty, level, matchOverrides);
+    root.dataset.difficulty = difficulties.get(level.id);
     root.dataset.matchOnly = String(matchFilters.get(level.id) ?? level.matchOnly ?? false);
     draft = drafts.get(level.id);
     updateAddress();
@@ -384,6 +384,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const url = new URL(globalThis.location.href);
     url.searchParams.set('level', level.id);
     url.searchParams.set('mode', draft.mode);
+    if (url.searchParams.has('difficulty')) url.searchParams.set('difficulty', difficulties.get(level.id));
     globalThis.history.replaceState(null, '', url);
   }
 
@@ -400,7 +401,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const preview = element('code');
     preview.setAttribute('aria-live', 'polite');
     const cancel = button(uiText('取消'));
-    const apply = button(uiText('使用参数'));
+    const apply = button(uiText('确认参数'));
     const actions = element('div', 'argument-actions');
     actions.append(cancel, apply);
     dialog.append(field, preview, actions);
@@ -430,7 +431,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     input.addEventListener('paste', event => {
       if (!/[\n\r\u2028\u2029]/u.test(event.clipboardData?.getData('text/plain') ?? '')) return;
       event.preventDefault();
-      preview.textContent = uiText('参数需要写在一行。多行证明可以放在代码模式中。');
+      preview.textContent = uiText('参数只能写一行。多行证明请用代码模式。');
       apply.disabled = true;
     });
     input.addEventListener('keydown', event => {
@@ -464,12 +465,12 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       });
     }
     const current = element('option');
-    const custom = element('option', '', uiText('自填参数…'));
+    const custom = element('option', '', uiText('手动输入参数…'));
     custom.dataset.manual = 'true';
     select.append(current, custom);
     if (fixedMenu) custom.remove();
     const sync = () => {
-      current.textContent = msg('自填 · {value}', 'Custom · {value}', {value:selected});
+      current.textContent = msg('手动输入 · {value}', 'Custom · {value}', {value:selected});
       const fallback = !!selected && !menu.some(opt => opt.value === selected);
       current.hidden = !fallback;
       current.disabled = current.hidden;
@@ -516,14 +517,14 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     rewritePreviews.length = 0;
     if (ruleFilter.state !== 'off') {
       const labels = {
-        waiting:msg('等待当前证明目标…','Waiting for the current proof state…'),
-        loading:msg('Lean 正在筛选可匹配的规则…','Lean is checking which rules match…'),
+        waiting:msg('正在读取当前目标…','Waiting for the current proof state…'),
+        loading:msg('Lean 正在查找适用于当前目标的规则…','Lean is checking which rules match…'),
         invalid:msg('前面的证明尚未通过。','Check the preceding proof first.'),
         closed:msg('当前没有待证目标。','There is no open goal.'),
-        unavailable:msg('目前无法确认哪些规则可用。','Available rules could not be confirmed.'),
-        done:ruleFilter.uncertain.length ? msg('仅列出已确认的规则；部分规则暂不能判定。','Only confirmed rules are shown; some rules could not be tested.')
-          : ruleFilter.size ? msg('仅列出 Lean 在当前目标上确认可用的规则。','Only rules Lean confirmed at this goal are shown.')
-          : msg('当前没有可匹配的规则。','No rules match the current goal.'),
+        unavailable:msg('暂时无法判断哪些规则适用。','Available rules could not be confirmed.'),
+        done:ruleFilter.uncertain.length ? msg('列表中是已确认适用的规则。其余规则暂时无法判断。','Only confirmed rules are shown; some rules could not be tested.')
+          : ruleFilter.size ? msg('以下规则经 Lean 确认，可用于当前目标。','Only rules Lean confirmed at this goal are shown.')
+          : msg('没有规则能匹配当前目标。','No rules match the current goal.'),
       };
       const note = element('p','rule-filter-status',labels[ruleFilter.state]);
       note.setAttribute('role','status');
@@ -593,7 +594,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       const paintButton = () => {
         const step = selectedStep();
         code.textContent = step?.text ?? (app && mode === 'hard' ? applicationTemplate(item)
-          : easy && (app || baseStep()) ? msg('待选择已确认的实例','Choose a verified instance') : uiText('先填写参数'));
+          : easy && (app || baseStep()) ? msg('请选择一种匹配结果','Choose a verified instance') : uiText('先填写参数'));
         inlineCode.textContent = code.textContent;
         paintDirection();
         brick.disabled = !step;
@@ -699,7 +700,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       tooltips.bind(brick, () => ({label:step.name, parts:tooltipForStep(step, paletteContext())}));
       customList.append(brick);
     });
-    if (!customList.children.length) customList.append(element('p', 'custom-empty', uiText('通过本关后，可把拼法做成自己的积木。')));
+    if (!customList.children.length) customList.append(element('p', 'custom-empty', uiText('通关后，可以把这段证明保存为一块积木。')));
     $('[data-make-form]').hidden = !makerOpen;
   }
 
@@ -936,7 +937,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const helpButton = $('[data-help]');
     helpButton.hidden = !help.length || !!displayed?.ok;
     helpButton.disabled = draft.helpCount >= help.length;
-    helpButton.textContent = uiText(!draft.helpCount ? '获取提示' : helpButton.disabled ? '已查看全部提示' : '进一步提示');
+    helpButton.textContent = uiText(!draft.helpCount ? '获取提示' : helpButton.disabled ? '已查看全部提示' : '下一条提示');
     const next = levels[index + 1];
     $('[data-next]').hidden = !liveOutcome?.ok || !next || courseId(next) !== courseId(level);
     $('[data-next]').textContent = uiText(next?.world !== level.world ? '下一世界 →' : '下一关 →');
@@ -1110,14 +1111,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   }
 
   function paintPreferences() {
-    for (const radio of root.querySelectorAll('input[data-difficulty]')) radio.checked = radio.value === difficulty;
-    for (const radio of root.querySelectorAll('input[data-match-override]')) radio.checked = radio.value === root.dataset.difficulty;
+    for (const radio of root.querySelectorAll('input[data-difficulty]')) radio.checked = radio.value === root.dataset.difficulty;
     $('[data-match-only]').checked = root.dataset.matchOnly === 'true';
-    const current = normalizeMatchOverride(matchOverrides.get(level.id) ?? level.matchHelp);
-    $('[data-use-default]').disabled = current === 'inherit';
   }
   function changePreferences() {
-    const effective = matchingDifficulty(difficulty, level, matchOverrides);
+    const effective = difficulties.get(level.id);
     const filter = String(matchFilters.get(level.id) ?? level.matchOnly ?? false);
     const changed = root.dataset.difficulty !== effective || root.dataset.matchOnly !== filter;
     root.dataset.difficulty = effective;
@@ -1131,33 +1129,25 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       renderStage();
     }
   }
-  const defaultRadios = root.querySelectorAll('input[data-difficulty]');
-  for (const radio of defaultRadios) radio.addEventListener('change', () => {
-    difficulty = normalizeDifficulty(radio.value);
-    if (globalThis.location && globalThis.history?.replaceState) {
-      const url = new URL(globalThis.location.href);
-      if (url.searchParams.has('difficulty')) {
-        url.searchParams.set('difficulty', difficulty);
-        globalThis.history.replaceState(globalThis.history.state, '', url);
-      }
-    }
-    changePreferences();
-  });
-  const overrideFor = {easy:'show', auto:'auto', hard:'hide'};
-  for (const radio of root.querySelectorAll('input[data-match-override]')) {
-    // Clicking the already selected default also pins it for this level.
-    function choose() {
-      if (!radio.checked || matchOverrides.get(level.id) === overrideFor[radio.value]) return;
-      matchOverrides.set(level.id, overrideFor[radio.value]);
+  for (const radio of root.querySelectorAll('input[data-difficulty]')) {
+    radio.addEventListener('change', () => {
+      difficulties.set(level.id, radio.value);
+      if (new URLSearchParams(globalThis.location?.search).has('difficulty')) updateAddress();
       changePreferences();
-    }
-    radio.addEventListener('change', choose);
-    radio.addEventListener('click', choose);
+    });
   }
-  $('[data-use-default]').addEventListener('click', () => {
-    if (level.matchHelp) matchOverrides.set(level.id, 'inherit');
-    else matchOverrides.delete(level.id);
-    changePreferences();
+  const settingsButton = $('[data-tool-settings]');
+  const settings = $('#brick-settings');
+  function showSettings(open) {
+    settings.hidden = !open;
+    settingsButton.setAttribute('aria-expanded', String(open));
+  }
+  settingsButton.addEventListener('click', () => showSettings(settings.hidden));
+  settings.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      showSettings(false);
+      settingsButton.focus();
+    }
   });
   $('[data-match-only]').addEventListener('change', event => {
     matchFilters.set(level.id, event.target.checked);
@@ -1243,7 +1233,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     if (!liveOutcome?.ok || liveOutcome.completion === 'story') { note.textContent = uiText('只有经 Lean 验证的证明可以保存为积木。'); return; }
     syncBlocks();
     if (!customParts(draft).every(step => step.kind === 'brick')) {
-      note.textContent = uiText('制作积木需要使用本关积木箱中的步骤。'); return;
+      note.textContent = uiText('请用本关积木箱里的积木搭好证明，再保存为新积木。'); return;
     }
     makerOpen = true;
     note.textContent = '';

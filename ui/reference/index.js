@@ -1,3 +1,4 @@
+import { levelURL } from '../catalog.js';
 import { activeLocale } from '../../i18n/ui.js';
 import { loadCourseLocale } from '../../i18n/courses/index.js';
 import { renderNotesText } from '../../i18n/courses/notes.js';
@@ -8,7 +9,7 @@ import { codeExamples, tacticsFor } from './tactics.js';
 
 const definitions = new Map(definitionSpecs.map(def => [def.id, def]));
 export const definitionLabels = {
-  zh:['定义','本关尚未介绍课程定义。'], en:['Definitions','No course definitions have been introduced here yet.'],
+  zh:['定义','本关还没有可用的定义。'], en:['Definitions','No course definitions have been introduced here yet.'],
   de:['Definitionen','Hier wurden noch keine Kursdefinitionen eingeführt.'],
   fr:['Définitions','Aucune définition du cours n’a encore été introduite ici.'],
   it:['Definizioni','Qui non sono ancora state introdotte definizioni del corso.'],
@@ -20,7 +21,7 @@ export const definitionLabels = {
 };
 
 export const chrome = {
-  zh:['本关参考','当前条件','课程定理','策略','代码示例','首次介绍','原作说明','查找定理','本关尚未介绍可调用的课程定理。','这里还没有局部条件。','关闭参考','英文原文','待校对'],
+  zh:['本关参考','当前条件','课程定理','策略','代码示例','首次介绍','原作说明','查找定理','本关还没有可用的定理。','当前没有局部假设。','关闭参考','英文原文','待校对'],
   en:['Level reference','Local context','Course theorems','Tactics','Code examples','Introduced in','Original notes','Filter theorems','No previously introduced course theorems are available here.','There are no local assumptions here yet.','Close reference','English source','Awaiting review'],
   de:['Levelreferenz','Lokaler Kontext','Kurssätze','Taktiken','Codebeispiele','Eingeführt in','Originaldokumentation','Sätze suchen','Hier sind noch keine zuvor eingeführten Kurssätze verfügbar.','Es gibt noch keine lokalen Annahmen.','Referenz schließen','Englischer Ausgangstext','Noch ungeprüft'],
   fr:['Référence du niveau','Contexte local','Théorèmes du cours','Tactiques','Exemples de code','Introduit dans','Notes originales','Filtrer les théorèmes','Aucun théorème du cours déjà introduit ici.','Aucune hypothèse locale pour le moment.','Fermer la référence','Source anglaise','À relire'],
@@ -88,7 +89,7 @@ export async function showLevelReference({level, levels, goal, opener}) {
   function origin(container,id) {
     const target=byId.get(id);
     if (!target) return;
-    const url=new URL(doc.URL); url.searchParams.delete('map'); url.searchParams.set('level',id);
+    const url=levelURL(doc.URL,id); url.searchParams.delete('map');
     const link=el('a',labels[5]+' · '+ (target.worldTitle || target.world.split(' · ').at(-1)) +' / '+target.title,'reference-origin');
     link.href=url.href; container.append(link);
   }
@@ -104,7 +105,8 @@ export async function showLevelReference({level, levels, goal, opener}) {
     if (!text) return;
     const part=el('details'), translated=Boolean(resources.translations[key]);
     const suffix = resources.review.has(key) ? labels[12] : (!translated && resources.language !== 'en' ? labels[11] : '');
-    part.append(el('summary',labels[6]+(suffix?' · '+suffix:'')));
+    const heading = resources.editorial?.[key] && lang === 'zh' ? '详细说明（中文修订）' : labels[6];
+    part.append(el('summary',heading+(suffix?' · '+suffix:'')));
     const prose=el('div'); prose.lang=translated ? resources.language : 'en';
     // Long reference docs are rendered only when the student opens one.
     part.addEventListener('toggle',()=>{if(part.open&&!prose.hasChildNodes())renderNotesText(prose,text);});
@@ -148,8 +150,8 @@ export async function showLevelReference({level, levels, goal, opener}) {
       for(const kind of ['calc','grind']) {
         const group=el('article');group.append(el('h3',kind));
         const text=kind==='calc' ?
-          (zh?'calc 将推理写成一条链。每一步写明新的右端和依据，_ 表示上一步的右端。':'A calc chain gives a new right-hand side and evidence for each link. The underscore uses the previous right-hand side.') :
-          (zh?'整块或逐行代码中可用 grind。它利用假设进行自动推理，适合尝试简单的等式推论；若未成功，仍可自己分步证明。':'Use grind in either code editor for automated reasoning from the available facts, for example on equalities. If it does not close the goal, continue with explicit proof steps.');
+          (zh?'用 calc 可以逐步推导。每一行写出下一步的式子和理由，_ 代表上一行右边的式子。':'A calc chain gives a new right-hand side and evidence for each link. The underscore uses the previous right-hand side.') :
+          (zh?'在逐行代码和整块代码模式中，可以用 grind 从已有假设自动推理。例如，若已知 a = b 和 b = c，可以让它尝试证明 a = c。':'Use grind in either code editor for automated reasoning from the available facts, for example on equalities. If it does not close the goal, continue with explicit proof steps.');
         const description=el('p',text);description.lang=zh?'zh':'en';group.append(description);
         for (const example of model.examples.filter(x=>x.kind===kind)) {
           const part=el('details'), label=el('summary',zh?example.zh:example.en);

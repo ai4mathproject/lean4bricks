@@ -20,3 +20,11 @@ export function resumeIndex(indexes, levels, drafts, lastId) {
   if (previous !== undefined) return previous;
   return indexes.find(i => !drafts.get(levels[i].id)?.passed) ?? indexes[0];
 }
+
+// A difficulty in a shared link belongs to that level, not to the next link.
+export function levelURL(base, id) {
+  const url = new URL(base);
+  if (url.searchParams.get('level') !== id) url.searchParams.delete('difficulty');
+  url.searchParams.set('level', id);
+  return url;
+}

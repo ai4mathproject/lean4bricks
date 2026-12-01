@@ -75,7 +75,7 @@ export function createTacticTooltips(root) {
       if (part.example) line('small', msg('示例', 'Example'));
       line('code', part.code).dir = 'ltr';
       if (part.cases?.length) {
-        line('small',msg('本关起始目标的示例', 'Example at this level’s starting goal'));
+        line('small',msg('以本关原题为例', 'Example at this level’s starting goal'));
         line('code',part.cases.join('\n\n')).dir = 'ltr';
       }
       for (const pair of part.pairs) line('span', pair).className = 'tactic-tooltip-pair';

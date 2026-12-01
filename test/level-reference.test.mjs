@@ -98,7 +98,7 @@ test('all NNG theorem names in the visible inventory have a bilingual mathematic
     assert.match(en, /\p{Script=Latin}/u, name);
   }
   assert.match(nngMeanings.mul_left_cancel[1], /nonzero left factor/);
-  assert.match(nngMeanings.mul_left_ne_zero[0], /右因数非零/);
+  assert.match(nngMeanings.mul_left_ne_zero[0], /第二个因数.*不为 0/);
 });
 
 test('all toolbox tabs use the selected UI language', async()=>{

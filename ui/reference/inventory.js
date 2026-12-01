@@ -1,3 +1,4 @@
+import { levelURL } from '../catalog.js';
 import { activeLocale, msg } from '../../i18n/ui.js';
 import { upstream } from '../../i18n/upstream-ui.js';
 import { renderNotesText } from '../../i18n/courses/notes.js';
@@ -37,7 +38,7 @@ function referenceText(resources, game, kind, name) {
   if (!key) return null;
   const translated = resources.translations[key];
   const text = translated || resources.en[key];
-  return text ? {text, language:translated ? resources.language : 'en'} : null;
+  return text ? {text, language:translated ? resources.language : 'en', edited: Boolean(resources.editorial?.[key])} : null;
 }
 
 const usageExamples = {
@@ -101,7 +102,7 @@ export function renderInventory(host, level, levels, resources, tooltips, catego
       full.className = 'lesson-inventory-notes';
       const prose = create('div');
       prose.lang = notes.language;
-      full.append(create('summary', labels[6]), prose);
+      full.append(create('summary', notes.edited && lang === 'zh' ? '详细说明（中文修订）' : labels[6]), prose);
       full.addEventListener('toggle', () => {
         if (full.open && !prose.hasChildNodes()) renderNotesText(prose, more);
       });
@@ -109,9 +110,8 @@ export function renderInventory(host, level, levels, resources, tooltips, catego
     }
     const origin = byId.get(entry.origin);
     if (origin) {
-      const url = new URL(doc.URL);
+      const url = levelURL(doc.URL, origin.id);
       url.searchParams.delete('map');
-      url.searchParams.set('level', origin.id);
       const link = create('a', labels[5] + ' · ' + (origin.worldTitle || origin.world.split(' · ').at(-1)) + ' / ' + origin.title);
       link.className = 'reference-origin';
       link.href = url.href;

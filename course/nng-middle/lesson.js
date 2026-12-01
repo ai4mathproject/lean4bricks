@@ -7,8 +7,8 @@ export const baseEnvironment = [makePrelude(), gameInduction, additionFacts].joi
 const tacticLabels = new Map([
   ['rfl', '自反'], ['rw', '改写'], ['repeat rw', '反复改写'],
   ['nth_rewrite', '改写指定位置'], ['induction', '数学归纳'], ['intro', '引入假设'],
-  ['exact', '给出证明'], ['apply', '应用推理'], ['repeat apply', '反复应用'],
-  ['symm', '对称'], ['cases', '分情况'], ['xyzzy', '读完主线 · 彩蛋'],
+  ['exact', '给出证明'], ['apply', '应用定理'], ['repeat apply', '反复应用定理'],
+  ['symm', '交换两边'], ['cases', '分类讨论'], ['xyzzy', '剧情彩蛋'],
 ]);
 
 function palette(steps, extra) {

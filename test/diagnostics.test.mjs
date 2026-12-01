@@ -6,14 +6,14 @@ const typeError = 'Type mismatch\n  x\nhas type\n  ℕ\nof sort `Type` but is ex
 const argumentError = 'Application type mismatch: The argument\n  hp\nhas type\n  P\nbut is expected to have type\n  Q\nin the application\n  Or.inr hp';
 
 test('actual and expected types stay paired with their correct roles', () => {
-  assert.deepEqual(explainDiagnostic(typeError).fields, [['给出的类型', 'ℕ'], ['需要的类型', 'P ∧ Q']]);
-  assert.deepEqual(explainDiagnostic(argumentError).fields, [['给出的类型', 'P'], ['需要的类型', 'Q']]);
+  assert.deepEqual(explainDiagnostic(typeError).fields, [['实际类型', 'ℕ'], ['期望类型', 'P ∧ Q']]);
+  assert.deepEqual(explainDiagnostic(argumentError).fields, [['实际类型', 'P'], ['期望类型', 'Q']]);
   assert.equal(explainDiagnostic('Type mismatch\n  missing diagnostic fields').fields, undefined);
 });
 
 test('rewrite and name failures identify exactly what Lean reported', () => {
-  assert.deepEqual(explainDiagnostic('Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?a + 0\nin the target expression\n  0 + n = n').fields, [['要找的式子', '?a + 0']]);
-  assert.deepEqual(explainDiagnostic('Unknown identifier `hx`').fields, [['使用的名字', 'hx']]);
+  assert.deepEqual(explainDiagnostic('Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ?a + 0\nin the target expression\n  0 + n = n').fields, [['要匹配的式子', '?a + 0']]);
+  assert.deepEqual(explainDiagnostic('Unknown identifier `hx`').fields, [['未找到的名称', 'hx']]);
 });
 
 test('valid partials and successful proofs produce no error cards', () => {

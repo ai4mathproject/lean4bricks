@@ -19,34 +19,34 @@ export function explainDiagnostic(message) {
     const expected = payloadAfter(lines, lines.findIndex(l => /^(?:of sort .+ )?but is expected to have type\s*$/i.test(l)));
     return {
       title: /^Application/i.test(first) ? msg("参数类型不匹配", "Argument type mismatch") : msg("这一步的类型不匹配", "Type mismatch in this step"),
-      ...(actual && expected ? { fields: [[msg("给出的类型", "Given type"), actual], [msg("需要的类型", "Expected type"), expected]] } : {}),
+      ...(actual && expected ? { fields: [[msg("实际类型", "Given type"), actual], [msg("期望类型", "Expected type"), expected]] } : {}),
     };
   }
   if (/did not find an occurrence of the pattern/i.test(first)) {
     const pattern = payloadAfter(lines, 0);
-    return { title: msg("改写时找不到匹配的式子", "The rewrite found no matching expression"), ...(pattern ? {fields: [[msg("要找的式子", "Pattern to match"), pattern]]} : {}) };
+    return { title: msg("改写时找不到匹配的式子", "The rewrite found no matching expression"), ...(pattern ? {fields: [[msg("要匹配的式子", "Pattern to match"), pattern]]} : {}) };
   }
   const unknown = /^(?:Unknown (?:identifier|constant)|unknown declaration)\s+[`'‘]([^`'’]+)[`'’]/i.exec(first);
-  if (unknown) return {title: msg("Lean 找不到这个名字", "Lean cannot find this name"), fields: [[msg("使用的名字", "Name used"), unknown[1]]]};
+  if (unknown) return {title: msg("Lean 找不到这个名称", "Lean cannot find this name"), fields: [[msg("未找到的名称", "Name used"), unknown[1]]]};
   if (/^unknown tactic\b/i.test(first)) return {title: msg("Lean 无法识别这个策略", "Unknown tactic")};
-  if (/no goals to be solved/i.test(first)) return {title: msg("执行到这里时已经没有待证目标", "There are no goals left at this step"), note: msg("检查是否多写了这一步。", "Check whether this step is still needed.")};
+  if (/no goals to be solved/i.test(first)) return {title: msg("执行这一步前，所有目标都已证明", "There are no goals left at this step"), note: msg("检查是否多写了这一步。", "Check whether this step is still needed.")};
   if (/^unsolved goals\b/i.test(first)) return {title: msg("这一部分还有待证目标", "This part still has open goals")};
   if (/^(unexpected (?:token|identifier|end of input)|expected token|incomplete proof syntax)\b/i.test(first)) {
     return {title: msg("Lean 无法解析这一步的写法", "Lean could not parse this step"), note: msg("检查这里的关键字、括号和缩进。", "Check the keywords, brackets and indentation here.")};
   }
   if (/declaration uses [`'‘]sorry/i.test(first)) return {title: msg("证明中还有占位符", "The proof contains a placeholder"), note: msg("补全使用 sorry 或 admit 的地方。", "Replace each sorry or admit with a proof.")};
   const failed = /^tactic [`'‘]([^`'’]+)[`'’] failed/i.exec(first);
-  if (failed) return {title: msg("策略 {tactic} 在这里没有成功", "The tactic {tactic} failed here", {tactic:failed[1]}), note: first.slice(failed[0].length).replace(/^:\s*/, '') || undefined};
+  if (failed) return {title: msg("策略 {tactic} 执行失败", "The tactic {tactic} failed here", {tactic:failed[1]}), note: first.slice(failed[0].length).replace(/^:\s*/, '') || undefined};
   return {title: first.length > 100 ? first.slice(0, 100) + '…' : first || msg("Lean 没有接受这一步", "Lean did not accept this step")};
 }
 
 export function diagnosticItems(result) {
   if (!result || result.ok || result.incomplete) return [];
   if (result.failed) {
-    const message = result.message || msg("请检查 Lean 运行时是否已就绪。", "Check that the Lean runtime is ready.");
+    const message = result.message || msg("请确认 Lean 已启动，然后重试。", "Check that the Lean runtime is ready.");
     const first = message.split('\n')[0];
     const title = /[\u4e00-\u9fff]/.test(first) ? (first.length > 100 ? first.slice(0,100) + '…' : first)
-      : msg("本机 Lean 检查器暂时无法完成核验", "The local Lean checker could not finish");
+      : msg("本机 Lean 暂时无法完成检查", "The local Lean checker could not finish");
     return [{ title, raw: title === message ? '' : message, system: true }];
   }
   const items = [];
@@ -71,7 +71,7 @@ export function diagnosticItems(result) {
       if (!items.some(item => item.title === msg("证明中还有占位符", "The proof contains a placeholder"))) items.unshift({title:msg("证明中还有占位符", "The proof contains a placeholder"), note:msg("补全使用 sorry 或 admit 的地方。", "Replace each sorry or admit with a proof.")});
     } else items.unshift({title: result.message});
   }
-  return items.length ? items : [{title:msg("Lean 没有返回可显示的错误细节", "Lean returned no error details")}];
+  return items.length ? items : [{title:msg("Lean 未返回详细错误信息", "Lean returned no error details")}];
 }
 
 const rendered = new WeakMap();
@@ -137,7 +137,7 @@ export function renderDiagnostics(host, result, {mode = 'code', stepForLine, onL
   panel.append(card(items[0]));
   if (items.length > 1) {
     const more = node('details', 'diagnostic-more');
-    more.append(node('summary', '', msg("其余 {n} 条诊断", "Additional diagnostics: {n}", {n:items.length - 1})), ...items.slice(1).map(card));
+    more.append(node('summary', '', msg("其余 {n} 条消息", "Additional diagnostics: {n}", {n:items.length - 1})), ...items.slice(1).map(card));
     panel.append(more);
   }
   host.replaceChildren(panel);

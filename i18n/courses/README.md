@@ -10,6 +10,8 @@ The importer matches English source messages, accounting for whitespace and the 
 
 The inline reader shows the full level introduction and natural-language statement. The optional `readings` dictionary holds course-authored translations for missing passages. The importer picks up the nine Chinese additions in [nng-reading-zh.json](../../scripts/nng-reading-zh.json) when the corresponding upstream field is missing. The original notes retain their source translations and fallback information.
 
+Natural Number Game's Chinese teaching edition also includes keyed revisions of [level and world texts](../../scripts/nng-lesson-zh.json) and [reference entries](../../scripts/nng-reference-zh.json) in `editorial`. These take precedence for play. The source `text` and gettext `review` fields retain their original values. Open the lesson notes and choose **对照上游原译** to compare the upstream wording, including its English fallbacks.
+
 From `brick-game/`, rebuild the data with Python 3.9+ and the two clean upstream checkouts at the linked revisions.
 
 ```sh
