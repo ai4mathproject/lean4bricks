@@ -1,0 +1,41 @@
+import Lean4Bricks
+
+open Lean4Bricks
+
+namespace AuthoringSmoke
+
+private def swap : Challenge := challenge% (P Q : Prop) (h : P ∧ Q) : Q ∧ P := by
+  -- Each constructor argument is a separate subgoal.
+  constructor
+  · exact h.right
+  · exact h.left
+
+#guard swap.target == "Q ∧ P"
+#guard swap.theoremHeader == "theorem brickChallenge (P Q : Prop) (h : P ∧ Q) : Q ∧ P := by"
+#guard swap.proof == String.intercalate "\n" [
+  "-- Each constructor argument is a separate subgoal.", "constructor", "· exact h.right", "· exact h.left"]
+
+private def inlineSplit : Challenge := challenge% : True ∧ True := by constructor
+                                                                      · trivial
+                                                                      · trivial
+
+#guard inlineSplit.proof == "constructor\n· trivial\n· trivial"
+
+private def base : Challenge := challenge% : True := by trivial
+#guard base.proof == "trivial"
+#guard base.theoremHeader == "theorem brickChallenge : True := by"
+
+private def lesson : Level := {
+  id := "swap"
+  title := "Swap"
+  challenge := swap
+  blocks := #[{id := "constructor", label := "Split", code := "constructor"}]
+  readings := #[{lang := "en", title := "Pairs", body := "Prove both parts."}]
+}
+
+#guard ((Lean.toJson lesson).getObjVal? "statement").toOption == some (Lean.toJson swap.target)
+#guard ((Lean.toJson lesson).getObjVal? "storyAxiom").isOk == false
+#guard ((Lean.toJson lesson).getObjVal? "readings").isOk
+#guard ((Lean.toJson {lesson with readings := #[]}).getObjVal? "readings").isOk == false
+
+end AuthoringSmoke

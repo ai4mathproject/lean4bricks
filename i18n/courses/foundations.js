@@ -43,5 +43,5 @@ const readings = {
 export function foundationsReading(level, locale) {
   if (level.gameId && level.gameId !== 'nng') return null;
   const entry = readings[level.id]?.[locale];
-  return entry ? {title:entry.title, body:entry.body.join('\n\n'), lang:locale} : null;
+  return entry ? {definition:level.id === 'tutorial-1' ? 'numbers' : 'addition', title:entry.title, body:entry.body.join('\n\n'), lang:locale} : null;
 }

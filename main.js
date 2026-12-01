@@ -1,4 +1,5 @@
-import { levels } from './course/levels.js';
+import { levels as catalogLevels } from './course/levels.js';
+import { attachCourseLibrary } from './ui/reference/course-library.js';
 import { sourceByLevel } from './course/sources.js';
 import { check, dispose } from './runtime/lean.mjs';
 import { prepareRuntime } from './runtime/preparation.mjs';
@@ -7,6 +8,16 @@ import { editHints, loadHintOverrides } from './author.js';
 import { mountGame } from './ui/game.js';
 import { configureUI, msg, normalizeLanguage, preferredLanguage } from './i18n/ui.js';
 import { appliesCourseHint, loadCourseLocale, localizeLevel } from './i18n/courses/index.js';
+
+// The standalone authoring path takes its reference data from the Lean course.
+// Legacy demo courses can still share the same studio.
+const libraries = new Map();
+for (const course of new Set(catalogLevels.map(level => level.authoredCourse).filter(Boolean))) {
+  const members = catalogLevels.filter(level => level.authoredCourse === course);
+  const decorated = attachCourseLibrary(members, course.library, course.id);
+  members.forEach((member,i) => libraries.set(member,decorated[i]));
+}
+const levels = catalogLevels.map(level=>libraries.get(level) || level);
 
 let storage;
 try { storage = globalThis.localStorage; } catch { /* Language can still be selected by URL. */ }
@@ -34,9 +45,10 @@ clearTimeout(waiting);
 app.removeAttribute('aria-busy');
 const playableLevels = levels.map(original => {
   const base = {...original, originalUrl:sourceByLevel.get(original.id)};
-  const level = resources ? localizeLevel(base, resources) : {...base, courseLocale:'zh'};
-  return {...level, gameTitle:level.courseTitle, requestedCourseLocale:language,
-    courseFallback:normalizeLanguage(level.courseLocale) !== language,
+  const level = resources ? localizeLevel(base, resources) : base;
+  const courseLocale = level.courseLocale || original.authoredCourse?.language || 'zh';
+  return {...level, courseLocale, gameTitle:level.courseTitle || original.gameTitle, requestedCourseLocale:language,
+    courseFallback:normalizeLanguage(courseLocale) !== language,
     defaultHints:level.hints, hints:loadHintOverrides(level.id,language) ?? level.hints};
 });
 

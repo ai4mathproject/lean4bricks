@@ -1,3 +1,4 @@
+import { exportCourse } from './export-course.mjs';
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +8,8 @@ const gameOption = process.argv.indexOf('--game');
 if (gameOption >= 0 && !process.argv[gameOption + 1]) throw new Error('--game requires a course directory');
 const external = gameOption >= 0;
 const game = external ? resolve(process.argv[gameOption + 1]) : root;
+const config = external ? JSON.parse(await readFile(join(game, 'game.json'), 'utf8')) : {};
+if (config.leanCourse) await exportCourse(game);
 const output = join(game, 'dist');
 const temp = await mkdtemp(join(game, '.static-build-'));
 const site = join(temp, 'site');
@@ -20,15 +23,28 @@ try {
     cp(join(root, name), join(site, name), {recursive:true})));
   await cp(join(game, 'course'), join(site, 'course'), {recursive:true});
   if (external) {
-    const config = JSON.parse(await readFile(join(game, 'game.json'), 'utf8'));
     if (!/^[a-z0-9_-]+$/.test(config.id) || typeof config.title !== 'string') throw new Error('Invalid game.json');
     const html = await readFile(join(root, 'index.html'), 'utf8');
     const title = config.title.replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'})[ch]);
     await writeFile(join(site, 'index.html'), html.replace(/<title>[^<]*<\/title>/,
       () => '<meta name="lean4bricks-game" content="' + config.id + '">\n    <title>' + title + '</title>'));
+    if (config.leanCourse) {
+      await writeFile(join(site,'course/levels.js'), "export {levels} from './compiled.mjs';\n");
+      await writeFile(join(site,'course/sources.js'), "export {sourceByLevel} from './compiled.mjs';\n");
+    }
     const localeData = join(site, 'i18n/courses/data');
     await rm(localeData, {recursive:true});
-    await cp(join(game, 'i18n/courses/data'), localeData, {recursive:true});
+    try {
+      await cp(join(game, 'i18n/courses/data'), localeData, {recursive:true});
+    } catch (error) {
+      if (!config.leanCourse || error.code !== 'ENOENT') throw error;
+      // An original course can use the Lean-authored lesson text directly.
+      await mkdir(localeData,{recursive:true});
+      await writeFile(join(localeData,'structure.json'), JSON.stringify({levels:{},worlds:{},games:{},references:{}}));
+      for (const lang of ['de','en','fr','it','ko','pt-BR','ru','uk','zh']) {
+        await writeFile(join(localeData,lang+'.json'),'{"text":{},"review":[]}');
+      }
+    }
     await cp(join(game, 'LICENSE'), join(site, 'LICENSE-course'));
   }
 

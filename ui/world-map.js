@@ -1,3 +1,4 @@
+import { excerpt } from '../i18n/courses/index.js';
 import { courseId, levelURL } from './catalog.js';
 import { syncPickerFocus } from './dialog-focus.js';
 import { connections, edgePath, solutionReferences, worldGraphs } from './world-relations.js';
@@ -24,7 +25,8 @@ const logicWorlds = {
 };
 
 function worldInfo(level) {
-  const worldId = level.id.replace(/-\d+$/, '');
+  const worldId = level.worldId || level.id.replace(/-\d+$/, '');
+  if (level.authoredCourse) return [level.worldGroup || level.worldTitle || level.world, level.worldDescription || ''];
   const pair = /^logic-(and|imp|not|or|iff)-(intro|tactic)$/.exec(worldId);
   if (pair) {
     const [group, detail] = logicWorlds[pair[1]];
@@ -54,14 +56,15 @@ export function courseMapData({ catalog, levels, drafts, lastVisits, index }) {
       current, visited, entries.find(entry => entry.hasDraft && !entry.passed), firstOpen,
     ].find(entry => entry && !entry.passed) ?? current ?? visited ?? entries[0];
     worlds.push({
-      id: levels[indexes[0]].id.replace(/-\d+$/, ''), name, title: levels[indexes[0]].worldTitle || name.split(' · ').at(-1), group, detail, entries, resume,
+      id: levels[indexes[0]].worldId || levels[indexes[0]].id.replace(/-\d+$/, ''), name, title: levels[indexes[0]].worldTitle || name.split(' · ').at(-1), group, detail, entries, resume,
       current: !!current, complete: !firstOpen, passed: entries.filter(entry => entry.passed).length,
     });
   }
-  const citations = solutionReferences(worldGraphs[game.id], worlds, levels);
+  const graph = levels[index].authoredCourse?.graph || worldGraphs[game.id];
+  const citations = solutionReferences(graph, worlds, levels);
   for (const world of worlds) for (const entry of world.entries) entry.references = citations.get(entry.id);
   return {
-    id: game.id, title: game.title, worlds, total: game.indexes.length,
+    id: game.id, title: game.title, worlds, graph, total: game.indexes.length,
     passed: worlds.reduce((sum, world) => sum + world.passed, 0),
   };
 }
@@ -138,7 +141,7 @@ export function showWorldMap(options) {
   if (document.querySelector('.world-map-dialog[open]')) return;
   const opener = document.activeElement;
   const data = courseMapData(options);
-  const graph = worldGraphs[data.id];
+  const graph = data.graph;
   const locale = document.documentElement.lang || 'zh';
   const t = mapStrings(locale);
   const dialog = el('dialog', 'world-map-dialog');
@@ -200,7 +203,8 @@ export function showWorldMap(options) {
   $('.world-map-head h2').textContent = t.map;
   $('.world-map-caption h3').textContent = t.graph;
   const origin = $('.world-map-caption a');
-  origin.textContent = t.source; origin.href = graph.source;
+  if (graph.source) { origin.textContent = t.source; origin.href = graph.source; }
+  else origin.hidden = true;
   $('.world-map-key').textContent = t.hint;
   nav.setAttribute('aria-label', t.graph);
   $('.world-map-detail').setAttribute('aria-label', t.detail);
@@ -253,9 +257,17 @@ export function showWorldMap(options) {
     chart.highlight(world.id);
     $('[data-map-name]').textContent = world.title;
     $('[data-map-status]').textContent = status(world);
-    const detail = options.levels[world.entries[0].index].worldDescription || (locale.startsWith('zh') ? world.detail : '');
-    $('[data-map-detail]').textContent = detail;
-    $('[data-map-detail]').hidden = !detail;
+    const first = options.levels[world.entries[0].index];
+    const localizedWorld = first.readingLesson || first.originalLesson;
+    const translatedIntro = first.authoredCourse && !locale.startsWith(first.authoredCourse.language)
+      && localizedWorld?.worldIntro;
+    const detail = translatedIntro ? excerpt(translatedIntro) : first.worldDescription || (locale.startsWith('zh') ? world.detail : '');
+    const detailNode = $('[data-map-detail]');
+    detailNode.textContent = detail;
+    detailNode.lang = translatedIntro
+      ? (localizedWorld.fallbackFields?.includes('worldIntro') ? 'en' : localizedWorld.language)
+      : first.authoredCourse?.language || locale;
+    detailNode.hidden = !detail;
     const verb = world.complete ? t.review : world.resume.index === options.index ? t.resume : t.enter;
     const jumpLabel = mapFormat(t.jump, {v:verb,n:world.resume.number});
     const jump = levelLink(world.resume, jumpLabel, 'world-map-jump', go);

@@ -1,4 +1,5 @@
-import { levelURL } from '../catalog.js';
+import { entryMeaning } from './course-library.js';
+import { originLink } from './links.js';
 import { activeLocale } from '../../i18n/ui.js';
 import { loadCourseLocale } from '../../i18n/courses/index.js';
 import { renderNotesText } from '../../i18n/courses/notes.js';
@@ -50,26 +51,27 @@ function binders(header = '') {
 }
 
 export function levelReference(level, levels, goal, lang='en', resources) {
-  const game = level.gameId || 'nng';
+  const game = level.courseLibrary?.id || level.gameId || 'nng';
+  const page = level.referencePage;
   return {
     context: Array.isArray(goal?.context) ? goal.context : binders(level.theoremHeader),
-    theorems:(inventory[level.id] || []).map(i=>facts[i]),
-    definitions:(definitionsByLevel[level.id] || []).map(i=>{
+    theorems:page ? page.theorems.map(entry => ({...entry,...entryMeaning(entry,lang)})) : (inventory[level.id] || []).map(i=>facts[i]),
+    definitions:page ? page.definitions.map(entry => ({...entry,label:entry.label || entry.name,...entryMeaning(entry,lang)})) : (definitionsByLevel[level.id] || []).map(i=>{
       const {id,signature,origin}=types[i], def=definitions.get(id);
       return { id, label:def.label, signature, origin:origin || def.origins[game], doc:def.docs?.[game],
         source:def.source, example:def.example, revisit:def.revisit,
         description:lang==='zh' ? def.zh : def.en };
     }),
-    tactics:tacticsFor(level,lang,levels,resources?.structure.references[game]?.tactics),
-    examples:codeExamples,
+    tactics:tacticsFor(level,lang,levels,resources?.structure?.references?.[game]?.tactics),
+    examples:level.courseLibrary ? level.courseLibrary.examples.map(ex => ({...ex,caption:ex.title[lang] || ex.title.en || Object.values(ex.title)[0] || ex.kind})) : codeExamples,
   };
 }
 
-export async function showLevelReference({level, levels, goal, opener}) {
+export async function showLevelReference({level, levels, goal, opener, follow}) {
   const doc = opener?.ownerDocument ?? document;
   if (doc.querySelector('.level-reference[open]')) return;
   const lang = activeLocale(), labels = chrome[lang] || chrome.en;
-  const zh = lang === 'zh', game = level.gameId || 'nng';
+  const zh = lang === 'zh', game = level.courseLibrary?.id || level.gameId || 'nng';
   const defLabels = definitionLabels[lang] || definitionLabels.en;
   const byId = new Map(levels.map(l=>[l.id,l]));
   function el(tag, text, cls) {
@@ -86,12 +88,12 @@ export async function showLevelReference({level, levels, goal, opener}) {
   const nav=el('nav'), body=el('section',null,'reference-body');
   nav.setAttribute('aria-label',labels[0]);
   let resources, active='tactics';
-  function origin(container,id) {
-    const target=byId.get(id);
-    if (!target) return;
-    const url=levelURL(doc.URL,id); url.searchParams.delete('map');
-    const link=el('a',labels[5]+' · '+ (target.worldTitle || target.world.split(' · ').at(-1)) +' / '+target.title,'reference-origin');
-    link.href=url.href; container.append(link);
+  function origin(container, id, kind, name) {
+    const target = byId.get(id);
+    if (target) container.append(originLink(doc,target,kind,name,level,follow && (ref => {
+      dismiss();
+      return follow(ref);
+    })));
   }
   function documentFor(container,kind,name) {
     if (!resources) {
@@ -99,7 +101,7 @@ export async function showLevelReference({level, levels, goal, opener}) {
       container.dataset.pendingRuleName=name;
       return;
     }
-    const key=resources.structure.references[game]?.[kind]?.[name]?.key;
+    const key=resources.structure?.references?.[game]?.[kind]?.[name]?.key;
     if (!key) return;
     const text=resources.translations[key] || resources.en[key];
     if (!text) return;
@@ -126,7 +128,12 @@ export async function showLevelReference({level, levels, goal, opener}) {
       body.append(input,list);
       const rows=model.theorems.map(fact=>{
         const row=el('article');row.append(el('h3',fact.name),el('pre',fact.declaration || fact.signature));
-        origin(row,fact.origin);documentFor(row,'theorems',fact.name);list.append(row);return row;
+        if (fact.description) {
+          const explanation = el('p',fact.description);
+          if (fact.descriptionLang) explanation.lang = fact.descriptionLang;
+          row.append(explanation);
+        }
+        origin(row,fact.origin,'theorems',fact.name);documentFor(row,'theorems',fact.name);list.append(row);return row;
       });
       input.addEventListener('input',()=>rows.forEach((row,i)=>{row.hidden=!model.theorems[i].signature.toLowerCase().includes(input.value.trim().toLowerCase());}));
     } else if (active==='definitions') {
@@ -135,7 +142,7 @@ export async function showLevelReference({level, levels, goal, opener}) {
         const row=el('article'), explanation=el('p',def.description);
         explanation.lang=zh?'zh':'en';
         row.append(el('h3',def.label),el('pre',def.signature),explanation);
-        origin(row,def.origin);
+        origin(row,def.origin,'definitions',def.id);
         if(def.doc) documentFor(row,'definitions',def.doc);
         body.append(row);
       }
@@ -143,18 +150,20 @@ export async function showLevelReference({level, levels, goal, opener}) {
       for(const tactic of model.tactics){
         const row=el('article');row.append(el('h3',tactic.name));
         const explanation=el('p',tactic.description);explanation.lang=zh?'zh':'en';
-        row.append(explanation,el('pre',tactic.example));origin(row,tactic.origin);
+        row.append(explanation,el('pre',tactic.example));origin(row,tactic.origin,'tactics',tactic.name);
         documentFor(row,'tactics',tactic.name);body.append(row);
       }
     } else {
-      for(const kind of ['calc','grind']) {
+      for(const kind of new Set(model.examples.map(example => example.kind))) {
         const group=el('article');group.append(el('h3',kind));
         const text=kind==='calc' ?
           (zh?'用 calc 可以逐步推导。每一行写出下一步的式子和理由，_ 代表上一行右边的式子。':'A calc chain gives a new right-hand side and evidence for each link. The underscore uses the previous right-hand side.') :
           (zh?'在逐行代码和整块代码模式中，可以用 grind 从已有假设自动推理。例如，若已知 a = b 和 b = c，可以让它尝试证明 a = c。':'Use grind in either code editor for automated reasoning from the available facts, for example on equalities. If it does not close the goal, continue with explicit proof steps.');
-        const description=el('p',text);description.lang=zh?'zh':'en';group.append(description);
+        if (kind === 'calc' || kind === 'grind') {
+          const description=el('p',text);description.lang=zh?'zh':'en';group.append(description);
+        }
         for (const example of model.examples.filter(x=>x.kind===kind)) {
-          const part=el('details'), label=el('summary',zh?example.zh:example.en);
+          const part=el('details'), label=el('summary',example.caption || (zh?example.zh:example.en));
           part.open=kind==='grind' || example===model.examples[0];
           part.append(label,el('pre',example.header+'\n'+example.body.split('\n').map(s=>'  '+s).join('\n')));
           group.append(part);
@@ -164,6 +173,7 @@ export async function showLevelReference({level, levels, goal, opener}) {
     }
   }
   for (const [key,label] of [['context',labels[1]],['theorems',labels[2]],['definitions',defLabels[0]],['tactics',labels[3]],['examples',labels[4]]]) {
+    if (key === 'examples' && level.courseLibrary && !level.courseLibrary.examples.length) continue;
     const button=el('button',label);button.type='button';button.dataset.referenceSection=key;
     button.addEventListener('click',()=>{active=key;render();});
     tabs.set(key,button);nav.append(button);

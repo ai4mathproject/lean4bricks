@@ -95,11 +95,26 @@ npm run test:wasm
 
 ## Building an independent course
 
-A course repository supplies `game.json` (fields `id` and `title`), `course/levels.js`, `course/sources.js`, `i18n/courses/data/`, and its license. The course selects a version of this engine. From the course directory run the following commands after installing it as a dependency.
+The Lean authoring API is in [Lean4Bricks/Authoring.lean](Lean4Bricks/Authoring.lean). A course declares its `World`s and `Level`s, prerequisite edges, block palette, hints and reference library. Each `challenge%` contains the actual Lean binders, target and reference tactics. For example:
+
+```lean
+import Lean4Bricks
+open Lean4Bricks
+
+def reflexivityLevel : Level where
+  id := "reflexivity"
+  title := "A number equals itself"
+  challenge := challenge% (n : Nat) : n = n := by
+    rfl
+  blocks := #[{id := "rfl", label := "Reflexivity", code := "rfl"}]
+  hints := #[{text := "Compare the two sides of the equation.", trigger := some "help"}]
+```
+
+In a course project, add a Lake path dependency on `node_modules/lean4bricks` and point `leanCourse` in `game.json` to the module and declaration exporting the course. For example, `{"id":"bricks_nng","title":"Natural Number Game","leanCourse":{"module":"Game.Course","declaration":"NNG.game"}}`. The site ID controls saved progress. The authoring toolchain is pinned in `lean-toolchain`.
 
 ```sh
 node node_modules/lean4bricks/scripts/fetch-runtime.mjs
 node node_modules/lean4bricks/scripts/build-static.mjs --game .
 ```
 
-Deploy the generated `dist/` to a static host. GitHub Pages uses the included same-origin isolation service worker. See [bricks_nng](https://github.com/ai4mathproject/bricks_nng) for a complete course and its Pages workflow.
+The build runs Lake, reads the course schema exported by Lean, and writes a static site to `dist/`. Node and native Lean are build tools. The player's browser checks proofs with the bundled WebAssembly runtime. The course repository contains the authored [79 NNG levels](https://github.com/ai4mathproject/bricks_nng/tree/main/Game/Levels). This repository uses a generated NNG snapshot for its combined demo and regression tests.

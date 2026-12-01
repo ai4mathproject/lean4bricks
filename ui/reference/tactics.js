@@ -1,3 +1,5 @@
+import {entryMeaning} from './course-library.js';
+
 // Practical summaries for the adapted tool box. Upstream TacticDoc is available separately.
 const descriptions = {
   rfl:["等号两边本来就是同一个式子时，用 rfl 即可证明。这用的是等号的自反性。","When both sides of an equality are the same expression, rfl closes the goal by reflexivity. Compare the sides before doing any arithmetic.",'rfl'],
@@ -36,11 +38,17 @@ const descriptions = {
 export function tacticsFor(level, lang, all, docs = {}) {
   const zh = lang === 'zh';
   const names = [...new Set(level.blocks.map(b=>b.code.split(' ')[0]))];
-  return names.filter(name=>name !== 'trivial' || level.id === 'algorithm-6').map(name=>{
+  return names.filter(name=>level.courseLibrary || name !== 'trivial' || level.id === 'algorithm-6').map(name=>{
     const def = descriptions[name];
     const sample = (level.fixtures?.valid?.[0] || '').split('\n').find(line=>line.split(' ')[0] === name);
-    const first = all.find(l=>(l.gameId || 'nng') === (level.gameId || 'nng') &&
+    const first = all.find(l=>(level.courseLibrary ? l.courseLibrary === level.courseLibrary
+      : (l.gameId || 'nng') === (level.gameId || 'nng')) &&
       l.blocks.some(b=>b.code.split(' ')[0] === name));
+    if (level.courseLibrary) {
+      const entry = level.courseLibrary.tactics.get(name);
+      return {name, ...entryMeaning(entry || {},lang), example:sample || entry?.example || name,
+        firstAppearance:first?.id, origin:entry?.origin || first?.id};
+    }
     return {name, description:def?.[zh ? 0 : 1] ?? name, example:sample || def?.[2] || name,
       firstAppearance:first?.id, origin:docs[name]?.intro || first?.id};
   });

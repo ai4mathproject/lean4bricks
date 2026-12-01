@@ -55,7 +55,7 @@ export function appliesCourseHint(hint, source = '') {
     (typeof hint.brickPrefix === 'string' && cleaned === clean(hint.brickPrefix));
 }
 
-function excerpt(text, limit = 245) {
+export function excerpt(text, limit = 245) {
   const paragraphs = text.replace(/```[^\n]*[\s\S]*?(?:```|$)/g,'').split(/\n\s*\n/);
   const paragraph = paragraphs.map(p => p.split('\n').filter(s => !/^\s*#{1,6}\s/.test(s)).join(' ').trim())
     .find(p => p && !/^!\[|^<img|^\|/.test(p)) || '';

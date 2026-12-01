@@ -69,7 +69,7 @@ function locationText(match) {
 
 // A selection belongs to one rule, at one point in one proof. As soon as that
 // changes discard its old query result, even while the previous Wasm call runs.
-export function createMatchControl(doc, lookup, onChoice, onInstance, eager, toolbox = false, difficulty = 'easy') {
+export function createMatchControl(doc, lookup, onChoice, onInstance, eager, toolbox = false, difficulty = 'easy', practiceLevel = 'tutorial-5') {
   const node = doc.createElement('div');
   node.className = 'rewrite-matches';
   const label = doc.createElement('label');
@@ -93,11 +93,16 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
     summary.textContent = msg('rw 怎么用？', 'How does rw work?');
     const sample = doc.createElement('p');
     sample.textContent = msg('若 h : A = B，rw [h] 把 A 换成 B，rw [← h] 把 B 换成 A。默认在目标中改写，rw [h] at hx 则改写假设 hx。指定位置可以只替换其中一处。', 'Given h : A = B, rw [h] replaces A with B and rw [← h] replaces B with A. The default location is the goal. Use rw [h] at hx to rewrite hypothesis hx, or select an occurrence to change just that one.');
-    const link = doc.createElement('a');
-    const url = levelURL(doc.URL,'tutorial-5');
-    url.searchParams.set('mode','blocks');
-    link.href = url.href; link.textContent = msg('练习：选择加零的位置', 'Practice choosing where to rewrite');
-    help.append(summary, sample, link); node.append(help);
+    help.append(summary, sample);
+    if (practiceLevel) {
+      const link = doc.createElement('a');
+      const url = levelURL(doc.URL,practiceLevel);
+      url.searchParams.set('mode','blocks');
+      link.href = url.href;
+      link.textContent = msg('练习选择改写位置', 'Practice choosing where to rewrite');
+      help.append(link);
+    }
+    node.append(help);
   }
   const automatic = difficulty === 'auto';
   let holder = node, disclosure;

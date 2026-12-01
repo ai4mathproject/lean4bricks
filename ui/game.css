@@ -274,3 +274,14 @@ body { margin:0; }
 .brick-game .tool-tabs button[aria-selected="true"] { color:var(--leaf); background:var(--pale-leaf); font-weight:700; }
 .brick-game .tool-tactics { display:grid; gap:.9rem; min-width:0; align-content:start; }
 @media (pointer:coarse) { .brick-game .tool-tabs button { min-height:44px; } }
+
+.brick-game [data-steps] [data-branch-depth] {
+  margin-inline-start:min(calc(var(--branch-depth) * .8rem),15%);
+}
+.brick-game .step-row[data-branch-key] { border-inline-start:2px solid var(--detail); padding-inline-start:.45rem; border-radius:0; }
+.brick-game .branch-heading { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem .65rem; padding:.45rem 0 .2rem; min-width:0; }
+.brick-game .branch-heading strong { color:var(--leaf); font-size:.86rem; }
+.brick-game .branch-heading code { color:var(--ink-soft); font-size:.79rem; overflow-wrap:anywhere; white-space:pre-wrap; }
+.brick-game .step-row:has(.branch-heading), .brick-game .pending-branch { margin-top:.6rem; }
+.brick-game .pending-branch { border-inline-start:2px solid var(--detail); padding-inline-start:.45rem; }
+.brick-game .pending-branch[data-waiting] .branch-heading strong { color:var(--muted); }

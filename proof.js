@@ -9,16 +9,72 @@ const guardedTactics = [
   '  `(tactic| ($body:tacticSeq))',
 ].join('\n');
 
-export function proofDocument(level, body) {
-  const prefix = [level.prelude, guardedTactics, level.theoremHeader, '  brick_start {'].join('\n') + '\n';
+// Observe the *parsed* top-level tactics. The numeric markers are outside the
+// learner's proof and provide separate diagnostic locations for each boundary.
+// In particular, adding observations cannot complete an unfinished tactic or
+// change the scope of a bullet, a nested proof, or a multiline custom brick.
+const tracedTactics = [
+  'open Lean Lean.Parser.Tactic in',
+  'macro "brick_steps " origin:str "{" body:tacticSeq "}" marker:str "[" bounds:num,* "]" : tactic => do',
+  '  if marker.raw.isMissing || marker.getString != "brick done" then Macro.throwError "incomplete proof syntax"',
+  '  let some start := origin.raw.getTailPos? | Macro.throwError "missing start"',
+  '  let marks := bounds.getElems',
+  '  let mut atMark := 0',
+  '  let sequence := body.raw[0]',
+  '  if sequence.getKind != `Lean.Parser.Tactic.tacticSeq1Indented then return ← `(tactic| ($body:tacticSeq))',
+  '  let members := sequence[0]',
+  '  let mut items := #[]',
+  '  for i in [:members.getNumArgs] do',
+  '    let child := members[i]',
+  '    if i % 2 == 0 then',
+  '      if let some p := child.getPos? then',
+  '        let offset := p.byteIdx - start.byteIdx',
+  '        while atMark < marks.size && marks[atMark]!.getNat < offset do',
+  '          atMark := atMark + 1',
+  '        if let some mark := marks[atMark]? then',
+  '          if mark.getNat == offset then',
+  '            let ids ← withRef mark.raw `(tactic| all_goals (set_option pp.raw true in show_term skip))',
+  '            let states ← withRef mark.raw `(tactic| trace_state)',
+  '            items := items ++ #[ids.raw, mkNullNode, states.raw, mkNullNode]',
+  '            atMark := atMark + 1',
+  '    items := items.push child',
+  '  let body : TSyntax `Lean.Parser.Tactic.tacticSeq := ⟨body.raw.setArg 0 (sequence.setArg 0 (members.setArgs items))⟩',
+  '  `(tactic| ($body:tacticSeq))',
+].join('\n');
+
+const utf8 = new TextEncoder();
+function brickBoundaries(steps) {
+  // Byte offsets are relative to the end of the opening string literal.
+  let offset = utf8.encode(' {\n').length, line = 1;
+  const marks = [], startLines = [];
+  for (const step of [...steps, 'done']) {
+    startLines.push(line);
+    const lines = step.replace(/\r\n?/g, '\n').split('\n');
+    let first;
+    for (const text of lines) {
+      const indent = text.match(/^\s*/u)[0];
+      if (first === undefined && indent.length < text.length) first = offset + 4 + utf8.encode(indent).length;
+      offset += 5 + utf8.encode(text).length; // Four spaces and a newline.
+      line++;
+    }
+    // A blank or non-tactic row won't coincide with a parsed tactic.
+    marks.push(first ?? offset - 1);
+  }
+  return {marks, startLines};
+}
+
+export function proofDocument(level, body, steps) {
+  const trace = steps && brickBoundaries(steps);
+  const prefix = [level.prelude, trace ? tracedTactics : guardedTactics, level.theoremHeader,
+    trace ? '  brick_steps "start" {' : '  brick_start {'].join('\n') + '\n';
   const lines = body.replace(/\r\n?/g, '\n').split('\n');
+  const anchors = trace ? ' [\n' + trace.marks.map(n => '    ' + n).join(',\n') + '\n  ]' : '';
   const source = prefix + lines.map(line => '    ' + line).join('\n')
-    + '\n    done\n  } "brick done"\n#print axioms brickChallenge\n';
+    + '\n    done\n  } "brick done"' + anchors + '\n#print axioms brickChallenge\n';
   const firstBodyLine = prefix.split('\n').length;
-  return {
-    source, firstBodyLine, lastBodyLine: firstBodyLine + lines.length - 1,
-    witnessLine: source.split('\n').length - 1,
-  };
+  const lastBodyLine = firstBodyLine + lines.length - 1;
+  return {source, firstBodyLine, lastBodyLine, witnessLine:source.split('\n').length - 1,
+    firstTraceLine:trace ? lastBodyLine + 3 : null, stepLines:trace?.startLines};
 }
 
 export function remainingGoals(message) {
@@ -35,20 +91,25 @@ export function remainingGoals(message) {
   });
 }
 
-// A trace is issued only between complete, one-line palette actions. Free Lean
-// code keeps its original layout, including scopes, quotations and bullets.
-function instrument(steps) {
-  const lines = [], originalLine = [], traceAt = new Map();
-  for (const [i, text] of steps.entries()) {
-    lines.push(text);
-    originalLine.push(i + 1);
-    if (i + 1 < steps.length) {
-      traceAt.set(lines.length, i + 1);
-      lines.push('trace_state');
-      originalLine.push(i + 1);
-    }
+function traceBoundaries(messages, doc) {
+  if (!doc.stepLines) return null;
+  const markers = doc.stepLines.map(() => ({ids:[], states:null}));
+  for (const diagnostic of messages) {
+    const marker = markers[diagnostic.line - doc.firstTraceLine];
+    if (!marker || diagnostic.severity !== 'info') continue;
+    // show_term skip with raw printing yields the actual focused metavariable;
+    // all_goals visits those metavariables in the same order as trace_state.
+    const id = /^Try this:\s+(?:\[apply\] )?(?:refine|exact) (\?[^\s]+)$/u.exec(diagnostic.message)?.[1];
+    if (id) marker.ids.push(id);
+    else if (!diagnostic.message.trim()) marker.states = [];
+    else if (diagnostic.message.includes('⊢')) marker.states = remainingGoals(diagnostic.message);
   }
-  return { body: lines.join('\n'), originalLine, traceAt };
+  return markers.map(({ids,states}) => states && ids.length === states.length &&
+    new Set(ids).size === ids.length ? states.map((s, i) => ({id:ids[i], ...s})) : null);
+}
+
+function withoutIds(goals) {
+  return goals.map(({name, context, target}) => ({name, context, target}));
 }
 
 export function makeProofChecker(compile) {
@@ -65,12 +126,11 @@ export function makeProofChecker(compile) {
       return { ok: false, goals: [level.statement], diagnostics: [], message: msg("放入一块积木，或写下第一步证明。", "Add a block or write the first proof step.") };
     }
     if (cachedLevel !== level) { cachedLevel = level; previews.clear(); }
-    const traceable = Array.isArray(steps) && steps.length > 0 && steps.length <= 100
-      && steps.every(s => typeof s === 'string' && !s.includes('\n') && s.trim() === s)
+    const traceable = Array.isArray(steps) && steps.length > 0
+      && steps.every(s => typeof s === 'string')
       && steps.join('\n') === body;
     if (preview && traceable && previews.has(body)) return previews.get(body);
-    const trace = traceable ? instrument(steps) : null;
-    const doc = proofDocument(level, trace?.body ?? body);
+    const doc = proofDocument(level, body, traceable ? steps : undefined);
     const result = await compile(doc.source, {
       onProgress, levelId: level.id, trustedPreludeLength: level.prelude.length,
     });
@@ -87,18 +147,14 @@ export function makeProofChecker(compile) {
     const goalStates = [];
     const isOpen = d => d.line === doc.lastBodyLine + 1 && /^unsolved goals\b/.test(d.message);
     const incomplete = errors.length > 0 && errors.every(isOpen) && !placeholder;
-    const observed = new Map();
+    const boundaries = traceBoundaries(messages, doc);
     const playerLines = body.replace(/\r\n?/g, '\n').split('\n');
     const editorColumn = (line, column) => 1 + Array.from(playerLines[line - 1] || '')
       .slice(0, Math.max(0, column - 4)).join('').length;
     const diagnostics = messages.filter(d => {
       if (d === witness) return false;
-      const step = trace?.traceAt.get(d.line - doc.firstBodyLine);
-      if (step && d.severity === 'info') {
-        const states = remainingGoals(d.message);
-        if (states.length) observed.set(step, states);
-        return false;
-      }
+      if (boundaries && d.severity === 'info' &&
+          d.line >= doc.firstTraceLine && d.line < doc.firstTraceLine + boundaries.length) return false;
       if (isOpen(d)) {
         const states = remainingGoals(d.message);
         goalStates.push(...states);
@@ -108,9 +164,8 @@ export function makeProofChecker(compile) {
     }).map(d => {
       if (d.line == null || d.line < doc.firstBodyLine) return d;
       const relative = Math.min(d.line, doc.lastBodyLine) - doc.firstBodyLine;
-      const line = trace?.originalLine[relative] ?? relative + 1;
-      const end = d.endLine - doc.firstBodyLine;
-      const endLine = trace?.originalLine[end] ?? end + 1;
+      const line = relative + 1;
+      const endLine = d.endLine - doc.firstBodyLine + 1;
       return {
         ...d, line,
         ...(d.line <= doc.lastBodyLine ? {sourceLine:line, sourceColumn:editorColumn(line, d.column ?? 4)} : {}),
@@ -121,10 +176,11 @@ export function makeProofChecker(compile) {
     // When a tactic fails, keep the real state immediately before it. Goals
     // from subsequent parser/elaborator recovery belong to a different state.
     const firstError = diagnostics.find(d => d.severity === 'error');
+    const errorStep = doc.stepLines?.findLastIndex(line => line <= firstError?.sourceLine) ?? -1;
     if (!incomplete && firstError) {
       goalStates.length = 0;
-      const before = observed.get(firstError.sourceLine - 1);
-      if (before) goalStates.push(...before);
+      const before = doc.stepLines?.[errorStep] === firstError.sourceLine && boundaries?.[errorStep];
+      if (before) goalStates.push(...withoutIds(before));
     }
     const beforeError = Boolean(firstError && !incomplete && goalStates.length);
     const story = !!level.storyAxiom && extraAxioms.length === 1 &&
@@ -140,26 +196,29 @@ export function makeProofChecker(compile) {
     else if (!errors.length && extraAxioms.length) message = msg("证明使用了本课程以外的公理：{axioms}", "This proof uses axioms outside the course: {axioms}", {axioms:extraAxioms.join(', ')});
     else if (!witness && result.ok) message = msg("Lean 未能确认本关的证明结果。", "Lean did not return a verification result for this level’s theorem.");
     const response = { ok, completion, incomplete, beforeError, placeholder, goals: goalStates.map(goal => goal.target), goalStates, diagnostics, message };
-    if (trace && witness && !placeholder) {
-      // A rewrite using a local hypothesis needs its type at that step, before
-      // rewriting. Contexts after an elaboration error may be recovery data.
+    if (boundaries && witness && !placeholder && (!extraAxioms.length || story)) {
+      const through = ok || incomplete ? steps.length : errorStep;
+      const stepGoals = boundaries.map((goals, i) =>
+        i <= through && (goals?.length || !axioms.includes('sorryAx')) ? goals : null);
+      response.stepGoals = stepGoals;
       const rewriteContexts = {};
-      const through = ok || incomplete ? steps.length : firstError?.sourceLine || 0;
-      for (const [count, states] of observed) {
-        if (count < through && states.length && /^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite)\b/u.test(steps[count] || '')) {
-          rewriteContexts[count] = states[0].context;
+      stepGoals.forEach((states, i) => {
+        if (states?.length && /^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite)\b/u.test(steps[i] || '')) {
+          rewriteContexts[i] = states[0].context;
         }
-      }
+      });
       response.rewriteContexts = rewriteContexts;
-    }
-    if (trace && witness && (ok || incomplete) && cachedLevel === level) {
-      for (const [count, states] of observed) {
-        remember(steps.slice(0, count).join('\n'), {
-          ok: false, completion: null, incomplete: true, goals: states.map(s => s.target),
-          goalStates: states, diagnostics: [], message: msg("还有目标需要证明。", "There are open goals."),
-        });
+      if ((ok || incomplete) && cachedLevel === level) {
+        for (let i = Math.max(1, steps.length - 100); i < steps.length; i++) {
+          if (!stepGoals[i]?.length) continue;
+          const states = withoutIds(stepGoals[i]);
+          remember(steps.slice(0, i).join('\n'), {
+            ok: false, completion: null, incomplete: true, goals: states.map(s => s.target),
+            goalStates: states, diagnostics: [], message: msg("还有目标需要证明。", "There are open goals."),
+          });
+        }
+        if (incomplete) remember(body, response);
       }
-      if (incomplete) remember(body, response);
     }
     return response;
   };

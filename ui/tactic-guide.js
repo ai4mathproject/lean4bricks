@@ -4,7 +4,7 @@ import {inductionCaseLines} from '../i18n/courses/induction.js';
 import {tacticsFor} from './reference/tactics.js';
 
 export function levelTactics(level, levels, lang, resources) {
-  const game = level.gameId || 'nng';
+  const game = level.courseLibrary?.id || level.gameId || 'nng';
   const docs = resources?.structure?.references?.[game]?.tactics;
   return new Map(tacticsFor(level, lang, levels, docs).map(item => {
     const key = docs?.[item.name]?.key;
@@ -16,7 +16,7 @@ export function levelTactics(level, levels, lang, resources) {
     const example = induction && !induction[item.example] ? Object.keys(induction)[0] : item.example;
     return [item.name, {...item, example, description:summary || item.description,
       ...(induction ? {caseExamples: command => inductionCaseLines(level,command,lang)} : {}),
-      descriptionLang:summary ? lang : lang === 'zh' ? 'zh' : 'en'}];
+      descriptionLang:summary ? lang : item.descriptionLang || (lang === 'zh' ? 'zh' : 'en')}];
   }));
 }
 
@@ -52,6 +52,7 @@ export function renderNewTactics(host, level, guides, lang) {
     if (tactic.firstAppearance !== level.id) continue;
     const section = doc.createElement('section');
     section.className = 'new-tactic';
+    section.setAttribute('data-tactic-name', tactic.name);
     const title = line(doc, 'h3', msg('新策略 · {name}', 'New tactic · {name}', {name:tactic.name}));
     section.append(title, explanation(doc, tactic, lang));
     example(doc, section, tactic);
@@ -65,6 +66,7 @@ export function appendTacticHelp(entry, tactic, lang) {
   const doc = entry.ownerDocument;
   const details = doc.createElement('details');
   details.className = 'tactic-help';
+  details.setAttribute('data-tactic-name', tactic.name);
   const summary = line(doc, 'summary', msg('{name} 怎么用', 'How to use {name}', {name:tactic.name}));
   details.append(summary, explanation(doc, tactic, lang));
   example(doc, details, tactic);

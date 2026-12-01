@@ -26,8 +26,9 @@ function namedTerm(operation, selected) {
 
 // Read display names from declarations already checked when the reference
 // catalog was built. Unknown syntax falls back to Lean's declaration query.
-function knownSchema(term) {
-  const decl = knownDeclarations.get(term?.replace(/^@/, ''));
+function knownSchema(term, level) {
+  const name = term?.replace(/^@/, '');
+  const decl = level?.referencePage ? level.referencePage.theorems.find(f=>f.name===name)?.declaration : knownDeclarations.get(name);
   if (!decl) return null;
   let text = decl.slice(term.replace(/^@/, '').length).trimStart();
   const parameters = [];
@@ -51,11 +52,11 @@ function knownSchema(term) {
   return text.startsWith(':') ? {term, type:decl, parameters} : null;
 }
 
-export function applicationTemplate(block) {
+export function applicationTemplate(block, level) {
   const operation = applicationOperation(block);
   if (!operation) return '';
   const theorem = fixedTerm(block);
-  const schema = theorem ? knownSchema(theorem) : null;
+  const schema = theorem ? knownSchema(theorem, level) : null;
   const visible = schema?.parameters.filter(parameter => !parameter.implicit).map(p => '?' + p.name);
   return theorem ? operation + ' ' + theorem + ' ' + (visible?.length ? visible.join(' ') : '?arg')
     : operation + ' ' + ({apply:'?rule',refine:'?term',exact:'?proof'})[operation];
@@ -149,10 +150,10 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
     const ready = spec.state === 'ready';
     const term = chosenTerm();
     schemaText.hidden = !hard;
-    schemaText.textContent = !hard ? '' : (spec.explicit && spec.selected) || applicationTemplate(spec.block);
+    schemaText.textContent = !hard ? '' : (spec.explicit && spec.selected) || applicationTemplate(spec.block,spec.level);
     query.hidden = hard && !term;
     manual.hidden = !onManual || !hard;
-    query.disabled = pending || (!hard && !ready) || (hard && !knownSchema(term) && !ready);
+    query.disabled = pending || (!hard && !ready) || (hard && !knownSchema(term,spec.level) && !ready);
     query.setAttribute('aria-expanded',String(opened));
     query.textContent = opened && !problem ? msg('收起','Collapse')
       : problem ? msg('重新查询','Retry lookup') : hard ? msg('查看参数声明','Show parameters')
@@ -194,7 +195,7 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
     const term = chosenTerm();
     if (destroyed || pending || (!hard && spec.state !== 'ready') || (hard && !term)) return;
     opened = true; problem = '';
-    if (hard && (schema = knownSchema(term))) { paint(); return; }
+    if (hard && (schema = knownSchema(term,spec.level))) { paint(); return; }
     const mine = generation;
     abort?.abort(); abort = new AbortController();
     pending = true; paint();

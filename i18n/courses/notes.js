@@ -132,7 +132,14 @@ export function renderLessonReading(host, level, uiLocale) {
   rendered.set(host,{level,locale:uiLocale});
   host.replaceChildren();
   const n = level.readingLesson || level.originalLesson;
-  const passages = [foundationsReading(level,uiLocale), inductionReading(level,uiLocale)].filter(Boolean);
+  let passages;
+  if (level.authoredCourse) {
+    const readings = level.readings || [];
+    const language = readings.some(passage => passage.lang === uiLocale) ? uiLocale : 'en';
+    passages = readings.filter(passage => passage.lang === language);
+  } else {
+    passages = [foundationsReading(level,uiLocale), inductionReading(level,uiLocale)].filter(Boolean);
+  }
   const usable = n && (n.intro || n.readingIntro || n.description);
   // Chinese logic exercises have their own authored introductions.
   const showOriginal = usable && !(uiLocale === 'zh' && n.language === 'en' && !n.readingIntro);
@@ -148,6 +155,7 @@ export function renderLessonReading(host, level, uiLocale) {
     const value = adapted || trimmedWorld || n[field];
     if (!value) return;
     const pane = node(doc,'div');
+    if (field === 'description') pane.setAttribute('data-lesson-statement','');
     const fallback = !adapted && (n.fallbackFields.includes(field) || (n.language === 'en' && uiLocale !== 'en'));
     pane.lang = fallback ? 'en' : n.language;
     if (fallback) container.append(node(doc,'small',t[11]));
@@ -160,6 +168,7 @@ export function renderLessonReading(host, level, uiLocale) {
   for (const passage of passages) {
     const pane = node(doc,'section'); pane.lang = passage.lang;
     pane.className = 'lesson-concept';
+    if (passage.definition) pane.setAttribute('data-teaches-definition', passage.definition);
     if (passage.lang === 'en' && uiLocale !== 'en') pane.append(node(doc,'small',t[11]));
     pane.append(node(doc,'h3',passage.title));
     renderNotesText(pane,passage.body); body.append(pane);

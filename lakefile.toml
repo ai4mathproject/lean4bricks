@@ -1,0 +1,6 @@
+name = "lean4bricks"
+version = "0.1.0"
+defaultTargets = ["Lean4Bricks"]
+
+[[lean_lib]]
+name = "Lean4Bricks"

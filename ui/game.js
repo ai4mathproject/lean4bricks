@@ -1,9 +1,11 @@
 import { availableCustom, blocksFromSource, builtInStep, choices, customParts, exactRewrite, moveStep, restoreDraft, serializeSteps, snapshotDraft } from './model.js';
 import { attachDrag, attachDrop, button, element, paintHints, shell } from './view.js';
 import { errorHint, goalHint, observedGoal } from './stage.js';
+import { createBranchView } from './branch-layout.js';
 import { renderGoalStage } from './goal-view.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { renderLessonReading } from '../i18n/courses/notes.js';
+import { revealReference } from './reference/links.js';
 import { renderInventory } from './reference/inventory.js';
 import { createTacticTooltips, tooltipParts } from './tactic-tooltip.js';
 import { appendTacticHelp, levelTactics, renderNewTactics } from './tactic-guide.js';
@@ -30,6 +32,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   const $ = shell(root);
   const tooltips = createTacticTooltips(root);
   const layout = arrangeStudio(root);
+  const paintBranches = createBranchView($('[data-steps]'));
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(storageKey)) ?? {}; }
   catch { $('[data-save-warning]').hidden = false; }
@@ -113,6 +116,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   }
   const paletteMatches = [], rowMatches = [];
   const refreshMatches = [];
+  const refreshAddButtons = [];
+  let lastAddAllowed;
   const toolTabs = setupToolTabs(root, name => {
     tooltips.hide();
     layout.showTools();
@@ -247,7 +252,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     codeEditGroup = false;
     if (stepCursor) showLive();
     persist();
-    if (interruptedComposition) scheduleCheck();
+    if (interruptedComposition || (mode === 'blocks' && draft.source.trim() && !liveOutcome?.stepGoals)) scheduleCheck();
     renderEditor();
     renderStage();
     if (mode === 'code') { wholeEditor.focus(); requestCursor(); }
@@ -263,8 +268,35 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     changed();
   }
 
+  function canAddBrick() {
+    // The next block needs the result for the whole draft. A cursor or replay
+    // can be looking at an earlier goal even after the proof has finished.
+    if (liveOutcome?.ok || (!liveOutcome?.incomplete && liveOutcome?.stepGoals?.some(goals => goals?.length === 0))) return false;
+    return !!liveOutcome || !draft.source.trim() || (phase !== 'waiting' && phase !== 'checking');
+  }
+
+  function bindAddButton(brick, trigger, label) {
+    let hasArguments = true;
+    const paint = () => {
+      const enabled = hasArguments && canAddBrick();
+      brick.disabled = !enabled;
+      brick.draggable = enabled;
+      trigger.tabIndex = enabled ? -1 : 0;
+      if (enabled) {
+        trigger.removeAttribute('role');
+        trigger.removeAttribute('aria-label');
+      } else {
+        trigger.setAttribute('role','group');
+        trigger.setAttribute('aria-label', label);
+      }
+    };
+    refreshAddButtons.push(paint);
+    paint();
+    return ready => { hasArguments = ready; paint(); };
+  }
+
   function addStep(step, boundary) {
-    if (!step) return;
+    if (!step || !canAddBrick()) return;
     syncBlocks();
     const next = draft.steps.slice();
     next.splice(boundary ?? next.length, 0, step);
@@ -272,8 +304,31 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     if (draft.mode === 'blocks') revealStep(root, boundary ?? next.length - 1);
   }
 
+  const stackCanvas = $('[data-steps]');
+  function paintDropZone() {
+    const zone = stackCanvas.querySelector('.drop-zone');
+    if (!zone) return;
+    const moving = zone.dataset.moving === 'true';
+    zone.hidden = !moving && !canAddBrick();
+    const text = moving ? msg('移到最后', 'Move to end')
+      : uiText(draft.steps.length ? '＋ 继续添加积木' : '拖入一块积木，或点选积木箱中的积木');
+    if (zone.textContent !== text) zone.textContent = text;
+  }
+  stackCanvas.addEventListener('dragstart', event => {
+    const zone = stackCanvas.querySelector('.drop-zone');
+    if (!zone || !event.target.closest('.step-block')) return;
+    zone.dataset.moving = 'true';
+    paintDropZone();
+  });
+  stackCanvas.addEventListener('dragend', () => {
+    const zone = stackCanvas.querySelector('.drop-zone');
+    if (zone) delete zone.dataset.moving;
+    paintDropZone();
+  });
+
   function dropped(data, boundary) {
     if (!data || typeof data !== 'object') return;
+    if (data.kind !== 'move' && !canAddBrick()) return;
     if (data.kind === 'move' && Number.isInteger(data.from)) {
       editSteps(moveStep(draft.steps, data.from, boundary));
     } else if (data.kind === 'brick') {
@@ -351,6 +406,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     tooltips.hide();
     if (!levels[i] || i === index) return;
     checks.cancel();
+    root.querySelector('[data-origin-statement]')?.remove();
     endActivity();
     composing = false;
     liveOutcome = null;
@@ -382,6 +438,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   function updateAddress() {
     if (!globalThis.location || !globalThis.history?.replaceState) return;
     const url = new URL(globalThis.location.href);
+    if (url.searchParams.get('level') !== level.id) url.searchParams.delete('ref');
     url.searchParams.set('level', level.id);
     url.searchParams.set('mode', draft.mode);
     if (url.searchParams.has('difficulty')) url.searchParams.set('difficulty', difficulties.get(level.id));
@@ -514,6 +571,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     palette.replaceChildren();
     paletteMatches.splice(0).forEach(control => control.destroy());
     refreshMatches.length = 0;
+    refreshAddButtons.length = 0;
     rewritePreviews.length = 0;
     if (ruleFilter.state !== 'off') {
       const labels = {
@@ -591,30 +649,22 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
         control.update({level, prefix:draft.source, rule:baseStep()?.text || '', context:paletteContext(), state,
           selected:requestedChoice, auto:draft.mode === 'blocks'});
       };
+      attachDrag(brick, payload);
+      const setAvailable = bindAddButton(brick, trigger, label);
       const paintButton = () => {
         const step = selectedStep();
-        code.textContent = step?.text ?? (app && mode === 'hard' ? applicationTemplate(item)
+        code.textContent = step?.text ?? (app && mode === 'hard' ? applicationTemplate(item,level)
           : easy && (app || baseStep()) ? msg('请选择一种匹配结果','Choose a verified instance') : uiText('先填写参数'));
         inlineCode.textContent = code.textContent;
         paintDirection();
-        brick.disabled = !step;
-        trigger.tabIndex = step ? -1 : 0;
-        if (step) {
-          trigger.removeAttribute('role');
-          trigger.removeAttribute('aria-label');
-        } else {
-          trigger.setAttribute('role','group');
-          trigger.setAttribute('aria-label', label);
-        }
+        setAvailable(!!step);
         tooltips.refresh(trigger);
-        brick.draggable = !!step;
       };
       const update = () => {
         paintButton();
         updateMatches();
         refreshApplication?.();
       };
-      attachDrag(brick, payload);
       brick.addEventListener('click', () => addStep(selectedStep()));
       tooltips.bind(trigger, () => ({label, parts:tooltipParts(guides, [{
         template:item.code, source:selectedStep()?.text || baseStep()?.text,
@@ -677,7 +727,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
           payload.matchFrom = match?.from;
           payload.matchTo = match?.to;
           paintButton();
-        }, true, true, mode);
+        }, true, true, mode, level.courseLibrary?.rewritePractice);
         paletteMatches.push(control);
         refreshMatches.push(updateMatches);
         entry.append(control.node);
@@ -697,8 +747,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       brick.append(element('span','piece-caption',step.name),element('code','piece-inline-code',step.text));
       brick.addEventListener('click', () => addStep(step));
       attachDrag(brick, { kind: 'custom', index: i });
-      tooltips.bind(brick, () => ({label:step.name, parts:tooltipForStep(step, paletteContext())}));
-      customList.append(brick);
+      const trigger = element('span', 'tactic-trigger');
+      trigger.append(brick);
+      bindAddButton(brick, trigger, step.name);
+      tooltips.bind(trigger, () => ({label:step.name, parts:tooltipForStep(step, paletteContext())}));
+      customList.append(trigger);
     });
     if (!customList.children.length) customList.append(element('p', 'custom-empty', uiText('通关后，可以把这段证明保存为一块积木。')));
     $('[data-make-form]').hidden = !makerOpen;
@@ -824,11 +877,13 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
         rowMatches.splice(0).forEach(control => control.destroy());
         tooltips.hideWithin(steps);
         steps.replaceChildren(...draft.steps.map(stepRow));
-        const drop = element('div', 'drop-zone', uiText(draft.steps.length ? '＋ 继续添加积木' : '拖入一块积木，或点选积木箱中的积木'));
+        const drop = element('div', 'drop-zone');
         attachDrop(drop, data => dropped(data, draft.steps.length));
         steps.append(drop);
         renderedStack = draft.steps;
       }
+      paintDropZone();
+      paintBranches(level, draft.steps, liveOutcome?.stepGoals);
       if (lastPlacedContexts !== liveOutcome?.rewriteContexts) {
         lastPlacedContexts = liveOutcome?.rewriteContexts;
         for (const [i, paint] of placedRewrites) paint(lastPlacedContexts?.[i]);
@@ -897,6 +952,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
 
   function renderStage() {
     if (refreshRuleFilter()) renderPalette();
+    const addAllowed = canAddBrick();
+    if (lastAddAllowed !== addAllowed) {
+      lastAddAllowed = addAllowed;
+      for (const refresh of refreshAddButtons) refresh();
+    }
     for (const refresh of refreshMatches) refresh();
     if (draft.mode === 'blocks') for (const control of rowMatches) control.refresh();
     const context = paletteContext();
@@ -955,7 +1015,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const mode = draft.mode;
     const stack = mode === 'blocks' ? (until ? draft.steps.slice(0, until) : draft.steps) : null;
     const body = until ? (stack ? serializeSteps(stack) : source.split('\n').slice(0, until).join('\n')) : source;
-    const steps = stack?.every(step => step.kind === 'brick' && !step.free) ? stack.map(step => step.text) : undefined;
+    const steps = stack?.map(step => step.text);
     endActivity();
     phase = 'waiting';
     progressMessage = '';
@@ -1093,6 +1153,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     changed(300);
   }
 
+  const followReference = ref => revealReference(root, ref, level, toolTabs.show, resources?.structure?.levels?.[level.id]?.declared);
+
   function renderAll() {
     paintPreferences();
     renderNav();
@@ -1103,7 +1165,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     renderNewTactics(newTactics, level, guides, activeLocale());
     if (!newTactics.hidden && !draft.passed && toolTabs.active === 'tactics') layout.showTools();
     for (const kind of ['definitions','theorems']) {
-      renderInventory($('[data-tool-page="' + kind + '"]'), level, levels, resources, tooltips, kind);
+      renderInventory($('[data-tool-page="' + kind + '"]'), level, levels, resources, tooltips, kind, followReference);
     }
     renderPalette();
     renderEditor();
@@ -1161,7 +1223,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   $('[data-reference]').addEventListener('click', async () => {
     const opener = $('[data-lesson-more]');
     const {showLevelReference} = await import('./reference/index.js');
-    showLevelReference({level, levels, goal:observedGoal(cursorOutcome ?? outcome, selectedBranch), opener});
+    showLevelReference({level, levels, goal:observedGoal(cursorOutcome ?? outcome, selectedBranch), opener, follow:followReference});
   });
   $('[data-language]').addEventListener('change', event => selectLanguage(event.target.value, persist()));
   displaySelect.addEventListener('change', () => { root.dataset.brickDisplay = displaySelect.value; persist(); });
@@ -1270,4 +1332,5 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     if (previous !== preparing && phase === 'checking') renderStage();
   });
   if (requested.get('map') === '1') $('[data-map]').click();
+  else followReference(requested.get('ref'));
 }

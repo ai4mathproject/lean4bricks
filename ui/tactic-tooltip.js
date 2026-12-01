@@ -64,7 +64,9 @@ export function createTacticTooltips(root) {
     return node;
   }
   function render() {
-    const {label, parts} = descriptions.get(active)();
+    const description = descriptions.get(active)();
+    if (!description) return hide();
+    const {label, parts} = description;
     tip.replaceChildren();
     line('strong', label);
     for (const part of parts) {

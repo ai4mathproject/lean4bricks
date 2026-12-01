@@ -55,7 +55,11 @@ export function solutionReferences(graph, worlds, levels) {
   const introductions = new Map();
   for (const world of worlds) {
     for (const entry of world.entries) {
-      for (const rule of ruleIntroductions[entry.id] || []) {
+      const level = levels[entry.index];
+      const rules = level.authoredCourse
+        ? (level.authoredCourse.library?.theorems || []).filter(f => f.origin === entry.id).map(f => f.name || f.id)
+        : ruleIntroductions[entry.id] || [];
+      for (const rule of rules) {
         if (!introductions.has(rule)) introductions.set(rule, []);
         introductions.get(rule).push({ world, entry });
       }

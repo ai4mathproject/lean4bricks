@@ -1,4 +1,4 @@
-import { levelURL } from '../catalog.js';
+import { originLink } from './links.js';
 import { activeLocale, msg } from '../../i18n/ui.js';
 import { upstream } from '../../i18n/upstream-ui.js';
 import { renderNotesText } from '../../i18n/courses/notes.js';
@@ -34,23 +34,18 @@ export function declarationSource(prelude, prefix) {
 }
 
 function referenceText(resources, game, kind, name) {
-  const key = resources?.structure.references[game]?.[kind]?.[name]?.key;
+  const key = resources?.structure?.references?.[game]?.[kind]?.[name]?.key;
   if (!key) return null;
   const translated = resources.translations[key];
   const text = translated || resources.en[key];
-  return text ? {text, language:translated ? resources.language : 'en', edited: Boolean(resources.editorial?.[key])} : null;
+  return text ? {text, language:translated ? resources.language : 'en'} : null;
 }
 
-const usageExamples = {
-  add_zero: 'add_zero 3 : (3 : ℕ) + 0 = 3',
-  add_succ: 'add_succ 3 2 : (3 : ℕ) + succ 2 = succ (3 + 2)',
-};
-
-export function renderInventory(host, level, levels, resources, tooltips, category) {
+export function renderInventory(host, level, levels, resources, tooltips, category, follow) {
   tooltips?.hideWithin(host);
   const doc = host.ownerDocument;
   const lang = activeLocale(), labels = chrome[lang] || chrome.en;
-  const game = level.gameId || 'nng';
+  const game = level.courseLibrary?.id || level.gameId || 'nng';
   const model = levelReference(level, levels, undefined, lang, resources);
   const byId = new Map(levels.map(item => [item.id, item]));
   const create = (tag, text) => {
@@ -75,9 +70,8 @@ export function renderInventory(host, level, levels, resources, tooltips, catego
     body.className = 'lesson-inventory-entry';
     const notes = referenceText(resources, game, kind, isDef ? entry.doc : entry.name);
     const declaration = entry.declaration || entry.signature;
-    body.append(create('pre', declaration));
-    const bilingual = game === 'nng' && !isDef && nngMeanings[entry.name];
-    const authored = isDef ? entry.description : bilingual?.[lang === 'zh' ? 0 : 1];
+    const bilingual = !level.courseLibrary && game === 'nng' && !isDef && nngMeanings[entry.name];
+    const authored = entry.description || bilingual?.[lang === 'zh' ? 0 : 1];
     const paragraph = notes?.text.trim().split(/\n\s*\n/u).find(part => !/^(?:#|```)/u.test(part));
     const explanation = create('div');
     if (paragraph && (!authored || (lang !== 'en' && lang !== 'zh' && notes.language === lang))) {
@@ -85,38 +79,17 @@ export function renderInventory(host, level, levels, resources, tooltips, catego
       explanation.lang = notes.language;
     } else if (authored) {
       explanation.append(create('p', authored));
-      explanation.lang = lang === 'zh' ? 'zh' : 'en';
+      explanation.lang = entry.descriptionLang || (lang === 'zh' ? 'zh' : 'en');
     }
     body.append(explanation);
-    tooltips?.bind(summary, () => ({
+    tooltips?.bind(summary, () => row.open ? null : ({
       label,
       parts:[{description:explanation.textContent, lang:explanation.lang, code:entry.signature, pairs:[]}],
     }));
-    const source = declarationSource(level.prelude || '', entry.source);
-    if (source) body.append(create('pre', source));
-    const example = entry.example || usageExamples[entry.name];
-    if (example) body.append(create('code', example));
-    const more = notes?.text.trim();
-    if (more) {
-      const full = create('details');
-      full.className = 'lesson-inventory-notes';
-      const prose = create('div');
-      prose.lang = notes.language;
-      full.append(create('summary', notes.edited && lang === 'zh' ? '详细说明（中文修订）' : labels[6]), prose);
-      full.addEventListener('toggle', () => {
-        if (full.open && !prose.hasChildNodes()) renderNotesText(prose, more);
-      });
-      body.append(full);
-    }
+    row.addEventListener('toggle', () => { if (row.open) tooltips?.hideWithin(row); });
+    body.append(create('pre', declarationSource(level.prelude || '', entry.source) || declaration));
     const origin = byId.get(entry.origin);
-    if (origin) {
-      const url = levelURL(doc.URL, origin.id);
-      url.searchParams.delete('map');
-      const link = create('a', labels[5] + ' · ' + (origin.worldTitle || origin.world.split(' · ').at(-1)) + ' / ' + origin.title);
-      link.className = 'reference-origin';
-      link.href = url.href;
-      body.append(link);
-    }
+    if (origin) body.append(originLink(doc,origin,kind,entry.id || entry.name,level,follow));
     row.append(body);
     container.append(row);
     entries.push({row, text:(label + ' ' + declaration + ' ' + explanation.textContent).toLowerCase()});

@@ -4,7 +4,7 @@ export const definitionSpecs = [
   {id:'equality', label:'= · Eq', probe:'@Eq', origins:{nng:'tutorial-1'},
     zh:'a = b 表示 a 和 b 相等。等号两边的式子必须具有相同的类型。', en:'Equality of two terms of the same type.'},
   {id:'numbers', label:'ℕ · MyNat', probe:'MyNat', source:'inductive MyNat', example:'(2 : ℕ) = succ (succ 0)', origins:{nng:'tutorial-1'}, revisit:'tutorial-3', docs:{nng:'MyNat'},
-    zh:'游戏用 ℕ 表示自己定义的自然数类型 MyNat。它和 Lean 内置的 Nat 都有两种构造方式：零和后继。从 0 开始，取一次后继得到 1，再取一次就得到 2。', en:'Lean’s built-in Nat has constructors Nat.zero and Nat.succ. Here ℕ names our own type MyNat. MyNat.zero gives zero, and MyNat.succ takes a number to its successor. Thus 1 is succ 0, and 2 is succ (succ 0).'},
+    zh:'游戏中的自然数，由零和后继构成。', en:'The game’s natural numbers are built from zero and successors.'},
   {id:'zero', label:'0 · MyNat.zero', probe:'MyNat.zero', example:'(0 : ℕ) = MyNat.zero', origins:{nng:'tutorial-1'}, revisit:'tutorial-3', docs:{nng:'MyNat'},
     zh:'自然数的起点，记作 0。', en:'The constructor for the natural number zero.'},
   {id:'successor', label:'succ · MyNat.succ', probe:'MyNat.succ', example:'succ 0 = (1 : ℕ)', origins:{nng:'tutorial-1'}, revisit:'tutorial-3', docs:{nng:'MyNat'},

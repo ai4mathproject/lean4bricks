@@ -3,6 +3,7 @@ import { levels } from '../course/levels.js';
 import { makeProofChecker } from '../proof.js';
 import { createNodeChecker } from '../scripts/lean-node.mjs';
 import { blocksFromSource, serializeSteps } from '../ui/model.js';
+import { verifyStepGoals } from './step-goals-wasm.mjs';
 import { verifyCursorGoals } from './cursor-goal-wasm.mjs';
 import { verifyRewriteMatches } from './rewrite-matches-wasm.mjs';
 import { verifyApplicationMatches } from './application-matches-wasm.mjs';
@@ -57,6 +58,7 @@ try {
   const real = await playback(induction, steps[0]);
   assert.deepEqual(replay.goalStates, real.goalStates);
   assert.equal(compiles, 2);
+  await verifyStepGoals(checker.check);
   await verifyCursorGoals(checker.check);
   await verifyRewriteMatches(checker.check);
   await verifyApplicationMatches(checker.check);

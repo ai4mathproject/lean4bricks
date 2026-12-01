@@ -106,6 +106,15 @@ function courseEquations(level) {
   let facts = declarations.get(level);
   if (facts) return facts;
   facts = new Map();
+  if (level.referencePage) {
+    for (const entry of level.referencePage.theorems) {
+      const template = entry.rewrite;
+      if (template) facts.set(entry.name, {relation:template.iff ? '↔' : '=',
+        sides:[template.left, template.right], params:template.params || []});
+    }
+    declarations.set(level, facts);
+    return facts;
+  }
   // Display only declarations with simple explicit natural-number binders.
   // Other lemmas still have an accurate direction and retain their Lean term.
   for (const line of (level.prelude || '').split('\n')) {
@@ -124,7 +133,8 @@ function courseEquations(level) {
 
 function replacement(term, level, context) {
   const [name, ...args] = term.split(/\s+/u);
-  if (!identifier.test(name) || !args.every(arg => identifier.test(arg) || /^\d+$/u.test(arg))) return null;
+  if (!name.split('.').every(segment => identifier.test(segment))
+      || !args.every(arg => identifier.test(arg) || /^\d+$/u.test(arg))) return null;
   for (const item of context || []) {
     const match = /^([\p{L}_][\p{L}\p{N}_']*)\s*:\s+(.+)$/u.exec(item);
     if (match?.[1] === name) return args.length ? null : equation(match[2]);
