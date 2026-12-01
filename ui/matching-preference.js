@@ -4,7 +4,7 @@ export function normalizeDifficulty(value) {
 }
 
 export function normalizeMatchOverride(value) {
-  return value === 'show' || value === 'hide' ? value : 'inherit';
+  return ['show','hide','auto'].includes(value) ? value : 'inherit';
 }
 
 // A learner can override a single exercise without changing other worlds.
@@ -13,5 +13,6 @@ export function matchingDifficulty(difficulty, level, overrides) {
   const preference = normalizeMatchOverride(overrides.get(level.id) ?? level.matchHelp);
   if (preference === 'show') return 'easy';
   if (preference === 'hide') return 'hard';
+  if (preference === 'auto') return 'auto';
   return normalizeDifficulty(difficulty);
 }

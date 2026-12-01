@@ -1110,12 +1110,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   }
 
   function paintPreferences() {
-    $('[data-difficulty]').value = difficulty;
+    for (const radio of root.querySelectorAll('input[data-difficulty]')) radio.checked = radio.value === difficulty;
+    for (const radio of root.querySelectorAll('input[data-match-override]')) radio.checked = radio.value === root.dataset.difficulty;
     $('[data-match-only]').checked = root.dataset.matchOnly === 'true';
-    const choose = $('[data-match-override]');
-    choose.value = normalizeMatchOverride(matchOverrides.get(level.id) ?? level.matchHelp);
-    choose.options[0].textContent = msg('跟随难度（{name}）', 'Use default ({name})',
-      {name:difficulty === 'auto' ? uiText('自动推断') : difficulty === 'easy' ? 'Easy' : 'Hard / Expert'});
+    const current = normalizeMatchOverride(matchOverrides.get(level.id) ?? level.matchHelp);
+    $('[data-use-default]').disabled = current === 'inherit';
   }
   function changePreferences() {
     const effective = matchingDifficulty(difficulty, level, matchOverrides);
@@ -1132,8 +1131,9 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       renderStage();
     }
   }
-  $('[data-difficulty]').addEventListener('change', event => {
-    difficulty = normalizeDifficulty(event.target.value);
+  const defaultRadios = root.querySelectorAll('input[data-difficulty]');
+  for (const radio of defaultRadios) radio.addEventListener('change', () => {
+    difficulty = normalizeDifficulty(radio.value);
     if (globalThis.location && globalThis.history?.replaceState) {
       const url = new URL(globalThis.location.href);
       if (url.searchParams.has('difficulty')) {
@@ -1143,10 +1143,20 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     }
     changePreferences();
   });
-  $('[data-match-override]').addEventListener('change', event => {
-    const preference = normalizeMatchOverride(event.target.value);
-    if (preference === 'inherit' && !level.matchHelp) matchOverrides.delete(level.id);
-    else matchOverrides.set(level.id, preference);
+  const overrideFor = {easy:'show', auto:'auto', hard:'hide'};
+  for (const radio of root.querySelectorAll('input[data-match-override]')) {
+    // Clicking the already selected default also pins it for this level.
+    function choose() {
+      if (!radio.checked || matchOverrides.get(level.id) === overrideFor[radio.value]) return;
+      matchOverrides.set(level.id, overrideFor[radio.value]);
+      changePreferences();
+    }
+    radio.addEventListener('change', choose);
+    radio.addEventListener('click', choose);
+  }
+  $('[data-use-default]').addEventListener('click', () => {
+    if (level.matchHelp) matchOverrides.set(level.id, 'inherit');
+    else matchOverrides.delete(level.id);
     changePreferences();
   });
   $('[data-match-only]').addEventListener('change', event => {

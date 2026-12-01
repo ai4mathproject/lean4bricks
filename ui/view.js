@@ -16,6 +16,12 @@ export function button(text, label = text, className = 'small-action') {
   return node;
 }
 
+function difficultyBar(scope, title) {
+  const options = [['easy','简单'], ['auto','标准'], ['hard','困难']];
+  return `<fieldset class="difficulty-picker"><legend>${title}</legend><div class="difficulty-track">${options.map(([value, label]) =>
+    `<label><input type="radio" name="brick-${scope}" data-${scope} value="${value}"><span>${uiText(label)}</span></label>`).join('')}</div></fieldset>`;
+}
+
 export function shell(root) {
   root.classList.add('brick-game');
   const tabs = Object.entries(toolboxTabLabels()).map(([key, title]) =>
@@ -50,12 +56,11 @@ export function shell(root) {
             <button class="tool-disclosure" data-tool-toggle aria-controls="tool-contents" aria-expanded="true" type="button">展开积木箱</button></div>
           <div class="tool-groups" id="tool-contents">
           <div class="tool-tactics" data-tool-page="tactics" id="tool-page-tactics" role="tabpanel" aria-labelledby="tool-tab-tactics"><div data-new-tactics hidden></div><div class="tool-preferences">
-          <label class="brick-display-choice">本关匹配辅助 <select data-match-override>
-            <option value="inherit">跟随难度</option><option value="show">显示具体匹配</option><option value="hide">只显示待定参数</option></select></label>
+          ${difficultyBar('match-override', uiText('本关难度'))}
           <label class="match-filter"><input type="checkbox" data-match-only> 只列可用的改写和化简规则</label>
           <details class="brick-preferences"><summary>难度与积木外观</summary>
-          <label class="brick-display-choice">默认难度 <select data-difficulty>
-            <option value="auto">自动推断</option><option value="easy">Easy</option><option value="hard">Hard / Expert</option></select></label>
+          ${difficultyBar('difficulty', uiText('默认难度'))}
+          <button type="button" class="use-default" data-use-default>${uiText('本关跟随默认难度')}</button>
           <label class="brick-display-choice">积木外观 <select data-brick-display>
             <option value="blocks">只看积木</option><option value="both" selected>积木和 Lean</option><option value="code">只看 Lean</option>
           </select></label></details></div><div data-palette></div>

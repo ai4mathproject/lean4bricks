@@ -18,3 +18,10 @@ test('a course author may set a lesson default, and the learner may opt back int
   assert.equal(matchingDifficulty('easy', level, new Map()), 'hard');
   assert.equal(matchingDifficulty('easy', level, new Map([[level.id,'inherit']])), 'easy');
 });
+
+test('a level can explicitly use standard inference with an easy or hard global default', () => {
+  const level = {id:'example', matchHelp:'hide'};
+  assert.equal(matchingDifficulty('easy',level,new Map([['example','auto']])),'auto');
+  assert.equal(matchingDifficulty('hard',level,new Map([['example','auto']])),'auto');
+  assert.equal(matchingDifficulty('easy',level,new Map([['example','inherit']])),'easy');
+});

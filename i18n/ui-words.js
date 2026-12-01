@@ -1,6 +1,8 @@
 // Keys here are studio chrome. Learner code, theorem names and authored prose
 // are kept out of this dictionary and use their own data paths.
 export const english = {
+  '本关难度':'Level difficulty', '简单':'Easy', '标准':'Standard', '困难':'Hard',
+  '本关跟随默认难度':'Use default for this level',
   'Lean 积木工作室':'Lean Proof Studio', 'Lean 证明游戏':'Lean proof games', '课程':'Course', '世界':'World', '关卡':'Level',
   '选择课程':'Choose course', '选择世界':'Choose world', '选择关卡':'Choose level', '课程导航':'Course navigation',
   '关卡菜单：选关、原题和提示编辑':'Level menu: lessons, source and hints', '课程地图':'Course map',
@@ -58,6 +60,11 @@ export const english = {
 
 const order = ['de','es','fr','it','ko','pt-BR','ru','uk'];
 const words = {
+  '本关难度':['Schwierigkeit dieser Stufe','Dificultad del nivel','Difficulté du niveau','Difficoltà del livello','이 단계의 난이도','Dificuldade desta fase','Сложность уровня','Складність рівня'],
+  '简单':['Leicht','Fácil','Facile','Facile','쉬움','Fácil','Легко','Легко'],
+  '标准':['Standard','Normal','Standard','Normale','보통','Normal','Обычно','Звичайно'],
+  '困难':['Schwer','Difícil','Difficile','Difficile','어려움','Difícil','Сложно','Складно'],
+  '本关跟随默认难度':['Standard für diese Stufe verwenden','Usar la opción predeterminada','Utiliser la difficulté par défaut','Usa la difficoltà predefinita','기본 난이도 사용','Usar a dificuldade padrão','Использовать общую настройку','Використовувати типову складність'],
   '课程':['Kurs','Curso','Cours','Corso','강좌','Curso','Курс','Курс'],
   '世界':['Welt','Mundo','Monde','Mondo','세계','Mundo','Мир','Світ'],
   '关卡':['Level','Nivel','Niveau','Livello','레벨','Nível','Уровень','Рівень'],
