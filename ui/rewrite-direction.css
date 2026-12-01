@@ -33,3 +33,7 @@
 .brick-game .palette-matches details p { margin:.4rem 0; }
 .brick-game .palette-matches a { color:var(--leaf); }
 .brick-game .rewrite-matches > button { justify-self:start; font-size:inherit; }
+
+.brick-game .rewrite-comparison summary { cursor:pointer; }
+.brick-game .rewrite-comparison > div { display:flex; flex-wrap:wrap; gap:.1rem .5rem; align-items:baseline; }
+.brick-game .rewrite-comparison code { white-space:pre-wrap; overflow-wrap:anywhere; }

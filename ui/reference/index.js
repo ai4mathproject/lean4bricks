@@ -7,7 +7,7 @@ import { definitionSpecs } from './definitions.js';
 import { codeExamples, tacticsFor } from './tactics.js';
 
 const definitions = new Map(definitionSpecs.map(def => [def.id, def]));
-const definitionLabels = {
+export const definitionLabels = {
   zh:['定义','本关尚未介绍课程定义。'], en:['Definitions','No course definitions have been introduced here yet.'],
   de:['Definitionen','Hier wurden noch keine Kursdefinitionen eingeführt.'],
   fr:['Définitions','Aucune définition du cours n’a encore été introduite ici.'],
@@ -19,7 +19,7 @@ const definitionLabels = {
   es:['Definiciones','Aún no se han introducido definiciones del curso en este nivel.'],
 };
 
-const chrome = {
+export const chrome = {
   zh:['本关参考','当前条件','课程定理','策略','代码示例','首次介绍','原作说明','查找定理','本关尚未介绍可调用的课程定理。','这里还没有局部条件。','关闭参考','英文原文','待校对'],
   en:['Level reference','Local context','Course theorems','Tactics','Code examples','Introduced in','Original notes','Filter theorems','No previously introduced course theorems are available here.','There are no local assumptions here yet.','Close reference','English source','Awaiting review'],
   de:['Levelreferenz','Lokaler Kontext','Kurssätze','Taktiken','Codebeispiele','Eingeführt in','Originaldokumentation','Sätze suchen','Hier sind noch keine zuvor eingeführten Kurssätze verfügbar.','Es gibt noch keine lokalen Annahmen.','Referenz schließen','Englischer Ausgangstext','Noch ungeprüft'],
@@ -54,11 +54,12 @@ export function levelReference(level, levels, goal, lang='en', resources) {
     context: Array.isArray(goal?.context) ? goal.context : binders(level.theoremHeader),
     theorems:(inventory[level.id] || []).map(i=>facts[i]),
     definitions:(definitionsByLevel[level.id] || []).map(i=>{
-      const {id,signature}=types[i], def=definitions.get(id);
-      return { id, label:def.label, signature, origin:def.origins[game], doc:def.docs?.[game],
+      const {id,signature,origin}=types[i], def=definitions.get(id);
+      return { id, label:def.label, signature, origin:origin || def.origins[game], doc:def.docs?.[game],
+        source:def.source, example:def.example, revisit:def.revisit,
         description:lang==='zh' ? def.zh : def.en };
     }),
-    tactics:tacticsFor(level,lang,levels,resources?.structure.references[game].tactics),
+    tactics:tacticsFor(level,lang,levels,resources?.structure.references[game]?.tactics),
     examples:codeExamples,
   };
 }

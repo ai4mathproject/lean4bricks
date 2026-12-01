@@ -21,6 +21,7 @@ function normalize(rule) {
     safe[field] = Object.hasOwn(options, value[field]) ? value[field] : Object.keys(options)[0];
   }
   if (typeof value.sourcePrefix === 'string') safe.sourcePrefix = value.sourcePrefix;
+  if (typeof value.brickPrefix === 'string') safe.brickPrefix = value.brickPrefix;
   if (typeof value.lang === 'string') safe.lang = value.lang;
   if (typeof value.needsReview === 'boolean') safe.needsReview = value.needsReview;
   if (safe.trigger === 'goal') {
@@ -40,6 +41,13 @@ export function loadHintOverrides(id, locale = activeLocale()) {
     const rules = saved.map(normalize);
     return rules.some(rule => rule.trigger === 'goal' && !hasGoalFilter(rule)) ? null : rules;
   } catch { return null; }
+}
+
+// A null override restores the original course rules, including their proof
+// position metadata and any built-in study questions attached to the lesson.
+export function editedHintOverride(rules, normalizedDefaults) {
+  const normalized = rules.map(normalize);
+  return JSON.stringify(normalized) === JSON.stringify(normalizedDefaults) ? null : normalized;
 }
 
 function node(tag, cls = '', text) {
@@ -195,18 +203,18 @@ export function editHints(level, onSaved, currentGoal) {
       $('[data-field="' + field + '"]').focus();
       return;
     }
-    const savedRules = rules.map(normalize);
+    const override = editedHintOverride(rules, defaults);
     if (persist) {
       try {
-        if (JSON.stringify(savedRules) === JSON.stringify(defaults)) localStorage.removeItem(keyFor(level.id, locale));
-        else localStorage.setItem(keyFor(level.id, locale), JSON.stringify(savedRules));
+        if (override === null) localStorage.removeItem(keyFor(level.id, locale));
+        else localStorage.setItem(keyFor(level.id, locale), JSON.stringify(override));
       } catch {
         $('[data-status]').textContent = authorText('当前浏览器无法保存修改。可以将这些提示应用到本次试玩。');
         $('[data-session]').hidden = false;
         return;
       }
     }
-    level.hints = savedRules;
+    level.hints = override ?? level.defaultHints ?? defaults;
     close();
     onSaved?.();
   }

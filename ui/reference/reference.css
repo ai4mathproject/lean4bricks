@@ -16,3 +16,20 @@
 .reference-body input {box-sizing:border-box;width:100%;}
 .reference-body summary,.reference-body a {color:var(--leaf);}
 @media (pointer:coarse) {.level-reference :is(button,summary,input) {min-height:2.75rem;}}
+
+.brick-game .lesson-inventory {min-width:0;color:var(--ink);font-size:.87rem;line-height:1.45;}
+.brick-game .lesson-inventory-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:.45rem 1rem;}
+.brick-game .lesson-inventory-list > section {min-width:0;}
+.brick-game .lesson-inventory h3 {margin:.35rem 0;color:var(--ink-soft);font-size:.88rem;font-weight:650;}
+.brick-game .inventory-names {display:flex;flex-wrap:wrap;align-content:start;align-items:start;gap:.3rem;padding:.15rem;}
+.brick-game .inventory-names > details {min-width:0;max-width:100%;border:1px solid var(--line);border-radius:.4rem;background:var(--panel);}
+.brick-game .inventory-names > details[open] {flex-basis:100%;}
+.brick-game .lesson-inventory summary {cursor:pointer;overflow-wrap:anywhere;padding:.22rem .45rem;}
+.brick-game .inventory-names > details > summary code {font-weight:600;}
+.brick-game .inventory-names > details > summary:focus-visible {outline:2px solid var(--leaf);outline-offset:-2px;}
+.brick-game .lesson-inventory-entry {padding:0 .35rem .35rem .95rem;overflow-wrap:anywhere;}
+.brick-game .lesson-inventory-entry > * {display:block;margin:.35rem 0;}
+.brick-game .lesson-inventory-entry pre {padding:.4rem .55rem;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--canvas);border-radius:.3rem;}
+.brick-game .lesson-inventory .reference-origin {color:var(--leaf);font-size:.8rem;}
+.brick-game .lesson-inventory input {width:100%;box-sizing:border-box;margin-bottom:.4rem;}
+.brick-game .lesson-inventory-list p {margin:.3rem 0;}

@@ -91,7 +91,7 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
     const help = doc.createElement('details'), summary = doc.createElement('summary');
     summary.textContent = msg('rw 怎么用？', 'How does rw work?');
     const sample = doc.createElement('p');
-    sample.textContent = msg('“新式 ← 原式”把结果写在左边。例如原目标中有 b + 0 和 c + 0，使用 add_zero 时可以选择 b ← b + 0 或 c ← c + 0。选择后放入积木，只改写选中的一处。', 'Read replacement ← original with the result on the left. If the goal contains b + 0 and c + 0, add_zero offers b ← b + 0 and c ← c + 0. Pick one and add the block to rewrite exactly that occurrence.');
+    sample.textContent = msg('若 h : A = B，rw [h] 把 A 换成 B，rw [← h] 把 B 换成 A。默认在目标中改写，rw [h] at hx 则改写假设 hx。指定位置可以只替换其中一处。', 'Given h : A = B, rw [h] replaces A with B and rw [← h] replaces B with A. The default location is the goal. Use rw [h] at hx to rewrite hypothesis hx, or select an occurrence to change just that one.');
     const link = doc.createElement('a');
     const url = new URL(doc.URL);
     url.searchParams.set('level','tutorial-5'); url.searchParams.set('mode','blocks');
@@ -142,7 +142,7 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
       placeholder.disabled = true;
       options.push(placeholder);
     }
-    for (const m of matches) options.push(option(m.tactic, locationText(m) + ' · ' + m.to + ' ← ' + m.from));
+    for (const m of matches) options.push(option(m.tactic, locationText(m) + ' · ' + m.from + ' → ' + m.to));
     select.replaceChildren(...options);
     if (toolbox) select.size = Math.min(6, options.length);
     select.value = chosen && ((!automatic && toolbox) || spec.selected) ? chosen.tactic : '';
@@ -168,7 +168,9 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
     more.disabled = paging;
     more.textContent = paging ? msg('正在加载…','Loading…') : pageError
       ? msg('重试下一页','Retry next page') : msg('列出更多匹配','Show more matches');
-    onInstance(chosen ?? null);
+    onInstance(chosen ? {...chosen,
+      resultingExpression:(spec.selected || toolbox && !automatic) ? chosen.after : chosen.autoAfter,
+    } : null);
   }
   async function loadPage(start, selectedOnly = false) {
     if (paging || !found?.available || !Number.isSafeInteger(start) || start < 1) return;
@@ -223,8 +225,8 @@ export function createMatchControl(doc, lookup, onChoice, onInstance, eager, too
       holder.hidden = !canPickRewrite(spec.rule);
       if (holder.hidden) { onInstance(null); return; }
       if (brief) {
-        brief.textContent = msg('选择 {rule} 在这里要替换的一处。箭头左边是结果，右边是原式。',
-          'Pick the occurrence to rewrite with {rule}. The result is left of the arrow, the original expression is on the right.',
+        brief.textContent = msg('选择 {rule} 要改写的位置。箭头从原式指向替换后的式子。',
+          'Choose where to apply {rule}. The arrow points from the original expression to its replacement.',
           {rule:rewriteRules(spec.rule).rules[0].term});
       }
       paint();

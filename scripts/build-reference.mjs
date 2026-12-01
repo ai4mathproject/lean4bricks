@@ -70,10 +70,13 @@ try {
       const {found:available,defTypes} = standard.get(level.prelude);
       defsByLevel[level.id] = [];
       for (const definition of definitions) {
-        const origin=definition.origins[gid];
-        if (!defTypes[definition.id] || !reachable.has(world(origin)) ||
-            (world(origin)===location && number(origin)>number(level.id))) continue;
-        const record={id:definition.id,signature:defTypes[definition.id]};
+        const primaryOrigin = definition.origins[gid];
+        const origins = [primaryOrigin, ...(definition.otherOrigins?.[gid] || [])];
+        const origin = origins.find(id => reachable.has(world(id)) &&
+          (world(id) !== location || number(id) <= number(level.id)));
+        if (!defTypes[definition.id] || !origin) continue;
+        const record = {id:definition.id, signature:defTypes[definition.id],
+          ...(origin === primaryOrigin ? {} : {origin})};
         const key=JSON.stringify(record);
         if (!definitionKeys.has(key)) {definitionKeys.set(key,definitionTypes.length);definitionTypes.push(record);}
         defsByLevel[level.id].push(definitionKeys.get(key));

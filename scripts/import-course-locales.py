@@ -317,7 +317,13 @@ def main():
                 translations[k] = display(match[0], '.hint.' in k)
                 if match[1]:
                     review.append(k)
-        write_json(tag + '.json', {'text': translations, 'review': review})
+        data = {'text': translations, 'review': review}
+        if tag == 'zh':
+            # Course-authored readings fill missing introductions in the inline reader.
+            # Keep the upstream dictionaries and their provenance intact for source notes.
+            readings = json.loads(Path(__file__).with_name('nng-reading-zh.json').read_text())
+            data['readings'] = {k: v for k, v in readings.items() if k in all_text and k not in translations}
+        write_json(tag + '.json', data)
         print(tag, len(translations), 'translated fields;', len(review), 'flagged for review')
     print(len(records['worlds']), 'worlds;', len(records['levels']), 'levels;', len(all_text), 'source fields')
 

@@ -11,7 +11,7 @@ const base = builtInStep(rule, 'add_zero');
 const second = 'rewrite (occs := .pos [2]) [add_zero]';
 
 test('rule menus expose the actual schematic parameter', () => {
-  assert.match(rewriteOptionLabel(base.text, level, level.context, 'a + 0 = a'), /add_zero · \?a \+ 0 = \?a/);
+  assert.match(rewriteOptionLabel(base.text, level, level.context, 'a + 0 = a'), /add_zero · \?a \+ 0 → \?a/);
   assert.equal(bindingsText({assignments:[{name:'a', value:'b'}, {name:'?n', value:'1'}]}), '?a := b · ?n := 1');
   assert.ok(canPickRewrite('rw [← h] at h₂'));
   assert.ok(!canPickRewrite('rw [h] at *') && !canPickRewrite('repeat rw [h]') && !canPickRewrite('rw [h, ← h]'));

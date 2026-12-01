@@ -45,7 +45,8 @@ test('trivial appears only in the designated lesson, and calc/grind are standalo
 test('definitions follow the teaching graph and the actual per-level Lean environment',()=>{
   const defs=id=>levelReference(get(id),levels).definitions;
   const ids=id=>defs(id).map(d=>d.id);
-  assert.ok(!ids('tutorial-2').includes('numbers'));
+  assert.deepEqual(ids('tutorial-1'), ['equality','numbers','zero','successor','addition','multiplication']);
+  assert.ok(ids('tutorial-2').includes('numbers'));
   assert.deepEqual(ids('tutorial-3'),['equality','numbers','zero','successor']);
   assert.ok(ids('tutorial-5').includes('addition'));
   assert.ok(ids('multiplication-1').includes('multiplication'));
@@ -66,4 +67,36 @@ test('definitions follow the teaching graph and the actual per-level Lean enviro
     assert.ok(get(d.origin),d.id);assert.ok(d.signature.includes(' : '),d.id);
     assert.doesNotMatch(d.signature,/sorryAx|xyzzyAxiom|brickChallenge/);
   }
+});
+
+test('first-use definitions include the implementation shared with the proof checker', async()=>{
+  const {declarationSource} = await import('../ui/reference/inventory.js');
+  const first = get('tutorial-1');
+  const definitions = levelReference(first, levels).definitions;
+  const source = id => declarationSource(first.prelude, definitions.find(d=>d.id===id).source);
+  assert.equal(source('numbers'), 'inductive MyNat where\n  | zero : MyNat\n  | succ : MyNat → MyNat');
+  assert.match(source('addition'), /\| \.zero => x\n  \| \.succ y => \.succ \(add x y\)$/);
+  assert.doesNotMatch(source('addition'), /instance|def MyNat.mul/);
+  assert.deepEqual(levelReference(first,levels).theorems, []);
+  const factsAt = id => levelReference(get(id),levels).theorems.map(f=>f.name);
+  assert.ok(!factsAt('tutorial-5').includes('add_succ'));
+  assert.ok(factsAt('tutorial-7').includes('add_succ'));
+  assert.ok(!factsAt('tutorial-7').includes('succ_eq_add_one'));
+  const neAt = id=>levelReference(get(id), levels).definitions.find(def=>def.id==='ne');
+  assert.equal(neAt('power-9'), undefined);
+  assert.equal(neAt('power-10').origin, 'power-10');
+  assert.equal(neAt('implication-8').origin, 'implication-8');
+});
+
+test('all NNG theorem names in the visible inventory have a bilingual mathematical gloss', async()=>{
+  const {nngMeanings} = await import('../ui/reference/nng-meanings.js');
+  const nng = levels.filter(l => !l.gameId || l.gameId === 'nng');
+  const names = new Set(nng.flatMap(l=>inventory[l.id].map(i=>facts[i].name)));
+  assert.deepEqual(new Set(Object.keys(nngMeanings)), names);
+  for (const [name, [zh,en]] of Object.entries(nngMeanings)) {
+    assert.match(zh, /\p{Script=Han}/u, name);
+    assert.match(en, /\p{Script=Latin}/u, name);
+  }
+  assert.match(nngMeanings.mul_left_cancel[1], /nonzero left factor/);
+  assert.match(nngMeanings.mul_left_ne_zero[0], /右因数非零/);
 });

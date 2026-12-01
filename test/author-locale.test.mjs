@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadHintOverrides } from '../author.js';
+import { editedHintOverride, loadHintOverrides } from '../author.js';
 import { activeLocale, configureUI } from '../i18n/ui.js';
 
 test('hint overrides are local to a language, with the original storage key for Chinese', () => {
@@ -30,4 +30,12 @@ test('hint overrides are local to a language, with the original storage key for 
     if (before) Object.defineProperty(globalThis,'localStorage',before);
     else delete globalThis.localStorage;
   }
+});
+
+test('saving or restoring identical hint rules clears the override without flattening the course defaults', () => {
+  const rule = {text:'Compare the sides.', trigger:'help', anchor:'stage', kind:'text', sourcePrefix:'', brickPrefix:''};
+  const defaults = [rule];
+  assert.equal(editedHintOverride([{...rule}], defaults), null);
+  assert.deepEqual(editedHintOverride([{...rule, text:'Try this.'}], defaults), [{...rule, text:'Try this.'}]);
+  assert.deepEqual(editedHintOverride([], defaults), []);
 });

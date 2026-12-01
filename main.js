@@ -67,6 +67,7 @@ async function checkApplicableRules(...args) {
 
 mountGame(app, {
   levels: playableLevels,
+  resources,
   siteId,
   checkProof: makeProofChecker(runtime.check),
   checkCursor,

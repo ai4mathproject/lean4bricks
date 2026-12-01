@@ -1,11 +1,13 @@
 // Chinese adaptation of the NNG4 Tutorial World.
 // Source credits, original files, and the adaptation notes are in CREDITS.md.
+import { firstRewriteReading } from './first-rewrite.js';
+import { withStudyQuestion } from './nng-study.js';
 import { additionLevels } from './addition.js';
 import { multiplicationLevels } from './multiplication.js';
 import { middleLevels } from './nng-middle/index.js';
 import { lateLevels } from './nng-late/index.js';
 import { logicLevels } from './logic/index.js';
-import { arithmeticPrelude, countingPrelude, makePrelude, reflexivity, rewrite } from './core.js';
+import { arithmetic, numbers, arithmeticPrelude, countingPrelude, makePrelude, reflexivity, rewrite } from './core.js';
 
 const one = { value: 'one_eq_succ_zero', label: '1 = succ 0' };
 const two = { value: 'two_eq_succ_one', label: '2 = succ 1' };
@@ -46,20 +48,22 @@ export const tutorialLevels = [
     title: '用等式改写',
     statement: '2 * y = 2 * (x + 7)',
     context: ['x y : ℕ', 'h : y = x + 7'],
+    teachingIntro: firstRewriteReading,
+    nativeRewrite: true,
+    completedDraftUpdates: {'rw [h]\nrfl':'rw [h]'},
     intro: '已知 y 等于 x + 7。这条等式在 Lean 里叫 h，你可以用它替换目标中的 y。',
-    conclusion: '你刚把已知等式用在了更大的式子里。改写后的等式就能用自反性证明。',
+    conclusion: '你刚把已知等式用在了更大的式子里。改写后两边相同，rw 已经完成证明。',
     blocks: [reflexivity, rewrite([{ value: 'h', label: 'h · y = x + 7' }])],
     hints: [
       { text: '先找可用的等式。条件 h 的左边是 y，目标的左边也出现了 y。', anchor: 'stage', trigger: 'help' },
       { text: '选择「改写」和参数 h，就会生成 rw [h]。', anchor: 'toolbox', trigger: 'help' },
-      { text: '改写后两边都是 2 * (x + 7)。在改写下面接上「自反」。', anchor: 'workspace', trigger: 'help' },
-      { text: '检查顺序。两边仍不同时，先用 h 改写；变得相同后再用 rfl。', anchor: 'workspace', trigger: 'error' },
+      { text: '比较 h 左侧的 y 和目标里要替换的部分，然后用 rw [h]。', anchor: 'workspace', trigger: 'error' },
     ],
-    prelude: arithmeticPrelude,
+    prelude: [numbers, arithmetic].join('\n\n'),
     theoremHeader: 'theorem brickChallenge (x y : ℕ) (h : y = x + 7) : 2 * y = 2 * (x + 7) := by',
     fixtures: {
-      valid: ['rw [h]\nrfl', 'exact congrArg (fun n : ℕ => 2 * n) h'],
-      invalid: ['rfl', 'rw [h]', 'exact h'],
+      valid: ['rw [h]', 'exact congrArg (fun n : ℕ => 2 * n) h'],
+      invalid: ['rfl', 'skip', 'exact h'],
     },
   },
   {
@@ -211,4 +215,4 @@ export const tutorialLevels = [
   },
 ];
 
-export const levels = [...tutorialLevels, ...additionLevels, ...multiplicationLevels, ...middleLevels, ...lateLevels, ...logicLevels];
+export const levels = [...tutorialLevels, ...additionLevels, ...multiplicationLevels, ...middleLevels, ...lateLevels, ...logicLevels].map(withStudyQuestion);

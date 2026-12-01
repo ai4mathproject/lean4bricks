@@ -1,12 +1,12 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { levels } from '../course/levels.js';
-import { describeRewrite, optionDirection, paintRewrite, rewriteRules } from '../ui/rewrite-direction.js';
+import { canonicalRewritePreset, describeRewrite, paintRewrite, rewriteRules } from '../ui/rewrite-direction.js';
 
 const find = id => levels.find(level => level.id === id);
 const goal = find('tutorial-4');
 
-test('the visible expression always places the replacement on the left of ←', () => {
+test('the visible arrow always points from the old expression to the replacement', () => {
   const doc = { documentElement:{lang:'en'}, createElement() {
     return {
       ownerDocument:doc, children:[], textContent:'',
@@ -16,12 +16,18 @@ test('the visible expression always places the replacement on the left of ←', 
   }};
   const host = doc.createElement();
   for (const [term, pair] of [
-    ['two_eq_succ_one', 'succ 1 ← 2'], ['← two_eq_succ_one', '2 ← succ 1'],
+    ['two_eq_succ_one', '2 → succ 1'], ['← two_eq_succ_one', 'succ 1 → 2'],
   ]) {
     paintRewrite(host, 'rw [' + term + ']', goal);
     const formula = host.children[0].children.find(child => child.className === 'rewrite-pair');
     assert.equal(formula.children.map(part => part.textContent).join(''), pair);
   }
+  paintRewrite(host, 'rw [h] at hx', goal, ['h : a = b'], {
+    from:'a', to:'b', location:'hx', before:'f a = a', resultingExpression:'f b = b',
+  }, 'auto');
+  const comparison = host.children.find(n => n.className === 'rewrite-comparison');
+  assert.ok(comparison.children[0].textContent.includes('hx'));
+  assert.deepEqual(comparison.children.slice(1).map(line => line.children[1].textContent), ['f a = a', 'f b = b']);
 });
 
 test('tutorial rewrites display the substitution in application order', () => {
@@ -50,7 +56,6 @@ test('multiple rules keep their own directions, bracketed terms and destination'
     rules: [{term:'add_zero', reverse:false}, {term:'(f (a, b) [x, y])', reverse:true}, {term:'addition', reverse:true}],
     location:'hx ⊢',
   });
-  assert.equal(optionDirection(text), '→ ← ← ');
   assert.deepEqual(rewriteRules('rw [h,]'), {rules:[]});
   assert.deepEqual(rewriteRules('rw [h] <;> simp'), {rules:[]});
   assert.equal(rewriteRules('exact Eq.refl _'), null);
@@ -77,4 +82,14 @@ test('each published rewrite brick and preset gets a direction', () => {
     }
   }
   assert.ok(checked > 100);
+});
+
+test('presets normalize explicit direction marks only at the start of top-level rules', () => {
+  assert.equal(canonicalRewritePreset('rw [->h, → k, <-f (a, b)] at hx'), 'rw [h, k, ← f (a, b)] at hx');
+  assert.equal(canonicalRewritePreset('rw [→ g (P → Q)] at hx'), 'rw [g (P → Q)] at hx');
+  assert.equal(canonicalRewritePreset('rw [h] -- → k'), 'rw [h] -- → k');
+  assert.equal(canonicalRewritePreset('rw [->h'), 'rw [->h');
+  for (const arrow of ['→ ', '->']) {
+    assert.deepEqual(rewriteRules('rw [' + arrow + 'h]'), {rules:[], invalidForward:true});
+  }
 });

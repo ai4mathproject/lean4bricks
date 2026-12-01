@@ -36,7 +36,7 @@ export async function loadCourseLocale(tag, readJSON = fetchJSON) {
     return cache.get(id);
   }
   const [structure, en, localized] = await Promise.all([file('structure'), file('en'), file(language)]);
-  return {language, structure, en:en.text, translations:localized.text, review:new Set(localized.review)};
+  return {language, structure, en:en.text, translations:localized.text, readings:localized.readings || {}, review:new Set(localized.review)};
 }
 
 // The upstream Hint tactic records goals from a reference proof. Never offer a
@@ -85,6 +85,23 @@ export function localizeLevel(level, resources) {
   notes.worldIntro = read('worldIntro', world.intro);
   notes.gameTitle = read('gameTitle', game.title);
   notes.gameIntro = read('gameIntro', game.intro);
+  notes.readingIntro = !translations[lesson.intro] && resources.readings?.[lesson.intro] || '';
+  // These pinned world texts end with a standalone Start-button prompt.
+  // The level is already open. Keep the complete passage in the source notes.
+  if (/\n\s*\n(?:Let's learn some basic tactics\. )?Click on "Start" (?:below\s+to begin your quest|to proceed)\.$/.test(en[world.intro] || '')) {
+    const paragraphs = notes.worldIntro.split(/\n\s*\n/);
+    if (paragraphs.length > 1 && /["“„«](?:Start|开始|Commencer|Via|시작하기|Começar|Начать|Почати)["”“»]/u.test(paragraphs.at(-1))) {
+      notes.readingWorldIntro = paragraphs.slice(0,-1).join('\n\n');
+    }
+  }
+  notes.firstInWorld = Object.keys(structure.levels).find(id => structure.levels[id].world === lesson.world) === level.id;
+  notes.firstInCourse = notes.firstInWorld && Object.keys(structure.worlds).find(id => structure.worlds[id].game === world.game) === lesson.world;
+  // The source notes retain the navigation of the upstream game. Flag affected
+  // passages in the reading panel so players can find the equivalent controls.
+  notes.legacyControls = ['intro','worldIntro','gameIntro'].filter(field => {
+    const key = {intro:lesson.intro, worldIntro:world.intro, gameIntro:game.intro}[field];
+    return /\b(?:click|typewriter|raw code|hit "(?:Execute|Enter)"|(?:under|in) (?:the |your )?["*]?Theorems)\b/i.test(en[key] || '');
+  });
   notes.hints = lesson.hints.map((hint,i) => ({...hint, text:read('hint.' + i, hint.key)}));
   const meta = {
     originalLesson:notes, requestedCourseLocale:requested, courseLocale:language, courseFallback:language !== requested,
@@ -92,21 +109,22 @@ export function localizeLevel(level, resources) {
     worldTitle:language === 'zh' ? level.world.split(' · ').at(-1) : notes.worldTitle,
     courseFallbackFields:[], courseReviewFields:[],
   };
-  if (language === 'zh') return {...level, ...meta};
   const fields = ['intro','description'].filter(field => notes[field]);
   const introField = fields.find(field => !notes.fallbackFields.includes(field)) || fields[0];
   const text = guidance[language];
   const reference = level.fixtures?.valid?.[0] || '';
-  const hints = notes.hints.filter(h => !/(^|\n)\s*(?:·\s*)?Branch\b/.test(h.after)).map(h => {
+  const hints = (level.teachingIntro ? [] : notes.hints).filter(h => !/(^|\n)\s*(?:·\s*)?Branch\b/.test(h.after)).map(h => {
     // The brick reference spells the focused natural-number cases as a flat
     // sequence. Allow that spelling only when it is also an actual prefix of
     // this exact level's verified brick solution.
     const flat = h.after.split('\n').map(line => line.trim().replace(/^·\s*/, '')).filter(Boolean).join('\n');
     const isBrickPrefix = flat && (reference === flat || reference.startsWith(flat + '\n'));
     return { text:h.text, anchor:'stage', trigger:'help', kind:'text', sourcePrefix:h.after,
+      obsoleteControl:['tutorial-1.hint.1', 'tutorial-2.hint.2', 'algorithm-6.hint.3'].includes(h.key),
       ...(isBrickPrefix ? {brickPrefix:flat} : {}),
       lang:translations[h.key] ? requested : 'en', needsReview:review.has(h.key) };
   });
+  if (language === 'zh') return {...level, ...meta, sourceHints:hints};
   hints.push({text:text[0], anchor:'stage', trigger:'help', kind:'text'});
   const first = level.fixtures?.valid?.[0]?.split('\n')[0];
   if (first && !hints.some(h => h.sourcePrefix === '' && h.text.includes(first))) {

@@ -34,9 +34,10 @@ try {
   for (const incomplete of ['', 'sorry', 'admit', 'rfl unknownTrailingToken', 'rfl\nnot_a_tactic']) {
     await expect(first, incomplete, false);
   }
-  const partial = await expect(levels[1], 'rw [h]', false);
+  await expect(levels[1], 'rw [h]', true);
+  const partial = await expect(levels[2], 'rw [two_eq_succ_one]', false);
   assert.ok(partial.goals.length, 'A partial rewrite must return the remaining Lean goal.');
-  const mismatch = await expect(levels[1], 'rw [h]\nexact x', false, {steps:['rw [h]', 'exact x']});
+  const mismatch = await expect(levels[2], 'rw [two_eq_succ_one]\nexact x', false, {steps:['rw [two_eq_succ_one]', 'exact x']});
   assert.ok(mismatch.beforeError);
   assert.deepEqual(mismatch.goalStates, partial.goalStates);
   assert.equal(mismatch.diagnostics.find(d => d.severity === 'error').sourceLine, 2);

@@ -1,0 +1,13 @@
+.brick-game .tactic-tooltip {
+  position:fixed; z-index:30; box-sizing:border-box; width:max-content;
+  max-width:min(23rem,calc(100vw - 12px)); max-height:min(55vh,28rem); overflow:auto;
+  display:grid; gap:.35rem; padding:.65rem .8rem; border:1px solid var(--leaf); border-radius:.55rem;
+  background:var(--panel); color:var(--ink); box-shadow:0 .25rem 1.25rem #172b202e;
+  font-size:.86rem; line-height:1.42; white-space:normal; overflow-wrap:anywhere;
+}
+.brick-game .tactic-tooltip p { margin:0; }
+.brick-game .tactic-tooltip code { white-space:pre-wrap; }
+.brick-game .tactic-tooltip-pair { color:var(--leaf); font-weight:600; }
+.brick-game .tactic-trigger { display:inline-flex; max-width:100%; border-radius:.45rem; }
+.brick-game .tactic-trigger > :disabled { pointer-events:none; }
+.brick-game :is(.tactic-trigger,.step-block):focus-visible { outline:2px solid var(--leaf); outline-offset:2px; }

@@ -179,9 +179,9 @@ body { margin:0; }
 
 /* On a full desktop keep controls and goals in view while the proof grows. */
 @media (min-width:66rem) and (min-height:36rem) {
-  .brick-game { height:100vh; height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr); }
-  .brick-game .game-body { min-height:0; display:grid; grid-template-rows:auto minmax(14rem,1fr); }
-  .brick-game .studio { min-height:14rem; grid-template-rows:minmax(0,1fr); }
+  .brick-game { min-height:100dvh; }
+  .brick-game .game-body { display:grid; grid-template-rows:auto auto; }
+  .brick-game .studio { height:clamp(28rem,75dvh,70rem); grid-template-rows:minmax(0,1fr); }
   .brick-game .workspace-area { min-height:0; max-height:none; }
 }
 @media (max-width:65.99rem) {
@@ -249,3 +249,21 @@ body { margin:0; }
 .argument-actions button:last-child {background:var(--title-bar);color:#f4fff3;}
 .argument-actions button:disabled {opacity:.5;cursor:default;}
 @media(pointer:coarse){.argument-dialog button,.argument-dialog input {min-height:44px;font-size:16px;}}
+
+.brick-game [data-new-tactics] { grid-column:1/-1; min-width:0; }
+.brick-game .new-tactic { padding:.7rem .8rem; background:var(--pale-leaf); border-inline-start:3px solid var(--leaf); border-radius:0 .45rem .45rem 0; }
+.brick-game .new-tactic + .new-tactic { margin-top:.5rem; }
+.brick-game .new-tactic h3 { font-size:.95rem; }
+.brick-game .new-tactic p, .brick-game .tactic-help p { margin:.35rem 0; font-size:.86rem; line-height:1.55; overflow-wrap:anywhere; }
+.brick-game .new-tactic code, .brick-game .tactic-help code { white-space:pre-wrap; overflow-wrap:anywhere; }
+.brick-game .tactic-help { font-size:.81rem; max-width:100%; }
+.brick-game .tactic-help summary { cursor:pointer; color:var(--ink-soft); }
+
+/* The current library and the exercise share the top of the page. */
+.brick-game .lesson-head { grid-template-columns:minmax(0,1.4fr) minmax(16rem,1fr) auto; }
+.brick-game .lesson-library { min-width:0; margin-top:.3rem; }
+@media (max-width:48rem) {
+  .brick-game .lesson-head { grid-template-columns:minmax(0,1fr) auto; }
+  .brick-game .lesson-library { grid-column:1/-1; grid-row:2; }
+  .brick-game .lesson-more { grid-column:2; grid-row:1; }
+}

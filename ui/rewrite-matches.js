@@ -221,12 +221,15 @@ async function inspect(level, prefix, base, pageStart, compile, signal) {
   const rules = '[' + (rule.reverse ? '← ' : '') + term + ']';
   const at = location === '⊢' ? '' : ' at ' + location;
   const matches = [];
-  let automatic = markerPositions();
+  let automatic = markerPositions(), autoAfter;
   const pageSize = 16;
   for (let start = pageStart; ; ) {
     const group = script(level, marker);
-    let defaultRow;
-    if (start === pageStart) defaultRow = group.example(prefix, [marked, 'rewrite [brMatchMarked]' + at, 'trace_state']);
+    let defaultRow, actualDefault;
+    if (start === pageStart) {
+      defaultRow = group.example(prefix, [marked, 'rewrite [brMatchMarked]' + at, 'trace_state']);
+      actualDefault = group.example(prefix, ['rewrite ' + rules + at, 'trace_state']);
+    }
     const probes = [];
     // Typical school goals have one or two matches. Grow only when every
     // occurrence in a batch exists. Probe one more to distinguish an exact
@@ -247,6 +250,9 @@ async function inspect(level, prefix, base, pageStart, compile, signal) {
     }
     if (defaultRow && !errorsIn(diagnostics,defaultRow).length) {
       automatic = markerPositions(target(stateAt(diagnostics,defaultRow.positions[2]),location));
+    }
+    if (actualDefault && !errorsIn(diagnostics,actualDefault).length) {
+      autoAfter = target(stateAt(diagnostics,actualDefault.positions[1]),location);
     }
     for (const {n,tactic,tagged,actual} of probes) {
       const failures = errorsIn(diagnostics,actual);
@@ -276,8 +282,9 @@ async function inspect(level, prefix, base, pageStart, compile, signal) {
       const autoCount = sameRule.some(m => m.offset === found[0].offset) ? sameRule.length : 0;
       const relation = location === '⊢' && rootRelation(written);
       const side = relation ? (found[0].at < relation.at ? 'left' : 'right') : undefined;
-      matches.push({occurrence:n,location,side,from,to,assignments,tactic,before,after,
-        instantiatedTerm:substituteTerm(term,args),auto:autoCount > 0,autoCount});
+      matches.push({occurrence:n,location,side,from,to,assignments,
+        tactic:level.nativeRewrite && autoCount === 1 ? base : tactic,before,after,
+        instantiatedTerm:substituteTerm(term,args),auto:autoCount > 0,autoCount,autoAfter:autoCount ? autoAfter : undefined});
     }
     start = end + 1;
   }

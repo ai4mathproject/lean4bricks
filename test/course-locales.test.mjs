@@ -55,15 +55,15 @@ test('Chinese adaptations and untranslated or upstream-published provisional tex
 });
 
 test('translated hints retain source position and are eligible only at their reference prefix', async () => {
-  const translated = await lesson('tutorial-2','de');
-  const afterRewrite = translated.hints.find(h => h.sourcePrefix === 'rw [h]');
+  const translated = await lesson('tutorial-3','de');
+  const afterRewrite = translated.hints.find(h => h.sourcePrefix === 'rw [two_eq_succ_one]');
   assert.ok(afterRewrite);
   assert.equal(appliesCourseHint(afterRewrite, ''),false);
-  assert.equal(appliesCourseHint(afterRewrite, 'rw [h]\n'),true);
-  assert.equal(appliesCourseHint(afterRewrite, 'rw [← h]'),false);
-  assert.equal(appliesCourseHint(afterRewrite, 'rw [h]\nrfl'),false);
+  assert.equal(appliesCourseHint(afterRewrite, 'rw [two_eq_succ_one]\n'),true);
+  assert.equal(appliesCourseHint(afterRewrite, 'rw [← two_eq_succ_one]'),false);
+  assert.equal(appliesCourseHint(afterRewrite, 'rw [two_eq_succ_one]\nrfl'),false);
   const all = translated.originalLesson.hints;
-  assert.equal(all.length, 3);
+  assert.equal(all.length, 4);
   assert.ok(all[2].hidden && all[2].line > all[0].line);
   const branch = await lesson('addition-2','en');
   assert.ok(branch.originalLesson.hints.some(h => /^\s*Branch\b/m.test(h.after)));

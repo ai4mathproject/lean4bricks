@@ -1,9 +1,9 @@
 // Keep the Lean tactic body as the interchange format for both editors.
-import { rewriteRules } from './rewrite-direction.js';
+import { canonicalRewritePreset, rewriteRules } from './rewrite-direction.js';
 const occurrenceSyntax = /^rewrite \(occs := \.pos \[([1-9]\d*)\]\) (\[[^\r\n]+\](?: at [^\r\n]+)?)$/u;
 
 export function exactRewrite(base, tactic) {
-  if (!tactic) return base;
+  if (!tactic || (base && tactic === base.text)) return base;
   const match = occurrenceSyntax.exec(tactic);
   if (!base || !match || !Number.isSafeInteger(Number(match[1])) || !/^(?:rw|rewrite)\s*\[/u.test(base.text)) return null;
   const before = rewriteRules(base.text), after = rewriteRules(tactic);
@@ -26,7 +26,8 @@ export function builtInStep(block, argument = choices(block)[0]?.value ?? '', fr
     if (!argument.trim()) return null;
     if (free ? /[\n\r\u2028\u2029]/u.test(argument) : !options.some(option => option.value === argument)) return null;
   }
-  const text = block.code.split('{arg}').join(argument);
+  const source = block.code.split('{arg}').join(argument);
+  const text = free ? source : canonicalRewritePreset(source);
   return { kind: 'brick', id: block.id, argument, text, ...(free ? {free: true} : {}) };
 }
 
@@ -94,7 +95,8 @@ export function newDraft() {
 export function restoreDraft(saved, level) {
   const draft = newDraft();
   if (!saved || typeof saved.source !== 'string') return draft;
-  draft.source = saved.source;
+  draft.source = saved.passed === true && level.completedDraftUpdates && Object.hasOwn(level.completedDraftUpdates, saved.source)
+    ? level.completedDraftUpdates[saved.source] : saved.source;
   draft.mode = ['code', 'lines'].includes(saved.mode) ? saved.mode : 'blocks';
   draft.passed = saved.passed === true;
   draft.story = draft.passed && Boolean(level.storyAxiom) && saved.story === true;

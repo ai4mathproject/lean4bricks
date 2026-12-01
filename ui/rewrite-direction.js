@@ -1,15 +1,21 @@
+import { activeLocale, msg } from '../i18n/ui.js';
+
 const messages = {
-  zh: { forward: '从左到右', reverse: '从右到左', replace: '换成', unknown: '请查看 Lean 改写表达式', goal: '目标', at: '作用于' },
-  en: { forward: 'Left to right', reverse: 'Right to left', replace: 'becomes', unknown: 'See the Lean rewrite expression', goal: 'goal', at: 'In' },
-  de: { forward: 'Von links nach rechts', reverse: 'Von rechts nach links', replace: 'wird zu', unknown: 'Siehe Lean-Ausdruck', goal: 'Ziel', at: 'In' },
-  es: { forward: 'De izquierda a derecha', reverse: 'De derecha a izquierda', replace: 'se convierte en', unknown: 'Consulta la expresión de Lean', goal: 'objetivo', at: 'En' },
-  fr: { forward: 'De gauche à droite', reverse: 'De droite à gauche', replace: 'devient', unknown: 'Voir l’expression Lean', goal: 'but', at: 'Dans' },
-  it: { forward: 'Da sinistra a destra', reverse: 'Da destra a sinistra', replace: 'diventa', unknown: 'Vedi l’espressione Lean', goal: 'obiettivo', at: 'In' },
-  ko: { forward: '왼쪽에서 오른쪽으로', reverse: '오른쪽에서 왼쪽으로', replace: '대신', unknown: 'Lean 재작성 식을 확인하세요', goal: '목표', at: '적용 위치' },
-  pt: { forward: 'Da esquerda para a direita', reverse: 'Da direita para a esquerda', replace: 'passa a', unknown: 'Consulte a expressão Lean', goal: 'objetivo', at: 'Em' },
-  ru: { forward: 'Слева направо', reverse: 'Справа налево', replace: 'заменяется на', unknown: 'См. выражение Lean', goal: 'цель', at: 'Где:' },
-  uk: { forward: 'Зліва направо', reverse: 'Справа наліво', replace: 'замінюється на', unknown: 'Див. вираз Lean', goal: 'ціль', at: 'Де:' },
+  zh: { forward: '正向', reverse: '反向', replace: '换成', unknown: '请查看 Lean 改写表达式', goal: '目标', at: '作用于' },
+  en: { forward: 'Forward', reverse: 'Reverse', replace: 'becomes', unknown: 'See the Lean rewrite expression', goal: 'goal', at: 'In' },
+  de: { forward: 'Vorwärts', reverse: 'Rückwärts', replace: 'wird zu', unknown: 'Siehe Lean-Ausdruck', goal: 'Ziel', at: 'In' },
+  es: { forward: 'Directa', reverse: 'Inversa', replace: 'se convierte en', unknown: 'Consulta la expresión de Lean', goal: 'objetivo', at: 'En' },
+  fr: { forward: 'Sens direct', reverse: 'Sens inverse', replace: 'devient', unknown: 'Voir l’expression Lean', goal: 'but', at: 'Dans' },
+  it: { forward: 'Diretta', reverse: 'Inversa', replace: 'diventa', unknown: 'Vedi l’espressione Lean', goal: 'obiettivo', at: 'In' },
+  ko: { forward: '정방향', reverse: '역방향', replace: '대신', unknown: 'Lean 재작성 식을 확인하세요', goal: '목표', at: '적용 위치' },
+  pt: { forward: 'Direta', reverse: 'Inversa', replace: 'passa a', unknown: 'Consulte a expressão Lean', goal: 'objetivo', at: 'Em' },
+  ru: { forward: 'Прямое', reverse: 'Обратное', replace: 'заменяется на', unknown: 'См. выражение Lean', goal: 'цель', at: 'Где:' },
+  uk: { forward: 'Прямий напрям', reverse: 'Зворотний напрям', replace: 'замінюється на', unknown: 'Див. вираз Lean', goal: 'ціль', at: 'Де:' },
 };
+
+function words(lang = activeLocale()) {
+  return messages[lang.toLowerCase().split('-')[0]] ?? messages.en;
+}
 
 const identifier = /^[\p{L}_][\p{L}\p{N}_'₀-₉]*$/u;
 const declarations = new WeakMap();
@@ -21,7 +27,7 @@ const endpoints = {
 
 // Read the direction of each top-level rule in a Lean rewrite list. Leave
 // elaborate syntax to Lean when it cannot be displayed unambiguously here.
-export function rewriteRules(source) {
+function parseRewrite(source, edits) {
   const head = /^\s*(?:repeat\s+)?(?:nth_rewrite\s+[0-9]+|rw|rewrite)\b\s*(?:\(occs := \.pos \[\d+\]\)\s*)?/u.exec(source);
   if (!head) return null;
   const rest = source.slice(head[0].length);
@@ -35,10 +41,16 @@ export function rewriteRules(source) {
     if (c in closes) { stack.push(closes[c]); continue; }
     if (c === ',' && stack.length === 1 || c === ']' && stack.length === 1) {
       const item = rest.slice(start, i).trim();
-      const arrow = /^(?:←|<-)\s*/u.exec(item);
+      const arrow = /^(←|<-|→|->)\s*/u.exec(item);
+      const reverse = arrow?.[1] === '←' || arrow?.[1] === '<-';
+      if (arrow && !reverse && !edits) return {rules:[], invalidForward:true};
+      if (edits && arrow) {
+        const offset = head[0].length + start + rest.slice(start, i).indexOf(item);
+        edits.push({offset, length:arrow[0].length, text:reverse ? '← ' : ''});
+      }
       const term = item.slice(arrow?.[0].length || 0).trim();
       if (!term) return {rules:[]};
-      rules.push({term, reverse:!!arrow});
+      rules.push({term, reverse});
       if (c === ',') { start = i + 1; continue; }
       const tail = rest.slice(i + 1).trim();
       if (!tail) return {rules};
@@ -48,6 +60,19 @@ export function rewriteRules(source) {
     if (')]}⟩'.includes(c) && stack.pop() !== c) return {rules:[]};
   }
   return {rules:[]};
+}
+
+export function rewriteRules(source) { return parseRewrite(source); }
+
+// Course presets can label the forward direction explicitly. Only normalize
+// tokens in a recognized top-level rule list. Free Lean source stays verbatim.
+export function canonicalRewritePreset(source) {
+  const edits = [];
+  if (!parseRewrite(source, edits)?.rules.length) return source;
+  for (const {offset, length, text} of edits.reverse()) {
+    source = source.slice(0, offset) + text + source.slice(offset + length);
+  }
+  return source;
 }
 
 function equation(text) {
@@ -120,26 +145,32 @@ export function describeRewrite(source, level, context) {
   })};
 }
 
-export function rewriteOptionLabel(source, level, context, fallback) {
-  const rules = rewriteRules(source)?.rules;
-  if (!rules?.length) return fallback;
-  if (rules.length === 1) {
-    const rule = rules[0], schema = replacement(rule.term, level, context);
-    if (schema) return (rule.reverse ? '← ' : '→ ') + rule.term + ' · ' + schema.sides.join(' ' + schema.relation + ' ');
-  }
-  return optionDirection(source) + fallback.replace(/^(?:←|<-)\s*/u, '');
+export function rewriteOptionLabel(source, level, context, fallback, showSchema = true) {
+  const rewrite = describeRewrite(source, level, context);
+  if (!rewrite?.rules.length) return fallback;
+  const t = words();
+  const labels = rewrite.rules.map(({term, reverse, sides}) => {
+    const label = (reverse ? t.reverse : t.forward) + ' · ' + term;
+    if (!showSchema) return label;
+    const [from, to] = sides ?? (reverse ? ['?rhs', '?lhs'] : ['?lhs', '?rhs']);
+    return label + ' · ' + from + ' → ' + to;
+  });
+  return labels.join(', ') + (rewrite.location ? ' · ' + t.at + ' ' + rewrite.location.replaceAll('⊢', t.goal) : '');
 }
 
 // A theorem's explicit example arguments belong to the exercise script. Both
 // menus start from the rule; a student's existing or manually supplied argument
 // remains a valid current value without being offered as a model answer.
-export function rewriteMenu(block, presets, level, hard) {
+export function rewriteMenu(block, presets, level, hard, context) {
   if (!/^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite)\b/u.test(block.code)) return presets;
   const options = new Map();
   const known = courseEquations(level);
   const original = new Set(presets.map(p => p.value));
+  const [prefix, suffix] = block.code.split('{arg}');
   for (const opt of presets) {
-    let value = opt.value;
+    const canonical = canonicalRewritePreset(block.code.replace('{arg}', () => opt.value));
+    let value = suffix !== undefined && canonical.startsWith(prefix) && canonical.endsWith(suffix)
+      ? canonical.slice(prefix.length, canonical.length - suffix.length) : opt.value;
     let rules = rewriteRules(block.code.replace('{arg}', () => value))?.rules;
     if (!rules?.length) {
       options.set(value, opt);
@@ -153,36 +184,26 @@ export function rewriteMenu(block, presets, level, hard) {
     const source = block.code.replace('{arg}', () => value);
     rules = rewriteRules(source)?.rules;
     if (!rules?.length || options.has(value)) continue;
-    const parsed = rewriteRules(source);
-    const names = rules.map(r => (r.reverse ? '← ' : '→ ') + r.term).join(', ')
-      + (parsed.location ? ' at ' + parsed.location : '');
-    let label = names;
-    if (hard) {
-      label = rewriteOptionLabel(source, level, undefined, names.replace(/^(?:←|→)\s*/u, ''));
-      if (rules.length === 1 && !replacement(rules[0].term, level, undefined)) {
-        label = names + ' · ' + (rules[0].reverse ? '?lhs ← ?rhs' : '?rhs ← ?lhs');
-      }
-    }
+    const label = rewriteOptionLabel(source, level, context, opt.label, hard);
     options.set(value, {value, label, free:!original.has(value)});
   }
   return [...options.values()];
 }
 
-export function optionDirection(source) {
-  const list = rewriteRules(source)?.rules;
-  if (!list?.length) return '';
-  return list.map(r => r.reverse ? '←' : '→').join(' ') + ' ';
-}
-
 export function paintRewrite(host, source, level, context, match = null, difficulty = 'hard') {
   const result = describeRewrite(source, level, context);
+  const wasOpen = host.querySelector?.('details')?.open;
   host.replaceChildren();
-  host.hidden = !result || (difficulty === 'easy' && !match);
+  host.hidden = !result || (difficulty === 'easy' && !match && !result.invalidForward);
   if (host.hidden) return;
   const doc = host.ownerDocument;
   const lang = (doc.documentElement.lang || 'zh').toLowerCase().split('-')[0];
-  const t = messages[lang] ?? messages.en;
-  if (!result.rules.length) { host.textContent = t.unknown; return; }
+  const t = words(lang);
+  if (!result.rules.length) {
+    host.textContent = result.invalidForward
+      ? msg('正向改写直接写规则名，例如 rw [h]。','For a forward rewrite, write the rule name directly, as in rw [h].') : t.unknown;
+    return;
+  }
   for (const {term, reverse, sides} of result.rules) {
     const row = doc.createElement('div');
     row.className = 'rewrite-rule';
@@ -195,7 +216,6 @@ export function paintRewrite(host, source, level, context, match = null, difficu
       rule.textContent = term;
       row.append(rule);
     }
-    // Destination ← source, regardless of whether Lean uses lemma or ← lemma.
     // When the equation is unknown, name its sides instead of inventing terms.
     const [left, right] = difficulty === 'hard' ? ['?lhs', '?rhs'] : (endpoints[lang] ?? endpoints.en);
     const [from, to] = match?.from && match?.to ? [match.from, match.to]
@@ -206,14 +226,31 @@ export function paintRewrite(host, source, level, context, match = null, difficu
     destination.textContent = to;
     original.textContent = from;
     const arrow = doc.createElement('span');
-    arrow.textContent = ' ← ';
+    arrow.textContent = ' → ';
     const explanation = from + ' ' + t.replace + ' ' + to;
     detail.setAttribute('role', 'math');
     detail.setAttribute('aria-label', explanation);
     detail.title = explanation;
-    detail.append(destination, arrow, original);
+    detail.append(original, arrow, destination);
     row.append(detail);
     host.append(row);
+  }
+  if (match?.before && match.resultingExpression) {
+    const comparison = doc.createElement('details');
+    comparison.className = 'rewrite-comparison';
+    comparison.open = !!wasOpen;
+    const summary = doc.createElement('summary');
+    summary.textContent = match.location === '⊢' ? msg('比较改写前后的目标', 'Compare the goal before and after')
+      : msg('比较改写前后的假设 {name}', 'Compare hypothesis {name} before and after', {name:match.location});
+    comparison.append(summary);
+    for (const [caption, text] of [[msg('改写前', 'Before'), match.before], [msg('改写后', 'After'), match.resultingExpression]]) {
+      const line = doc.createElement('div'), label = doc.createElement('span'), expression = doc.createElement('code');
+      label.textContent = caption;
+      expression.textContent = text;
+      line.append(label, expression);
+      comparison.append(line);
+    }
+    host.append(comparison);
   }
   if (result.location) {
     const scope = doc.createElement('small');

@@ -1,4 +1,6 @@
 import { courseLanguage } from './index.js';
+import {foundationsReading} from './foundations.js';
+import {inductionReading} from './induction.js';
 
 const messages = {
   zh:['原作讲义','关闭讲义','题目','介绍','原作提示','结语','世界介绍','课程介绍','参考解法到此处','起始目标','原题源码','英文回退','译文待校对','第 {n} 行'],
@@ -24,18 +26,45 @@ function safeURL(href) {
   catch { return null; }
 }
 
+// The course uses elementary TeX notation in prose. Keep ordinary Lean code
+// literal and format only the material explicitly delimited as mathematics.
+function formula(parent, source) {
+  const doc = parent.ownerDocument;
+  const symbols = {times:'×', implies:'⇒', geq:'≥', leq:'≤', le:'≤', neq:'≠', ne:'≠',
+    ldots:'…', forall:'∀', lor:'∨', or:'∨', in:'∈'};
+  const text = source.replace(/\\operatorname\s*\{([^{}]+)\}/g,'$1')
+    .replace(/\\mathbb\{([NZQR])\}/g,(_, c) => ({N:'ℕ',Z:'ℤ',Q:'ℚ',R:'ℝ'})[c])
+    .replace(/\\not\s*=/g,'≠').replace(/\\([A-Za-z]+)/g,(raw, name) => symbols[name] ?? raw)
+    .replace(/\\ /g,' ').trim();
+  let start = 0;
+  for (const match of text.matchAll(/\^\s*(?:\{([^{}]+)\}|([A-Za-z0-9]))/gu)) {
+    parent.append(text.slice(start,match.index), node(doc,'sup',match[1] || match[2]));
+    start = match.index + match[0].length;
+  }
+  parent.append(text.slice(start));
+}
+
 // Render the Markdown constructs used by the course. Unrecognized syntax,
 // HTML and image tags remain text; opening notes never fetches remote media.
 function inline(parent, text) {
   const doc = parent.ownerDocument;
-  const tokens = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\))/g;
+  // Asterisks between factors, as in "2 * y" or "x*y=z*w", are operators.
+  const tokens = /(`[^`\n]+`|\$\$[^$]+?\$\$|\$[^$\n]+\$|\*\*(?:`[^`\n]+`|[^*`\n])+\*\*|(?<![A-Za-z0-9_*])\*(?![\s*])[^*\n]+?(?<!\s)\*(?![A-Za-z0-9_*])|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\))/g;
   let start = 0;
   for (const match of text.matchAll(tokens)) {
     parent.append(text.slice(start, match.index));
     const token = match[0];
     if (token[0] === '`') parent.append(node(doc,'code',token.slice(1,-1)));
-    else if (token.startsWith('**')) parent.append(node(doc,'strong',token.slice(2,-2)));
-    else if (token[0] === '*') parent.append(node(doc,'em',token.slice(1,-1)));
+    else if (token[0] === '$') {
+      const display = token.startsWith('$$'), size = display ? 2 : 1;
+      const math = node(doc,'span'); math.className = display ? 'lesson-math display' : 'lesson-math';
+      formula(math,token.slice(size,-size)); parent.append(math);
+    }
+    else if (token[0] === '*') {
+      const strong = token.startsWith('**'), size = strong ? 2 : 1;
+      const emphasis = node(doc,strong ? 'strong' : 'em');
+      inline(emphasis,token.slice(size,-size)); parent.append(emphasis);
+    }
     else {
       const mid = token.indexOf('](');
       const url = safeURL(token.slice(mid+2,-1));
@@ -80,6 +109,74 @@ export function renderNotesText(parent, text) {
   }
   if (code) { const pre = node(doc,'pre'); pre.append(node(doc,'code',code.join('\n'))); parent.append(pre); }
   flush();
+}
+
+const currentControls = {
+  zh:'原文沿用原版游戏的按钮名称。在这里，关卡打开后就能开始，编辑后会自动检查。工作区可切换积木、逐行代码和整块代码，本关的策略、定理和定义可直接查阅。',
+  en:'The text uses the original game’s control names. This level starts when opened and checks edits automatically. Use the workspace tabs for blocks, line-by-line or full code, and the level’s lists for tactics, theorems and definitions.',
+  de:'Der Text nennt die Bedienelemente des Originalspiels. Hier startet das Level direkt und Änderungen werden automatisch geprüft. Im Arbeitsbereich wechselst du zwischen Blöcken, einzelnen Zeilen und vollständigem Code. Taktiken, Sätze und Definitionen findest du in den Listen des Levels.',
+  es:'El texto usa los controles del juego original. Aquí el nivel empieza al abrirse y se comprueba al editar. En el área de trabajo puedes alternar entre bloques, líneas y código completo. El nivel incluye listas de tácticas, teoremas y definiciones.',
+  fr:'Le texte reprend les commandes du jeu d’origine. Ici, le niveau commence dès son ouverture et chaque modification est vérifiée automatiquement. L’espace de travail propose les blocs, le code ligne par ligne et le code complet. Les listes du niveau présentent les tactiques, théorèmes et définitions.',
+  it:'Il testo usa i comandi del gioco originale. Qui il livello inizia quando lo apri e le modifiche vengono verificate automaticamente. Nell’area di lavoro puoi scegliere blocchi, singole righe o codice completo. Le liste del livello riportano tattiche, teoremi e definizioni.',
+  ko:'원문에는 이전 게임의 조작법이 나옵니다. 여기서는 단계를 열면 바로 시작하고 편집한 내용은 자동으로 검사됩니다. 작업 공간에서 블록, 한 줄씩 입력, 전체 코드 중 하나를 선택하세요. 이 단계의 목록에서 전술, 정리, 정의를 볼 수 있습니다.',
+  'pt-BR':'O texto usa os controles do jogo original. Aqui a fase começa ao abrir e as alterações são verificadas automaticamente. Na área de trabalho, escolha blocos, linhas ou código completo. As listas da fase contêm táticas, teoremas e definições.',
+  ru:'В тексте упоминаются элементы интерфейса оригинальной игры. Здесь уровень начинается при открытии, а изменения проверяются автоматически. В рабочей области можно выбрать блоки, построчный ввод или полный код. Тактики, теоремы и определения доступны в списках уровня.',
+  uk:'У тексті згадано елементи керування оригінальної гри. Тут рівень починається одразу, а зміни перевіряються автоматично. У робочій області можна вибрати блоки, порядкове введення чи повний код. Тактики, теореми й означення доступні в списках рівня.',
+};
+const rendered = new WeakMap();
+
+// Keep the same reading DOM when proof feedback updates on the same level.
+export function renderLessonReading(host, level, uiLocale) {
+  const previous = rendered.get(host);
+  if (previous?.level === level && previous.locale === uiLocale) return !host.hidden;
+  rendered.set(host,{level,locale:uiLocale});
+  host.replaceChildren();
+  const n = level.originalLesson;
+  const passages = [foundationsReading(level,uiLocale), inductionReading(level,uiLocale)].filter(Boolean);
+  const usable = n && (n.intro || n.readingIntro || n.description);
+  // Chinese logic exercises have their own authored introductions.
+  const showOriginal = usable && !(uiLocale === 'zh' && n.language === 'en' && !n.readingIntro);
+  host.hidden = !showOriginal && !passages.length;
+  if (host.hidden) return false;
+  const doc = host.ownerDocument, t = messages[uiLocale] || messages.en;
+  const main = node(doc,'section'); main.className = 'lesson-reading';
+  main.append(node(doc,'h2',t[3]));
+  const body = node(doc,'div'); body.className = 'lesson-reading-body';
+  function section(container, field) {
+    const adapted = field === 'intro' && (level.teachingIntro?.[level.courseLocale] || n.readingIntro);
+    const trimmedWorld = field === 'worldIntro' && n.readingWorldIntro;
+    const value = adapted || trimmedWorld || n[field];
+    if (!value) return;
+    const pane = node(doc,'div');
+    const fallback = !adapted && (n.fallbackFields.includes(field) || (n.language === 'en' && uiLocale !== 'en'));
+    pane.lang = fallback ? 'en' : n.language;
+    if (fallback) container.append(node(doc,'small',t[11]));
+    if (!adapted && !trimmedWorld && n.legacyControls?.includes(field)) {
+      const note = node(doc,'aside',currentControls[uiLocale] || currentControls.en);
+      note.className = 'lesson-reading-controls'; container.append(note);
+    }
+    renderNotesText(pane,value); container.append(pane);
+  }
+  for (const passage of passages) {
+    const pane = node(doc,'section'); pane.lang = passage.lang;
+    pane.className = 'lesson-concept';
+    if (passage.lang === 'en' && uiLocale !== 'en') pane.append(node(doc,'small',t[11]));
+    pane.append(node(doc,'h3',passage.title));
+    renderNotesText(pane,passage.body); body.append(pane);
+  }
+  if (showOriginal) {
+    section(body,'intro');
+    if (n.description && n.description !== n.intro) section(body,'description');
+  } else if (level.intro) body.append(node(doc,'p',level.intro));
+  function context(field, label) {
+    if (!n[field]) return;
+    const extra = node(doc,'section');
+    extra.append(node(doc,'h3', label)); section(extra,field); body.append(extra);
+  }
+  if (showOriginal && n.firstInWorld) context('worldIntro',t[6] + ' · ' + n.worldTitle);
+  if (showOriginal && n.firstInCourse) context('gameIntro',t[7] + ' · ' + n.gameTitle);
+  main.append(body); host.append(main);
+  return true;
 }
 
 export function showSourceNotes(level, opener, uiLocale = 'zh') {

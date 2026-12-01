@@ -1,3 +1,4 @@
+import { renderNotesText } from '../i18n/courses/notes.js';
 import { localizeChrome, msg, uiText } from '../i18n/ui.js';
 
 export function element(tag, className, text) {
@@ -31,10 +32,11 @@ export function shell(root) {
     <div class="game-body">
       <div class="lesson-head">
         <div class="lesson-copy"><div class="lesson-meta"><span class="eyebrow" data-world></span><span class="count" data-count></span><span class="count" data-course-language hidden></span></div>
-          <h1 data-title></h1><p data-intro></p>
+          <h1 data-title></h1><p data-intro></p><div data-lesson-reading></div>
           <div class="runtime-prep" data-runtime-prep hidden><strong data-prep-title role="status"></strong>
             <progress data-prep-bar aria-label="${msg('Lean 准备进度','Lean preparation progress')}"></progress>
             <span data-prep-detail></span></div></div>
+        <aside class="lesson-library" data-inventory></aside>
         <details class="lesson-more"><summary data-lesson-more aria-label="${msg('更多关卡操作', 'More level actions')}" title="${msg('更多关卡操作', 'More level actions')}"><span aria-hidden="true">⋯</span></summary>
           <div class="lesson-actions"><button type="button" data-reference aria-haspopup="dialog">本关参考</button><button type="button" data-source-notes aria-haspopup="dialog" hidden>原作讲义</button><a data-original target="_blank" rel="noopener noreferrer">查看原题<span aria-hidden="true"> ↗</span></a><button type="button" data-edit-hints aria-haspopup="dialog">编写提示</button></div>
         </details>
@@ -84,7 +86,7 @@ export function shell(root) {
           <details class="context-box" data-context-wrap open><summary data-context-label>可以使用的条件和对象</summary><ul class="context-list" data-context></ul></details>
           <div class="feedback" data-feedback data-state="idle" role="status"><span class="story-seal" aria-hidden="true">★</span><strong data-feedback-title></strong><div data-diagnostics></div>
             <button type="button" data-retry hidden>重试检查</button><button type="button" data-cancel-check hidden>停止检查</button></div>
-          <div data-hint="stage"></div>
+          <div data-hint="stage"></div><div data-new-tactics hidden></div>
           </div>
         </section>
       </div>
@@ -139,7 +141,11 @@ export function paintHints(root, rules) {
         pre.append(element('code', '', hint.text));
         section.append(pre);
       } else {
-        section.append(element('p', '', hint.text));
+        const content = element('div', 'hint-body');
+        if (hint.lang) content.lang = hint.lang;
+        if (hint.plain) content.textContent = hint.text;
+        else renderNotesText(content, hint.text);
+        section.append(content);
       }
       host.append(section);
     }

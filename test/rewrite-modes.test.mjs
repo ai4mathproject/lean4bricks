@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { levels } from '../course/levels.js';
-import { choices } from '../ui/model.js';
+import { builtInStep, choices } from '../ui/model.js';
 import { rewriteMenu } from '../ui/rewrite-direction.js';
 import { createMatchControl } from '../ui/rewrite-choices.js';
 import { createRuleFilter } from '../ui/rule-filter.js';
@@ -11,8 +11,8 @@ const level = levels.find(l => l.id === 'tutorial-6');
 test('easy displays rule names while hard generalizes formerly prefilled examples', () => {
   const rw = level.blocks.find(b => b.id === 'rw');
   const menu = hard => rewriteMenu(rw,choices(rw),level,hard);
-  assert.deepEqual(menu(false).map(o => o.label), ['→ add_zero']);
-  assert.deepEqual(menu(true).map(o => o.label), ['→ add_zero · ?a + 0 = ?a']);
+  assert.deepEqual(menu(false).map(o => o.label), ['正向 · add_zero']);
+  assert.deepEqual(menu(true).map(o => o.label), ['正向 · add_zero · ?a + 0 → ?a']);
   assert.equal(menu(true)[0].value, 'add_zero');
 });
 
@@ -45,6 +45,8 @@ test('automatic matching stays collapsed; easy only offers the verified concrete
   const select = easy.node.children.find(n=>n.tag==='label').children[1];
   assert.deepEqual(select.children.map(o=>o.value),matches.map(m=>m.tactic));
   assert.ok(select.children.every(o=>!o.textContent.includes('?')));
+  assert.ok(select.children[0].textContent.endsWith('b + 0 → b'));
+  assert.ok(select.children[1].textContent.endsWith('c + 0 → c'));
   assert.equal(observed.tactic,matches[0].tactic);
   easy.destroy();
 });
@@ -69,4 +71,31 @@ test('rule filtering clears old options before Lean answers and separates unavai
   filter.update(level,'other',rules,'ready'); t.mock.timers.tick(120);
   pending.shift().resolve({available:true,applicable:[],uncertain:[]}); await Promise.resolve();
   assert.equal(filter.state,'done'); assert.equal(filter.size,0);
+});
+
+test('forward and reverse presets display ordinary labels and insert valid Lean without changing user source', () => {
+  const block = {id:'rw', code:'rw [{arg}]', args:['->h', '← h', '→ h', '<-h']};
+  const menu = rewriteMenu(block, choices(block), level, true, ['h : a = b']);
+  assert.deepEqual(menu.map(m => m.label), ['正向 · h · a → b', '反向 · h · b → a']);
+  assert.deepEqual(menu.map(m => builtInStep(block, m.value, m.free).text), ['rw [h]', 'rw [← h]']);
+  assert.equal(builtInStep(block, '->h').text, 'rw [h]');
+  assert.equal(builtInStep(block, '->h', true).text, 'rw [->h]');
+  const scoped = {id:'rw', code:'rw {arg}', args:['[->h, <-k] at hx']};
+  const [at] = rewriteMenu(scoped, choices(scoped), level, false);
+  assert.equal(builtInStep(scoped, at.value, at.free).text,'rw [h, ← k] at hx');
+});
+
+test('automatic and selected occurrences expose the correct complete expression', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const match = {occurrence:1, location:'⊢', tactic:'rewrite (occs := .pos [1]) [add_zero]',
+    auto:true, autoCount:2, from:'d + 0', to:'d', before:'d + 0 = d + 0', after:'d = d + 0', autoAfter:'d = d'};
+  const query = async () => ({available:true, matches:[match], next:null});
+  let observed;
+  const row = createMatchControl(simulatedDocument(), query, () => {}, m => {observed=m;}, true, false, 'auto');
+  const spec = {level, prefix:'', rule:'rw [add_zero]', state:'ready'};
+  row.update(spec); t.mock.timers.tick(150); await Promise.resolve();
+  assert.equal(observed.resultingExpression, 'd = d');
+  row.update({...spec, selected:match.tactic});
+  assert.equal(observed.resultingExpression, 'd = d + 0');
+  row.destroy();
 });

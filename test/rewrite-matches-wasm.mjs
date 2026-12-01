@@ -33,6 +33,7 @@ export async function verifyRewriteMatches(compile) {
   assert.deepEqual(duplicates.map(m=>[m.occurrence,m.side,m.after,m.autoCount]), [
     [1,'left','d = d + 0',2], [2,'right','d + 0 = d',2],
   ]);
+  assert.deepEqual(duplicates.map(m => m.autoAfter), ['d = d','d = d']);
   assert.deepEqual(duplicates[0].assignments,[{name:'a',value:'d',explicit:true}]);
 
   const loc = {...tutorial,id:'match-at',theoremHeader:'theorem brickChallenge (d : ℕ) (hh : d + 0 = d + 0) : d = d := by'};
@@ -53,11 +54,19 @@ export async function verifyRewriteMatches(compile) {
   assert.ok(legal.every(m => !m.auto));
 
   const local = levels.find(l=>l.id==='tutorial-2');
+  const forwards = await matches(local,'','rw [h]');
+  assert.deepEqual([forwards[0].from, forwards[0].to], ['y', 'x + 7']);
+  assert.equal(forwards[0].side, 'left');
+  assert.ok((await grade(local, forwards[0].tactic)).ok);
+  for (const arrow of ['->', '→ ']) {
+    assert.equal((await grade(local, 'rw [' + arrow + 'h]\nrfl')).ok, false);
+    assert.equal((await probe(local,'','rw [' + arrow + 'h]')).available, false);
+  }
   const localRule = await matches(local,'','rw [← h]');
   assert.equal(localRule[0].from,'x + 7');
   assert.equal(localRule[0].to,'y');
   assert.equal(localRule[0].side,'right');
-  assert.ok((await grade(local, localRule[0].tactic + '\nrfl')).ok);
+  assert.ok((await grade(local, localRule[0].tactic)).ok);
 
   const iff = {...tutorial,id:'match-iff',theoremHeader:'theorem brickChallenge (P Q : Prop) (h : P ↔ Q) : P ∧ Q → Q := by'};
   assert.deepEqual((await matches(iff,'','rw [h]')).map(m=>[m.from,m.to]), [['P','Q']]);

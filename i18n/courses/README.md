@@ -8,6 +8,8 @@ A Lean Intro to Logic by Trequetrum and contributors is licensed under MIT. Its 
 
 The importer matches English source messages, accounting for whitespace and the upstream placeholder convention. Reordered numbered placeholders in a translation use the actual formula or Lean snippet of the individual exercise. Empty and unmatched translations fall back to the English field. Translations flagged fuzzy in the PO file are included only when also shipped in the official JSON catalog and are marked in the original notes.
 
+The inline reader shows the full level introduction and natural-language statement. The optional `readings` dictionary holds course-authored translations for missing passages. The importer picks up the nine Chinese additions in [nng-reading-zh.json](../../scripts/nng-reading-zh.json) when the corresponding upstream field is missing. The original notes retain their source translations and fallback information.
+
 From `brick-game/`, rebuild the data with Python 3.9+ and the two clean upstream checkouts at the linked revisions.
 
 ```sh
