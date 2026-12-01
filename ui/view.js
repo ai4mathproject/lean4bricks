@@ -32,14 +32,15 @@ export function shell(root) {
     <div class="game-body">
       <div class="lesson-head">
         <div class="lesson-copy"><div class="lesson-meta"><span class="eyebrow" data-world></span><span class="count" data-count></span><span class="count" data-course-language hidden></span></div>
-          <h1 data-title></h1><p data-intro></p><div data-lesson-reading></div>
+          <h1 data-title></h1></div>
+        <details class="lesson-more"><summary data-lesson-more aria-label="${msg('更多关卡操作', 'More level actions')}" title="${msg('更多关卡操作', 'More level actions')}"><span aria-hidden="true">⋯</span></summary>
+          <div class="lesson-actions"><button type="button" data-reference aria-haspopup="dialog">本关参考</button><button type="button" data-source-notes aria-haspopup="dialog" hidden>原作讲义</button><a data-original target="_blank" rel="noopener noreferrer">查看原题<span aria-hidden="true"> ↗</span></a><button type="button" data-edit-hints aria-haspopup="dialog">编写提示</button></div>
+        </details>
+        <div class="lesson-text"><p data-intro></p><div data-lesson-reading></div>
           <div class="runtime-prep" data-runtime-prep hidden><strong data-prep-title role="status"></strong>
             <progress data-prep-bar aria-label="${msg('Lean 准备进度','Lean preparation progress')}"></progress>
             <span data-prep-detail></span></div></div>
         <aside class="lesson-library" data-inventory></aside>
-        <details class="lesson-more"><summary data-lesson-more aria-label="${msg('更多关卡操作', 'More level actions')}" title="${msg('更多关卡操作', 'More level actions')}"><span aria-hidden="true">⋯</span></summary>
-          <div class="lesson-actions"><button type="button" data-reference aria-haspopup="dialog">本关参考</button><button type="button" data-source-notes aria-haspopup="dialog" hidden>原作讲义</button><a data-original target="_blank" rel="noopener noreferrer">查看原题<span aria-hidden="true"> ↗</span></a><button type="button" data-edit-hints aria-haspopup="dialog">编写提示</button></div>
-        </details>
       </div>
       <div class="studio">
         <section class="panel toolbox" data-panel="toolbox" aria-label="积木箱">

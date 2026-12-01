@@ -52,7 +52,7 @@ body { margin:0; }
 .brick-game .lesson-meta { display:flex; align-items:baseline; gap:.25rem 1rem; flex-wrap:wrap; }
 .brick-game .eyebrow, .brick-game .group-label { color:var(--muted); font-size:.79rem; font-weight:600; letter-spacing:.04em; }
 .brick-game .lesson-head h1 { font-size:clamp(1.4rem,2vw,2rem); font-weight:700; letter-spacing:-.025em; line-height:1.24; margin:.32rem 0; }
-.brick-game .lesson-head p { line-height:1.55; max-width:57em; color:var(--ink-soft); font-size:.94rem; }
+.brick-game .lesson-head p { line-height:1.55; color:var(--ink-soft); font-size:.94rem; }
 .brick-game .runtime-prep {display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .65rem;margin-top:.45rem;color:var(--muted);font-size:.8rem;}
 .brick-game .runtime-prep strong {color:var(--ink-soft);font-weight:550;}
 .brick-game .runtime-prep progress {width:6.8rem;max-width:35vw;height:.4rem;accent-color:var(--leaf);}
@@ -259,11 +259,6 @@ body { margin:0; }
 .brick-game .tactic-help { font-size:.81rem; max-width:100%; }
 .brick-game .tactic-help summary { cursor:pointer; color:var(--ink-soft); }
 
-/* The current library and the exercise share the top of the page. */
-.brick-game .lesson-head { grid-template-columns:minmax(0,1.4fr) minmax(16rem,1fr) auto; }
-.brick-game .lesson-library { min-width:0; margin-top:.3rem; }
-@media (max-width:48rem) {
-  .brick-game .lesson-head { grid-template-columns:minmax(0,1fr) auto; }
-  .brick-game .lesson-library { grid-column:1/-1; grid-row:2; }
-  .brick-game .lesson-more { grid-column:2; grid-row:1; }
-}
+/* Give prose and the level library separate full-width rows at every breakpoint. */
+.brick-game .lesson-text, .brick-game .lesson-library { grid-column:1/-1; min-width:0; overflow-wrap:anywhere; }
+.brick-game .lesson-library { margin-top:.65rem; }
