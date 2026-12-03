@@ -86,7 +86,10 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
     const put = (command,m) => choices.set(command,rewriteOptionLabel(command,level,spec.context,command,m));
     for (const base of bases) {
       const source=stage(base.text), probe=baseRule(source), matches=values(source);
-      if (!easy || !probe || indexed && matches.length) put(source,hard ? null : matches.find(m=>m.auto));
+      if (!easy || !probe || (indexed && matches.length)) {
+        const m = indexed ? matches.find(m=>m.occurrence === occurrenceOf(source)) : matches.find(m=>m.auto);
+        put(source,hard ? null : m);
+      }
       if (!indexed && !hard) for (const m of matches) {
         if (!m.instance) continue;
         const command=withTerm(source,m.instance.term);
@@ -140,9 +143,9 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
     const probe=baseRule(anchor);
     const needPage=[...pages].find(([,v])=>v.next);
     const needsRetry=failed.size>0;
-    more.hidden=!needPage && !needsRetry;
+    more.hidden = hard ? (!expanded || !needsRetry) : !needPage && !needsRetry;
     more.disabled=!!inFlight.size;
-    more.textContent = needPage ? (indexed ? msg('更多位置','More occurrences') : msg('更多规则','More rules')) : msg('重试匹配','Retry');
+    more.textContent = needPage && !hard ? (indexed ? msg('更多位置','More occurrences') : msg('更多规则','More rules')) : msg('重试匹配','Retry');
     const needsArgument = pages.get(probe)?.reason === 'pattern-needs-argument';
     status.textContent = needsArgument && !hard ? msg('请指定定理参数','Supply a rule argument')
       : easy && palette && !current && !inFlight.size && !needsRetry && pages.size && spec.state==='ready'
@@ -244,7 +247,7 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
   position.addEventListener('focus',request);
   more.addEventListener('click',()=>{
     const page = [...pages].find(([,v])=>v.next);
-    if (page) { void fetchPage(page[0],page[1].next); return; }
+    if (!hard && page) { void fetchPage(page[0],page[1].next); return; }
     for (const [base,attempt] of [...failed]) void fetchPage(base,attempt.start,attempt.onlySelected);
   });
   return {header,below,update(next) {
