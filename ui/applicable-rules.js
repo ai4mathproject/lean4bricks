@@ -2,7 +2,7 @@
 // The UI supplies its course inventory; Lean decides which rules apply.
 function probeTactic(source) {
   if (/[\r\n;]/u.test(source)) return null;
-  if (/^(?:rw|rewrite|nth_rewrite)\b/u.test(source)) return {code:source};
+  if (/^(?:rw|rewrite|nth_rewrite|nth_rw)\b/u.test(source)) return {code:source};
   if (/^repeat rw\b/u.test(source)) return {code:source.slice(7)};
   const simp = /^simp\s+(?:only\s+)?(\[[^\n]+\])(?:\s+(at\s+[\p{L}\p{N}_'.]+))?$/u.exec(source);
   if (simp) {

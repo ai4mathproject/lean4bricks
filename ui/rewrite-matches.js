@@ -24,11 +24,13 @@ function signature(type) {
   if (!type) return null;
   let body = type.trim();
   const names = [];
+  let implicit = false;
   while (body.startsWith('∀ ')) {
     body = body.slice(2).trimStart();
     while (body[0] !== ',') {
       const open = body[0], close = {'(':')','{':'}','[':']','⦃':'⦄'}[open];
       if (!close) return null;
+      if (open !== '(') implicit = true;
       let depth = 1, i = 1;
       while (i < body.length && depth) {
         if (body[i] === open) depth++;
@@ -47,7 +49,7 @@ function signature(type) {
     body = body.slice(1).trimStart();
   }
   const relation = rootRelation(body);
-  return relation && {names, relation:relation.op};
+  return relation && {names, implicit, relation:relation.op};
 }
 
 function rootRelation(text) {
@@ -151,17 +153,18 @@ function substituteTerm(term, concrete) {
 export function makeRewriteMatchChecker(compile) {
   let cachedLevel;
   const cache = new Map();
-  return async (level, prefixSource, baseTactic, {start = 1, signal} = {}) => {
+  return async (level, prefixSource, baseTactic, {start = 1, instances = false, signal} = {}) => {
     signal?.throwIfAborted();
     if (!Number.isSafeInteger(start) || start < 1 || !Number.isSafeInteger(start + 16)) return unavailable('invalid-page');
     if (cachedLevel !== level) { cache.clear(); cachedLevel = level; }
-    const key = JSON.stringify([prefixSource,baseTactic,start]);
+    const key = JSON.stringify([prefixSource,baseTactic,start,instances]);
     let entry = cache.get(key);
     if (!entry) {
       const controller = new AbortController();
       entry = {controller, readers:0, finished:false};
       const job = entry;
       job.promise = inspect(level, prefixSource, baseTactic, start, compile, controller.signal)
+        .then(page => instances && page.available ? verifyInstances(level,prefixSource,baseTactic,page,compile,controller.signal) : page)
         .catch(error => { if (cache.get(key) === job) cache.delete(key); throw error; })
         .finally(() => { job.finished = true; });
       if (cache.size >= 24) cache.delete(cache.keys().next().value);
@@ -284,8 +287,36 @@ async function inspect(level, prefix, base, pageStart, compile, signal) {
       const side = relation ? (found[0].at < relation.at ? 'left' : 'right') : undefined;
       matches.push({occurrence:n,location,side,from,to,assignments,
         tactic:level.nativeRewrite && autoCount === 1 ? base : tactic,before,after,
-        instantiatedTerm:substituteTerm(term,args),auto:autoCount > 0,autoCount,autoAfter:autoCount ? autoAfter : undefined});
+        instantiatedTerm:substituteTerm(sig.implicit && identifier.test(term) ? '@' + term : term,args),auto:autoCount > 0,autoCount,autoAfter:autoCount ? autoAfter : undefined});
     }
     start = end + 1;
   }
+}
+
+// A single-occurrence proof does not establish that a pretty-printed instance
+// is valid input, or which equal occurrences a normal rw will replace together.
+async function verifyInstances(level, prefix, base, page, compile, signal) {
+  const {rules:[rule], location} = rewriteRules(base);
+  const file = script(level), rows = new Map(), results = new Map();
+  for (const match of page.matches) {
+    const term = match.instantiatedTerm;
+    if (!term || /[\r\n]/u.test(term) || rows.has(term) || results.has(term)) continue;
+    if (term === rule.term && match.auto && match.autoAfter) {
+      results.set(term,{term,after:match.autoAfter});
+      continue;
+    }
+    const rewrite = 'rewrite [' + (rule.reverse ? '← ' : '') + term + ']' + (location ? ' at ' + location : '');
+    rows.set(term,file.example(prefix,[rewrite,'trace_state']));
+  }
+  if (rows.size) {
+    signal.throwIfAborted();
+    const {diagnostics} = await compile(file.source(),{levelId:level.id,trustedPreludeLength:level.prelude.length});
+    signal.throwIfAborted();
+    for (const [term,row] of rows) {
+      if (errorsIn(diagnostics,row).length) continue;
+      const after = target(stateAt(diagnostics,row.positions[1]),location || '⊢');
+      if (after) results.set(term,{term,after});
+    }
+  }
+  return {...page,matches:page.matches.map(match=>({...match,instance:results.get(match.instantiatedTerm)}))};
 }

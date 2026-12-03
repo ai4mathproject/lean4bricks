@@ -79,6 +79,17 @@ export async function verifyRewriteMatches(compile) {
   assert.deepEqual([hd[0].from,hd[0].to],['0 + d','d']);
   assert.ok((await grade(induction,[prefix,addSucc[0].tactic,hd[0].tactic,'rfl'].join('\n'))).ok);
 
+  // Easy rw selects a theorem instance, not the occurrence used to discover it.
+  const instanceLevel = {...tutorial,id:'instance-matches',
+    theoremHeader:'theorem brickChallenge (a b : ℕ) : (a + 0) + (b + 0) = (a + 0) + b := by'};
+  const instances = await probe(instanceLevel,'','rw [add_zero]',{instances:true});
+  const matchedA = instances.matches.filter(m=>m.instance?.term === 'add_zero a');
+  assert.equal(matchedA.length,2);
+  const ordinary = await grade(instanceLevel,'rw [add_zero a]');
+  assert.deepEqual(ordinary.goals,[matchedA[0].instance.after]);
+  assert.notEqual(matchedA[0].instance.after, matchedA[0].after);
+  assert.deepEqual((await grade(instanceLevel,'nth_rewrite 1 [add_zero]')).goals,[matchedA[0].after]);
+
   // All occurrences are accessible, including positions beyond two pages.
   const left = Array(35).fill('d + 0').join(', ');
   const right = Array(35).fill('d').join(', ');

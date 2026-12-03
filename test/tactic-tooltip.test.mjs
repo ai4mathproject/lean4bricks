@@ -11,7 +11,7 @@ test('tooltips show selected Lean including the occurrence, current direction an
   const [tip] = tooltipParts(guides,[{template:'rw [{arg}]', source, context:['h : a = b']}],level);
   assert.equal(tip.lang,'en');
   assert.equal(tip.code,source);
-  assert.deepEqual(tip.pairs,['b → a']);
+  assert.deepEqual(tip.pairs,['a <- b']);
   const [applied] = tooltipParts(guides,[{template:'rw [{arg}]',source:'rw [add_zero]',match:{from:'c + 0',to:'c'}}],level);
   assert.deepEqual(applied.pairs,['c + 0 → c']);
 });

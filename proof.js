@@ -162,7 +162,7 @@ export function makeProofChecker(compile) {
       response.stepGoals = stepGoals;
       const rewriteContexts = {};
       stepGoals.forEach((states, i) => {
-        if (states?.length && /^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite)\b/u.test(steps[i] || '')) {
+        if (states?.length && /^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite|nth_rw)\b/u.test(steps[i] || '')) {
           rewriteContexts[i] = states[0].context;
         }
       });

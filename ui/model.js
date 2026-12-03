@@ -1,5 +1,5 @@
 // Keep the Lean tactic body as the interchange format for both editors.
-import { canonicalRewritePreset, rewriteRules } from './rewrite-direction.js';
+import { canonicalRewritePreset, rewriteRules, occurrenceOf, atOccurrence } from './rewrite-direction.js';
 const occurrenceSyntax = /^rewrite \(occs := \.pos \[([1-9]\d*)\]\) (\[[^\r\n]+\](?: at [^\r\n]+)?)$/u;
 
 export function exactRewrite(base, tactic) {
@@ -29,6 +29,36 @@ export function builtInStep(block, argument = choices(block)[0]?.value ?? '', fr
   const source = block.code.split('{arg}').join(argument);
   const text = free ? source : canonicalRewritePreset(source);
   return { kind: 'brick', id: block.id, argument, text, ...(free ? {free: true} : {}) };
+}
+
+// Reconstruct an edited rewrite from the course template. A numbered strategy
+// may keep an authored rule and change just the occurrence, even on fixed blocks.
+export function rewriteStep(block, text) {
+  if (!block || typeof text !== 'string' || /[\n\r\u2028\u2029]/u.test(text)) return null;
+  const n = occurrenceOf(text);
+  const args = choices(block);
+  for (const opt of args.length ? args : [{value:''}]) {
+    const preset = builtInStep(block,opt.value);
+    if (preset?.text === text) return preset;
+    if (preset && n && atOccurrence(preset.text,n) === text) return {...preset,text,occurrence:n};
+  }
+  const slot = block.code.split('{arg}');
+  if (slot.length === 2) {
+    const fixedN = occurrenceOf(block.code);
+    const candidate = fixedN && n ? atOccurrence(text,fixedN) : text;
+    if (candidate?.startsWith(slot[0]) && candidate.endsWith(slot[1])) {
+      const argument = candidate.slice(slot[0].length,candidate.length-slot[1].length);
+      const base = builtInStep(block,argument,!args.some(o=>o.value === argument));
+      if (base?.text === candidate) return candidate === text ? base : {...base,text,occurrence:n};
+    }
+  }
+  // Saved earlier versions used an indexed rewrite on a regular rw block.
+  const legacy = occurrenceSyntax.exec(text);
+  if (legacy && /^(?:rw|rewrite)\b/u.test(block.code) && !block.code.includes('(occs')) {
+    const base = rewriteStep(block,block.code.split(/\s/u)[0] + ' ' + legacy[2]);
+    return base && exactRewrite(base,text);
+  }
+  return null;
 }
 
 export function serializeSteps(steps) {
@@ -69,9 +99,15 @@ export function blocksFromSource(source, blocks) {
     if (!step) {
       const end = source.indexOf('\n', offset);
       const line = source.slice(offset, end < 0 ? source.length : end);
+      if (occurrenceOf(line)) {
+        for (const block of blocks) {
+          step = rewriteStep(block,line);
+          if (step) break;
+        }
+      }
       const precise = occurrenceSyntax.exec(line);
       const baseLine = precise ? 'rw ' + precise[2] : line;
-      if (precise && byText.has(baseLine)) step = exactRewrite(byText.get(baseLine), line);
+      if (!step && precise && byText.has(baseLine)) step = exactRewrite(byText.get(baseLine), line);
       for (const template of templates) {
         if (step) break;
         const [before, after] = template.code.split('{arg}');
@@ -122,7 +158,7 @@ function restoreStep(saved, blocks, allowFree) {
   const rebuilt = block && builtInStep(block, saved.argument, allowFree && saved.free === true);
   if (rebuilt?.text === saved.text) return rebuilt;
   if (saved.occurrence && rebuilt) {
-    const choice = exactRewrite(rebuilt, saved.text);
+    const choice = (atOccurrence(rebuilt.text, saved.occurrence) === saved.text && {...rebuilt,text:saved.text,occurrence:saved.occurrence}) || exactRewrite(rebuilt, saved.text);
     if (choice) return choice;
   }
   // Worlds may give the same tactic different UI identities and templates.
@@ -132,6 +168,11 @@ function restoreStep(saved, blocks, allowFree) {
     const args = occurrenceSyntax.exec(saved.text)?.[2];
     const base = presets.get('rw ' + args) ?? presets.get('rewrite ' + args);
     if (base) return exactRewrite(base, saved.text);
+    for (const preset of presets.values()) {
+      if (atOccurrence(preset.text, saved.occurrence) === saved.text) {
+        return {...preset,text:saved.text,occurrence:saved.occurrence};
+      }
+    }
   }
   return presets.get(saved.text) ?? null;
 }

@@ -1,34 +1,16 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { levels } from '../course/levels.js';
-import { canonicalRewritePreset, describeRewrite, paintRewrite, rewriteRules } from '../ui/rewrite-direction.js';
+import { canonicalRewritePreset, describeRewrite, rewriteOptionLabel, rewriteRules } from '../ui/rewrite-direction.js';
 
 const find = id => levels.find(level => level.id === id);
 const goal = find('tutorial-4');
 
-test('the visible arrow always points from the old expression to the replacement', () => {
-  const doc = { documentElement:{lang:'en'}, createElement(tag) {
-    return {
-      tag, ownerDocument:doc, children:[], textContent:'',
-      replaceChildren() { this.children = []; }, setAttribute(k,v) { this[k]=v; },
-      append(...items) { this.children.push(...items); },
-    };
-  }};
-  const host = doc.createElement();
-  for (const [term, pair] of [
-    ['two_eq_succ_one', '2 → succ 1'], ['← two_eq_succ_one', 'succ 1 → 2'],
-  ]) {
-    paintRewrite(host, 'rw [' + term + ']', goal);
-    const formula = host.children[0].children.find(child => child.className === 'rewrite-pair');
-    assert.equal(formula.children.map(part => part.textContent).join(''), pair);
-  }
-  paintRewrite(host, 'rw [h] at hx', goal, ['h : a = b'], {
-    from:'a', to:'b', location:'hx', before:'f a = a', resultingExpression:'f b = b',
-  }, 'auto');
-  const comparison = host.children.find(n => n.className === 'rewrite-comparison');
-  assert.equal(comparison.tag,'div');
-  assert.equal(comparison['aria-label'],'hx');
-  assert.deepEqual(comparison.children.map(n => n.textContent), ['f a = a', ' ⇒ ', 'f b = b']);
+test('the rule selector keeps declaration order in both directions', () => {
+  const local = find('tutorial-2'), ctx = ['h : y = x + 7'];
+  assert.equal(rewriteOptionLabel('rw [h]',local,ctx,''),'h : y → x + 7');
+  assert.equal(rewriteOptionLabel('rw [← h]',local,ctx,''),'<- h : y <- x + 7');
+  assert.equal(rewriteOptionLabel('nth_rewrite 2 [← h] at hx',local,ctx,''),'<- h : y <- x + 7 at hx');
 });
 
 test('tutorial rewrites display the substitution in application order', () => {

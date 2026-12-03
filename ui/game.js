@@ -1,4 +1,4 @@
-import { availableCustom, blocksFromSource, builtInStep, choices, customParts, exactRewrite, moveStep, restoreDraft, serializeSteps, snapshotDraft } from './model.js';
+import { availableCustom, blocksFromSource, builtInStep, choices, customParts, rewriteStep, moveStep, restoreDraft, serializeSteps, snapshotDraft } from './model.js';
 import { attachDrag, attachDrop, button, element, paintHints, shell } from './view.js';
 import { errorHint, goalHint, observedGoal } from './stage.js';
 import { createBranchView } from './branch-layout.js';
@@ -17,8 +17,9 @@ import { setupWholeEditor } from './whole-editor.js';
 import { buildCatalog, courseId, resumeIndex } from './catalog.js';
 import { showWorldMap } from './world-map.js';
 import { arrangeStudio, revealStep, setupToolTabs } from './layout.js';
-import { canonicalRewritePreset, paintRewrite, rewriteMenu } from './rewrite-direction.js';
-import { canPickRewrite, createMatchControl, createRewriteLookup } from './rewrite-choices.js';
+import { canonicalRewritePreset, isRewriteBlock, occurrenceOf, rewriteProbeRule, rewriteMenu } from './rewrite-direction.js';
+import { createRewriteLookup } from './rewrite-choices.js';
+import { createRewriteEditor } from './rewrite-editor.js';
 import { createRuleFilter } from './rule-filter.js';
 import { applicationArgument, applicationOperation, applicationTemplate, createApplicationControl } from './application-choices.js';
 import { activeLocale, languageNames, msg, selectLanguage, uiText } from '../i18n/ui.js';
@@ -91,16 +92,13 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     if (stepCursor || cursorOutcome) return [];
     return studyHints(level, draft.source, liveOutcome, selectedBranch, level.courseLocale || activeLocale(), appliesCourseHint);
   }
-  const rewritePreviews = [];
-  const rewriteSelects = new WeakMap();
-  let previousRewriteContext;
-  const placedRewrites = new Map();
-  let lastPlacedContexts;
+  const expandedRewrites = new WeakSet();
   const lookupMatches = checkRewriteMatches && createRewriteLookup(checkRewriteMatches);
   const ruleFilter = createRuleFilter(checkApplicableRules, renderPalette);
-  const filterableRule = block => /^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite)\b|^simp\s+(?:only\s+)?(?:\[|\{arg\})/u.test(block.code);
-  const ruleOptions = (block, context) => rewriteMenu(block, choices(block), level, root.dataset.difficulty === 'hard', context);
+  const filterableRule = block => isRewriteBlock(block) || /^simp\s+(?:only\s+)?(?:\[|\{arg\})/u.test(block.code);
+  const ruleOptions = (block, context) => rewriteMenu(block, choices(block), level, root.dataset.difficulty !== 'auto', context);
   const tacticFor = (block, value = '') => block.code.split('{arg}').join(value);
+  const filterSource = source => occurrenceOf(source) ? rewriteProbeRule(source) || source : source;
   function refreshRuleFilter() {
     if (root.dataset.matchOnly !== 'true') return ruleFilter.update(level,'',[],'off');
     const candidates = [];
@@ -112,7 +110,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     }
     const status = !draft.source.trim() ? 'ready' : !liveOutcome ? 'waiting'
       : liveOutcome.ok ? 'closed' : liveOutcome.incomplete ? 'ready' : 'invalid';
-    return ruleFilter.update(level,draft.source,[...new Set(candidates)],status);
+    return ruleFilter.update(level,draft.source,[...new Set(candidates.map(filterSource))],status);
   }
   const paletteMatches = [], rowMatches = [];
   const refreshMatches = [];
@@ -334,25 +332,23 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     } else if (data.kind === 'brick') {
       const item = level.blocks.find(def => def.id === data.id);
       if (!item) return;
-      const base = builtInStep(item, data.argument, data.free === true);
-      if (root.dataset.difficulty === 'easy' && base && canPickRewrite(base.text)) {
-        if (!data.precise) return;
-        const prefix = serializeSteps(draft.steps.slice(0,boundary));
-        if (prefix !== data.matchPrefix) {
-          const lesson = level, source = draft.source;
-          const current = () => level === lesson && draft.source === source && root.dataset.difficulty === 'easy';
-          const n = data.precise === base.text ? 1 : exactRewrite(base,data.precise)?.occurrence;
-          if (!n || !lookupMatches) return;
-          void lookupMatches(level,prefix,base.text,current,n).then(result => {
-            if (!current()) return;
-            const same = result?.matches?.find(m => m.tactic === data.precise && m.from === data.matchFrom && m.to === data.matchTo);
-            if (same) addStep(exactRewrite(base,same.tactic),boundary);
-            else $('[data-tool-note]').textContent = msg('请先选择要改写的式子。','The selected rewrite instance does not match at this position.');
-          });
-          return;
-        }
+      const rewrite = data.rewriteText ?? data.precise;
+      const step = isRewriteBlock(item) && typeof rewrite === 'string'
+        ? rewriteStep(item, rewrite) : builtInStep(item, data.argument, data.free === true);
+      if (!step) return;
+      const prefix = serializeSteps(draft.steps.slice(0,boundary));
+      if (data.matchPrefix !== undefined && data.matchPrefix !== prefix && checkApplicableRules) {
+        const lesson = level, source = draft.source;
+        void checkApplicableRules(lesson,prefix,[step.text]).then(result => {
+          if (level !== lesson || draft.source !== source) return;
+          if (result?.applicable?.includes(step.text)) addStep(step,boundary);
+          else $('[data-tool-note]').textContent = msg('此处无法使用该规则。','That rule cannot be applied here.');
+        }).catch(() => {
+          if (level === lesson && draft.source === source) $('[data-tool-note]').textContent = msg('未能确认改写，请重试。','Could not verify the rewrite. Try again.');
+        });
+        return;
       }
-      addStep(exactRewrite(base, data.precise), boundary);
+      addStep(step,boundary);
     } else if (data.kind === 'custom' && Number.isInteger(data.index)) {
       addStep(availableCustom(customs[data.index], level), boundary);
     }
@@ -502,24 +498,14 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     input.select();
   }
 
-  function argSelect(block, selected, free, onChange, label, fixedMenu, context) {
+  function argSelect(block, selected, free, onChange, label, fixedMenu) {
     const select = element('select', 'argument');
     select.setAttribute('aria-label', label);
-    const menu = fixedMenu || ruleOptions(block, context);
-    const presetLabels = new Map();
+    const menu = fixedMenu || choices(block);
     for (const opt of menu) {
       const option = element('option', '', opt.label);
       option.value = opt.value;
-      presetLabels.set(opt.value, option);
       select.append(option);
-    }
-    if (root.dataset.difficulty === 'hard' && /^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite)\b/u.test(block.code)) {
-      rewriteSelects.set(select, nextContext => {
-        for (const opt of ruleOptions(block, nextContext)) {
-          const option = presetLabels.get(opt.value);
-          if (option && option.textContent !== opt.label) option.textContent = opt.label;
-        }
-      });
     }
     const current = element('option');
     const custom = element('option', '', uiText('手动输入参数…'));
@@ -561,18 +547,12 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
 
   function renderPalette() {
     refreshRuleFilter();
-    if (root.dataset.difficulty === 'hard' && rowMatches.length) {
-      rowMatches.splice(0).forEach(control => control.destroy());
-      placedRewrites.clear();
-      renderedStack = null;
-    }
     const palette = $('[data-palette]');
     tooltips.hideWithin(palette);
     palette.replaceChildren();
     paletteMatches.splice(0).forEach(control => control.destroy());
     refreshMatches.length = 0;
     refreshAddButtons.length = 0;
-    rewritePreviews.length = 0;
     if (ruleFilter.state !== 'off') {
       const labels = {
         waiting:msg('正在读取当前目标…','Waiting for the current proof state…'),
@@ -596,13 +576,13 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       if (filtered) {
         if (ruleFilter.state !== 'done') continue;
         if (!item.code.includes('{arg}')) {
-          if (!ruleFilter.has(canonicalRewritePreset(item.code))) continue;
+          if (!ruleFilter.has(filterSource(canonicalRewritePreset(item.code)))) continue;
         } else {
           const previous = paletteValues.get(item.id);
           if (previous?.free && !args.some(o => o.value === previous.argument)) {
             args = [...args, {value:previous.argument,label:previous.argument,free:true}];
           }
-          args = args.filter(o => ruleFilter.has(tacticFor(item,o.value)));
+          args = args.filter(o => ruleFilter.has(filterSource(tacticFor(item,o.value))));
           if (previous && !args.some(o => o.value === previous.argument)) paletteValues.delete(item.id);
           if (!args.length) continue;
         }
@@ -623,32 +603,10 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       brick.append(element('span','piece-caption',label), inlineCode);
       const payload = { kind: 'brick', id: item.id, argument, free };
       const code = element('code', 'palette-code');
-      const direction = element('div', 'rewrite-preview');
-      const baseStep = () => builtInStep(item, payload.argument, payload.free);
-      let matched = null, selectionPrefix = draft.source, requestedChoice = null;
-      const selectedStep = () => {
-        const base = baseStep();
-        if ((easy || requestedChoice) && base && canPickRewrite(base.text) && !payload.precise) return null;
-        return exactRewrite(base, payload.precise);
-      };
-      const paintDirection = () => paintRewrite(direction, baseStep()?.text || '', level,
-        paletteContext(), matched, mode);
-      if (/^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite)\b/u.test(item.code)) {
-        rewritePreviews.push(paintDirection);
-      }
-      let control;
-      let refreshApplication;
-      const updateMatches = () => {
-        if (selectionPrefix !== draft.source) {
-          payload.precise = requestedChoice = null;
-          selectionPrefix = draft.source;
-        }
-        if (!control) return;
-        const state = !draft.source.trim() ? 'ready' : !liveOutcome ? 'waiting'
-          : liveOutcome.ok ? 'closed' : liveOutcome.incomplete ? 'ready' : 'invalid';
-        control.update({level, prefix:draft.source, rule:baseStep()?.text || '', context:paletteContext(), state,
-          selected:requestedChoice, auto:draft.mode === 'blocks' && toolTabs.active === 'tactics' && !$('#tool-contents').hidden});
-      };
+      const rewriting = isRewriteBlock(item);
+      const baseStep = () => builtInStep(item,payload.argument,payload.free);
+      let rewriteSelection, matched, refreshApplication;
+      const selectedStep = () => rewriting ? rewriteSelection : baseStep();
       attachDrag(brick, payload);
       const setAvailable = bindAddButton(brick, trigger, label);
       const paintButton = () => {
@@ -656,13 +614,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
         code.textContent = step?.text ?? (app && mode === 'hard' ? applicationTemplate(item,level)
           : easy && (app || baseStep()) ? msg('请选择一种匹配结果','Choose a verified instance') : uiText('先填写参数'));
         inlineCode.textContent = code.textContent;
-        paintDirection();
         setAvailable(!!step);
         tooltips.refresh(trigger);
       };
       const update = () => {
         paintButton();
-        updateMatches();
         refreshApplication?.();
       };
       brick.addEventListener('click', () => addStep(selectedStep()));
@@ -671,15 +627,14 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
         context:paletteContext(), match:matched,
       }], level)}));
       entry.append(trigger);
-      if (item.code.includes('{arg}') && (!app || mode === 'auto')) {
+      if (!rewriting && item.code.includes('{arg}') && (!app || mode === 'auto')) {
         entry.append(argSelect(item, argument, free, (arg, manual) => {
           paletteValues.set(item.id, {argument: arg, free: manual});
           payload.argument = arg;
           payload.free = manual;
-          payload.precise = requestedChoice = null;
           matched = null;
           update();
-        }, msg('{label}的参数', 'Argument for {label}', {label}), filtered ? args : undefined, paletteContext()));
+        }, msg('{label}的参数', 'Argument for {label}', {label}), filtered ? args : undefined));
       }
       if (app) {
         let verifiedAt = useSaved ? savedArg?.verifiedAt : undefined;
@@ -717,25 +672,27 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
         entry.append(inspector.node);
         refresh();
       }
-      if (lookupMatches && mode !== 'hard' && /^(?:rw|rewrite)\b/u.test(item.code)) {
-        control = createMatchControl(root.ownerDocument, lookupMatches, tactic => {
-          requestedChoice = tactic;
-          payload.precise = null;
-          update();
-        }, match => {
-          matched = match;
-          payload.precise = easy || requestedChoice ? match?.tactic ?? null : null;
-          payload.matchPrefix = payload.precise ? draft.source : null;
-          payload.matchFrom = match?.from;
-          payload.matchTo = match?.to;
-          paintButton();
-        }, true, true, mode);
-        paletteMatches.push(control);
-        refreshMatches.push(updateMatches);
-        entry.append(control.node);
+      if (rewriting) {
+        const title = element('div','rewrite-palette-title');
+        title.append(trigger);entry.prepend(title);
+        const editor = createRewriteEditor(root.ownerDocument,{level,block:item,presets:args,
+          initial:savedArg?.rewriteText && rewriteStep(item,savedArg.rewriteText) || baseStep(),
+          difficulty:mode,lookup:lookupMatches,palette:true,
+          manual:filtered ? null : (value,apply)=>askArgument(item,value,label,apply,()=>editor.header.querySelector('select')),
+          onChange:step=>paletteValues.set(item.id,{argument:step.argument,free:!!step.free,rewriteText:step.text}),
+          onReady:(step,match)=>{
+            rewriteSelection=step; matched=match;
+            payload.rewriteText=step?.text;
+            payload.matchPrefix=easy || occurrenceOf(step?.text) ? draft.source : undefined;
+            paintButton();
+          }});
+        const refresh = () => editor.update({prefix:draft.source,state:applicationState(),context:paletteContext(),
+          auto:draft.mode === 'blocks' && toolTabs.active === 'tactics' && !$('#tool-contents').hidden});
+        paletteMatches.push(editor); refreshMatches.push(refresh);
+        title.append(editor.header);entry.append(editor.below);refresh();
       }
       update();
-      entry.append(direction, code);
+      entry.append(code);
       appendTacticHelp(entry, guides.get(item.code.split(' ')[0]), activeLocale(), level);
       palette.append(entry);
     }
@@ -770,13 +727,14 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     if (step.kind === 'code') label = uiText('Lean 代码');
     row.append(element('span', 'step-number', String(i + 1)));
     const body = element('div', 'step-block ' + (step.kind === 'custom' ? 'step-custom' : ''));
+    if (step.occurrence && !occurrenceOf(def?.code) && /^rewrite \(occs/u.test(step.text)) label = uiText('改写指定位置');
     title.append(element('strong', '', label));
-    if (def?.code.includes('{arg}') && (!app || appMode === 'auto')) {
+    if (!isRewriteBlock(def) && def?.code.includes('{arg}') && (!app || appMode === 'auto')) {
       title.append(argSelect(def, step.argument, step.free === true, (arg, manual) => {
         const changed = draft.steps.slice();
         changed[i] = builtInStep(def, arg, manual);
         editSteps(changed);
-      }, msg('第 {n} 步的参数', 'Argument for step {n}', {n:i+1}), undefined, i === 0 ? level.context : liveOutcome?.rewriteContexts?.[i]));
+      }, msg('第 {n} 步的参数', 'Argument for step {n}', {n:i+1}), undefined));
     }
     const source = element('pre', '', step.text);
     if (step.kind === 'code') {
@@ -812,31 +770,27 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       })});
       body.append(inspector.node);
     }
-    if (step.kind === 'brick' && /^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite)\b/u.test(step.text)) {
-      const direction = element('div', 'rewrite-preview');
-      const base = def && builtInStep(def, step.argument, step.free);
-      const mode = root.dataset.difficulty || 'auto';
-      const paint = context => {
-        for (const select of title.querySelectorAll('select.argument')) rewriteSelects.get(select)?.(context);
-        paintRewrite(direction, base?.text || step.text, level, context, matched, mode);
-        tooltips.refresh(body);
-      };
-      paint(context());
-      if (lookupMatches && mode !== 'hard' && base && canPickRewrite(base.text)) {
-        const control = createMatchControl(root.ownerDocument, lookupMatches, tactic => {
-          const replacement = exactRewrite(base, tactic);
-          if (!replacement) return;
-          const changed = draft.steps.slice(); changed[i] = replacement; editSteps(changed);
-        }, match => { matched = match; paint(context()); }, i < 3, false, mode);
-        const prefix = serializeSteps(draft.steps.slice(0, i));
-        rowMatches.push({destroy:control.destroy, refresh:() => control.update({
-          level, prefix, rule:base.text, selected:step.occurrence ? step.text : null,
-          state:phase === 'idle' ? 'ready' : 'waiting',
-        })});
-        body.append(control.node);
-      }
-      if (i) placedRewrites.set(i, paint);
-      body.append(direction);
+    if (step.kind === 'brick' && isRewriteBlock(def)) {
+      const prefix = serializeSteps(draft.steps.slice(0,i));
+      const editor = createRewriteEditor(root.ownerDocument,{level,block:def,presets:ruleOptions(def,context()),initial:step,
+        difficulty:appMode,lookup:lookupMatches,expanded:expandedRewrites.has(step),
+        onToggle:open=>{if (open) expandedRewrites.add(step); else expandedRewrites.delete(step);},
+        manual:(value,apply)=>askArgument(def,value,label,apply,()=>editor.header.querySelector('select')),
+        onReady:(_,m)=>{ matched=m; tooltips.refresh(body); },
+        onChange:(next,open)=>{
+          if (next.text === step.text) return;
+          if (open) expandedRewrites.add(next);
+          const active = root.ownerDocument.activeElement;
+          const field = editor.header.contains(active) && ['rewrite-rule-select','rewrite-position','rewrite-number'].find(name=>active.classList.contains(name));
+          const steps = draft.steps.slice();
+          steps[i] = next;
+          editSteps(steps);
+          if (field) $('[data-steps]').children[i]?.querySelector('.'+field+':enabled')?.focus({preventScroll:true});
+        }});
+      const refresh = () => editor.update({prefix,context:context(),before:liveOutcome?.stepGoals?.[i],
+        after:liveOutcome?.stepGoals?.[i+1],state:phase === 'idle' ? 'ready' : 'waiting',auto:i<3});
+      rowMatches.push({destroy:editor.destroy,refresh});
+      title.append(editor.header);body.append(editor.below);refresh();
     }
     body.append(source);
     attachDrag(body, { kind: 'move', from: i });
@@ -876,7 +830,6 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     } else if (draft.mode === 'blocks') {
       const steps = $('[data-steps]');
       if (renderedStack !== draft.steps) {
-        placedRewrites.clear();
         rowMatches.splice(0).forEach(control => control.destroy());
         tooltips.hideWithin(steps);
         steps.replaceChildren(...draft.steps.map(stepRow));
@@ -887,10 +840,6 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       }
       paintDropZone();
       paintBranches(level, draft.steps, liveOutcome?.stepGoals);
-      if (lastPlacedContexts !== liveOutcome?.rewriteContexts) {
-        lastPlacedContexts = liveOutcome?.rewriteContexts;
-        for (const [i, paint] of placedRewrites) paint(lastPlacedContexts?.[i]);
-      }
       const highlighted = steps.querySelector('.step-current');
       const current = stepCursor ? steps.children[stepCursor - 1] : null;
       if (current !== highlighted) {
@@ -962,14 +911,6 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     }
     for (const refresh of refreshMatches) refresh();
     if (draft.mode === 'blocks') for (const control of rowMatches) control.refresh();
-    const context = paletteContext();
-    if (previousRewriteContext !== context) {
-      previousRewriteContext = context;
-      for (const paint of rewritePreviews) paint();
-      for (const select of $('[data-palette]').querySelectorAll('select.argument')) {
-        rewriteSelects.get(select)?.(context);
-      }
-    }
     const displayed = cursorOutcome ?? outcome;
     renderGoalStage(root, level, displayed, selectedBranch);
     const problem = currentProblem();

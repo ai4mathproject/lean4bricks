@@ -9,7 +9,7 @@ export function tooltipParts(guides, commands, level) {
     const direction = source && describeRewrite(source, level, context);
     const pairs = direction?.rules.map(rule => {
       const sides = direction.rules.length === 1 && match ? [match.from, match.to] : rule.sides;
-      return sides ? sides.join(' → ') : '';
+      return sides ? (rule.reverse ? sides[1] + ' <- ' + sides[0] : sides.join(' → ')) : '';
     }).filter(Boolean) || [];
     return {name, code, example:!source, pairs, cases:guide?.caseExamples?.(code) || [],
       description:guide?.description || '', lang:guide?.descriptionLang};

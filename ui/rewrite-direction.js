@@ -1,34 +1,9 @@
-import { activeLocale, msg } from '../i18n/ui.js';
-
-const messages = {
-  zh: { replace: '换成', goal: '目标', at: '作用于' },
-  en: { replace: 'becomes', goal: 'goal', at: 'In' },
-  de: { replace: 'wird zu', goal: 'Ziel', at: 'In' },
-  es: { replace: 'se convierte en', goal: 'objetivo', at: 'En' },
-  fr: { replace: 'devient', goal: 'but', at: 'Dans' },
-  it: { replace: 'diventa', goal: 'obiettivo', at: 'In' },
-  ko: { replace: '대신', goal: '목표', at: '적용 위치' },
-  pt: { replace: 'passa a', goal: 'objetivo', at: 'Em' },
-  ru: { replace: 'заменяется на', goal: 'цель', at: 'Где:' },
-  uk: { replace: 'замінюється на', goal: 'ціль', at: 'Де:' },
-};
-
-function words(lang = activeLocale()) {
-  return messages[lang.toLowerCase().split('-')[0]] ?? messages.en;
-}
-
 const identifier = /^[\p{L}_][\p{L}\p{N}_'₀-₉]*$/u;
 const declarations = new WeakMap();
-const endpoints = {
-  zh:['左端', '右端'], en:['left side', 'right side'], de:['linke Seite', 'rechte Seite'],
-  es:['lado izquierdo', 'lado derecho'], fr:['côté gauche', 'côté droit'], it:['lato sinistro', 'lato destro'],
-  ko:['좌변', '우변'], pt:['lado esquerdo', 'lado direito'], ru:['левая часть', 'правая часть'], uk:['ліва частина', 'права частина'],
-};
-
 // Read the direction of each top-level rule in a Lean rewrite list. Leave
 // elaborate syntax to Lean when it cannot be displayed unambiguously here.
 function parseRewrite(source, edits) {
-  const head = /^\s*(?:repeat\s+)?(?:nth_rewrite\s+[0-9]+|rw|rewrite)\b\s*(?:\(occs := \.pos \[\d+\]\)\s*)?/u.exec(source);
+  const head = /^\s*(?:repeat\s+)?(?:(?:nth_rewrite|nth_rw)\s+[0-9]+|rw|rewrite)\b\s*(?:\(occs := \.pos \[\d+\]\)\s*)?/u.exec(source);
   if (!head) return null;
   const rest = source.slice(head[0].length);
   if (!rest.startsWith('[') || /--|\/-|["`«»\n\r]/u.test(rest)) return { rules:[] };
@@ -155,24 +130,43 @@ export function describeRewrite(source, level, context) {
   })};
 }
 
-export function rewriteOptionLabel(source, level, context, fallback, showSchema = true) {
+// Keep the theorem's written sides fixed, including when the rewrite runs backwards.
+export function rewriteOptionLabel(source, level, context, fallback, match = null) {
   const rewrite = describeRewrite(source, level, context);
   if (!rewrite?.rules.length) return fallback;
-  const t = words();
   const labels = rewrite.rules.map(({term, reverse, sides}) => {
-    const label = reverse ? '← ' + term : term;
-    if (!showSchema) return label;
-    const [from, to] = sides ?? (reverse ? ['?rhs', '?lhs'] : ['?lhs', '?rhs']);
-    return label + ' · ' + from + ' → ' + to;
+    const pair = match?.from && match?.to && rewrite.rules.length === 1 ? [match.from, match.to] : sides;
+    const [lhs,rhs] = pair ? (reverse ? [pair[1],pair[0]] : pair) : ['?lhs','?rhs'];
+    return reverse ? '<- ' + term + ' : ' + lhs + ' <- ' + rhs : term + ' : ' + lhs + ' → ' + rhs;
   });
-  return labels.join(', ') + (rewrite.location ? ' · ' + t.at + ' ' + rewrite.location.replaceAll('⊢', t.goal) : '');
+  return labels.join(', ') + (rewrite.location ? ' at ' + rewrite.location : '');
 }
 
-// A theorem's explicit example arguments belong to the exercise script. Both
-// menus start from the rule; a student's existing or manually supplied argument
-// remains a valid current value without being offered as a model answer.
+export const isRewriteBlock = block => /^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite|nth_rw)\b/u.test(block?.code || '');
+
+const nthCommand = /^(?:nth_(?:rw|rewrite) ([1-9]\d*) |rewrite \(occs := \.pos \[([1-9]\d*)\]\) )(\[.*)$/u;
+export function occurrenceOf(text) {
+  const match = nthCommand.exec(text);
+  const n = match && Number(match[1] || match[2]);
+  return Number.isSafeInteger(n) ? n : null;
+}
+export function atOccurrence(text, n) {
+  if (!Number.isSafeInteger(n) || n < 1) return null;
+  const match = nthCommand.exec(text);
+  return match && text.replace(/[1-9]\d*/u, String(n));
+}
+export function rewriteProbeRule(text) {
+  const nth = nthCommand.exec(text);
+  const base = nth ? 'rw ' + nth[3] : text;
+  const parsed = rewriteRules(base);
+  return /^(?:rw|rewrite)\s*\[/u.test(base) && parsed?.rules.length === 1 &&
+    (!parsed.location || parsed.location === '⊢' || /^[\p{L}_][\p{L}\p{N}_'✝]*$/u.test(parsed.location)) ? base : null;
+}
+
+// Keep course presets in standard mode. For matching or schematic display,
+// start from the theorem and let Lean infer its arguments.
 export function rewriteMenu(block, presets, level, hard, context) {
-  if (!/^(?:repeat\s+)?(?:rw|rewrite|nth_rewrite)\b/u.test(block.code)) return presets;
+  if (!isRewriteBlock(block)) return presets;
   const options = new Map();
   const known = courseEquations(level);
   const original = new Set(presets.map(p => p.value));
@@ -189,76 +183,13 @@ export function rewriteMenu(block, presets, level, hard, context) {
     if (rules.length === 1 && /^(?:rw|rewrite)\b/u.test(block.code)) {
       const rule = rules[0];
       const head = rule.term.split(/\s+/u)[0];
-      if (head !== rule.term && known.has(head)) value = value.replace(rule.term, () => head);
+      if (hard && head !== rule.term && known.has(head)) value = value.replace(rule.term, () => head);
     }
     const source = block.code.replace('{arg}', () => value);
     rules = rewriteRules(source)?.rules;
     if (!rules?.length || options.has(value)) continue;
-    const label = rewriteOptionLabel(source, level, context, opt.label, hard);
+    const label = rewriteOptionLabel(source, level, context, opt.label);
     options.set(value, {value, label, free:!original.has(value)});
   }
   return [...options.values()];
-}
-
-export function paintRewrite(host, source, level, context, match = null, difficulty = 'hard') {
-  const result = describeRewrite(source, level, context);
-  host.replaceChildren();
-  host.hidden = !result || (!result.rules.length && !result.invalidForward) || (difficulty === 'easy' && !match && !result.invalidForward);
-  if (host.hidden) return;
-  const doc = host.ownerDocument;
-  const lang = (doc.documentElement.lang || 'zh').toLowerCase().split('-')[0];
-  const t = words(lang);
-  if (!result.rules.length) {
-    host.textContent = msg('请写 rw [h]', 'Use rw [h]');
-    return;
-  }
-  for (const {term, reverse, sides} of result.rules) {
-    const row = doc.createElement('div');
-    row.className = 'rewrite-rule';
-    if (!sides && !match) {
-      const rule = doc.createElement('code');
-      rule.textContent = reverse ? '← ' + term : term;
-      row.append(rule);
-    }
-    // When the equation is unknown, name its sides instead of inventing terms.
-    const [left, right] = difficulty === 'hard' ? ['?lhs', '?rhs'] : (endpoints[lang] ?? endpoints.en);
-    const [from, to] = match?.from && match?.to ? [match.from, match.to]
-      : sides ?? (reverse ? [right, left] : [left, right]);
-    const detail = doc.createElement('span');
-    detail.className = 'rewrite-pair';
-    const destination = doc.createElement('code'), original = doc.createElement('code');
-    destination.textContent = to;
-    original.textContent = from;
-    const arrow = doc.createElement('span');
-    arrow.textContent = ' → ';
-    const explanation = from + ' ' + t.replace + ' ' + to;
-    detail.setAttribute('role', 'math');
-    detail.setAttribute('aria-label', explanation);
-    detail.title = explanation;
-    detail.append(original, arrow, destination);
-    row.append(detail);
-    host.append(row);
-  }
-  if (match?.before && match.resultingExpression && match.before !== match.resultingExpression
-      && (match.before !== match.from || match.resultingExpression !== match.to)) {
-    const comparison = doc.createElement('div');
-    comparison.className = 'rewrite-comparison';
-    comparison.setAttribute('role', 'group');
-    comparison.setAttribute('aria-label', match.location === '⊢' ? t.goal : match.location);
-    const before = doc.createElement('code'), after = doc.createElement('code');
-    before.textContent = match.before;
-    after.textContent = match.resultingExpression;
-    before.setAttribute('aria-label', msg('改写前：{value}', 'Before: {value}', {value:match.before}));
-    after.setAttribute('aria-label', msg('改写后：{value}', 'After: {value}', {value:match.resultingExpression}));
-    const arrow = doc.createElement('span');
-    arrow.setAttribute('aria-hidden','true');
-    arrow.textContent = ' ⇒ ';
-    comparison.append(before, arrow, after);
-    host.append(comparison);
-  }
-  if (result.location) {
-    const scope = doc.createElement('small');
-    scope.textContent = t.at + ' ' + result.location.replaceAll('⊢', t.goal);
-    host.append(scope);
-  }
 }
