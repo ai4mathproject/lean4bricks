@@ -1,9 +1,10 @@
+import {tacticName} from './reference/tactics.js';
 import { msg } from '../i18n/ui.js';
 import { describeRewrite } from './rewrite-direction.js';
 
 export function tooltipParts(guides, commands, level) {
   return commands.map(({source, template, context, match}) => {
-    const name = (template || source).trim().split(/\s+/u)[0];
+    const name = tacticName(template || source);
     const guide = guides.get(name);
     const code = source || guide?.example || template;
     const direction = source && describeRewrite(source, level, context);

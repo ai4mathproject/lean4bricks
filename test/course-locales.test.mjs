@@ -13,7 +13,8 @@ test('every published course locale preserves all 167 theorem environments, IDs 
   for (const language of courseLanguages) {
     const pack = await loadCourseLocale(language, read);
     assert.equal(Object.keys(pack.structure.levels).length, 167);
-    for (const level of levels) {
+    for (const id of Object.keys(pack.structure.levels)) {
+      const level = lookup.get(id);
       const localized = localizeLevel(level, pack);
       assert.ok(localized.originalLesson.title, level.id);
       assert.ok(localized.originalLesson.worldTitle, level.id);
@@ -103,4 +104,22 @@ test('translated hints retain source position and are eligible only at their ref
   assert.deepEqual(distributive.originalLesson.hints.map(h => [h.line, h.after]), [[47,''],[50,'']]);
   assert.ok(distributive.originalLesson.hints.every(h =>
     distributive.hints.some(rule => rule.text === h.text && appliesCourseHint(rule, ''))));
+});
+
+test('the original workshop uses its Lean-authored English or Chinese edition with an explicit fallback', async () => {
+  const workshop = levels.filter(l => l.worldId === 'workshop');
+  assert.equal(workshop.length, 5);
+  for (const lang of courseLanguages) {
+    const pack = await loadCourseLocale(lang, read);
+    for (const raw of workshop) {
+      const l = localizeLevel(raw, pack);
+      const english = lang !== 'zh';
+      assert.equal(l.courseLocale, english ? 'en' : 'zh');
+      assert.equal(l.courseFallback, !['en','zh'].includes(lang));
+      assert.equal(l.title, english ? raw.editions.en.title : raw.title);
+      assert.equal(l.hints, english ? raw.editions.en.hints : raw.hints);
+      assert.equal(l.worldTitle, english ? 'Proof workshop' : '证明工坊');
+      assert.equal(l.solutions, raw.solutions);
+    }
+  }
 });

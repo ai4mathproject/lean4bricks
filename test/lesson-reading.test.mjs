@@ -17,10 +17,10 @@ class TestElement {
 }
 const doc = {createElement:tag=>new TestElement(doc,tag)};
 
-test('every NNG level has an inline lesson in each course locale and every world has an introduction', async () => {
+test('every upstream NNG level has an inline lesson in each course locale and every world has an introduction', async () => {
   for (const lang of courseLanguages) {
     const pack = await loadCourseLocale(lang,read);
-    const course = levels.filter(l=>(l.gameId || 'nng') === 'nng');
+    const course = levels.filter(l=>(l.gameId || 'nng') === 'nng' && pack.structure.levels[l.id]);
     const host = doc.createElement('div');
     assert.equal(course.length,79);
     let worlds = 0;

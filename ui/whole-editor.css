@@ -22,7 +22,7 @@
 .lean-whole-editor .cm-tooltip { border:1px solid var(--line); background:var(--panel); color:var(--ink); }
 .lean-whole-editor .cm-tooltip-autocomplete ul li[aria-selected] { background:var(--title-bar); color:#fff; }
 .lean-whole-editor .lean-syntax-keyword {color:#714899;font-weight:650;}
-.lean-whole-editor .lean-syntax-tactic {color:#17614c;font-weight:650;}
+.lean-whole-editor .lean-syntax-tactic {color:var(--leaf);font-weight:650;}
 .lean-whole-editor .lean-syntax-type {color:#324e99;}
 .lean-whole-editor .lean-syntax-number,.lean-whole-editor .lean-syntax-string {color:#86521f;}
 .lean-whole-editor .lean-syntax-comment {color:var(--muted);font-style:italic;}
@@ -31,7 +31,6 @@
 .lean-whole-editor .lean-error-range {text-decoration:underline wavy var(--failure);text-underline-offset:.18em;}
 @media(prefers-color-scheme:dark) {
   .lean-whole-editor .lean-syntax-keyword {color:#d7b3fa;}
-  .lean-whole-editor .lean-syntax-tactic {color:#a1dbb7;}
   .lean-whole-editor .lean-syntax-type {color:#a9c4ff;}
   .lean-whole-editor .lean-syntax-number,.lean-whole-editor .lean-syntax-string {color:#f0c18a;}
 }

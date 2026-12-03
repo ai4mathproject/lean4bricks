@@ -1,23 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {levels} from '../course/levels.js';
-import {facts, inventory} from '../ui/reference/catalog.js';
+import {levels as catalog} from '../course/levels.js';
+import {attachCourseLibrary} from '../ui/reference/course-library.js';
+import {inventory} from '../ui/reference/catalog.js';
 import {levelReference} from '../ui/reference/index.js';
 import {codeExamples} from '../ui/reference/tactics.js';
 
 const structure = JSON.parse(await readFile(new URL('../i18n/courses/data/structure.json', import.meta.url)));
+const authored = catalog.filter(l => l.authoredCourse);
+const levels = [...attachCourseLibrary(authored, authored[0].authoredCourse.library, 'nng'),
+  ...catalog.filter(l => !l.authoredCourse)];
 const get=id=>levels.find(l=>l.id===id);
 
 test('each level has an audited inventory, with reachable origins and no current answer or story axiom',()=>{
-  assert.deepEqual(Object.keys(inventory),levels.map(l=>l.id));
+  assert.deepEqual(Object.keys(inventory),levels.filter(l => structure.levels[l.id]).map(l=>l.id));
   for(const l of levels) {
-    const records=inventory[l.id].map(i=>facts[i]);
+    const records = levelReference(l,levels).theorems;
     assert.equal(new Set(records.map(r=>r.name)).size,records.length,l.id);
     for(const f of records) {
       assert.ok(f.signature.startsWith(f.name+' : '),l.id);
       assert.ok(f.origin && get(f.origin),f.name);
-      assert.notEqual(f.name,structure.levels[l.id].declared,l.id);
+      assert.notEqual(f.name,structure.levels[l.id]?.declared,l.id);
       assert.doesNotMatch(f.name,/xyzzy|sorry|brickChallenge/);
     }
   }
@@ -33,10 +37,11 @@ test('the reference separates local hypotheses from global course facts',()=>{
   assert.deepEqual(levelReference(get('addition-1'),levels,{context}).context,context);
 });
 
-test('trivial appears only in the designated lesson, and calc/grind are standalone code examples',()=>{
+test('trivial stays in its designated lesson, calc has a workshop, and grind is a standalone example',()=>{
   assert.deepEqual(levels.filter(l=>levelReference(l,levels).tactics.some(t=>t.name==='trivial')).map(l=>l.id),['algorithm-6']);
   assert.ok(levels.every(l=>!levelReference(l,levels).tactics.some(t=>t.name==='grind')));
   assert.ok(codeExamples.filter(e=>e.kind==='calc').length>=3);
+  assert.ok(levelReference(get('workshop-1'),levels).tactics.some(t=>t.name==='calc'));
   assert.match(codeExamples.find(e=>e.kind==='grind').body,/^grind$/);
   assert.equal(structure.references.nng.tactics.trivial.intro,'algorithm-6');
   assert.equal(structure.references.logic.theorems.iff_mpr.intro,'logic-iff-intro-2');
@@ -91,7 +96,7 @@ test('first-use definitions include the implementation shared with the proof che
 test('all NNG theorem names in the visible inventory have a bilingual mathematical gloss', async()=>{
   const {nngMeanings} = await import('../ui/reference/nng-meanings.js');
   const nng = levels.filter(l => !l.gameId || l.gameId === 'nng');
-  const names = new Set(nng.flatMap(l=>inventory[l.id].map(i=>facts[i].name)));
+  const names = new Set(nng.flatMap(l=>levelReference(l,levels).theorems.map(f=>f.name)));
   assert.deepEqual(new Set(Object.keys(nngMeanings)), names);
   for (const [name, [zh,en]] of Object.entries(nngMeanings)) {
     assert.match(zh, /\p{Script=Han}/u, name);

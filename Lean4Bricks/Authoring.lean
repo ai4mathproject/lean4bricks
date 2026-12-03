@@ -23,6 +23,23 @@ private def detachIndent (text : String) : String := Id.run do
   let some width := indents.min? | return ""
   return String.intercalate "\n" (lines.map fun line => (line.drop width).toString)
 
+private def tacticSource (fileMap : FileMap) (byToken seq : Syntax) : Elab.Term.TermElabM String := do
+  let text := fileMap.source
+  let some a := byToken.getTailPos? | throwErrorAt seq "missing proof"
+  let some b := seq.getTailPos? | throwErrorAt seq "missing proof"
+  -- The slice starts just after `by`, possibly in the middle of its line.
+  -- Restore that line's absolute column before normalizing all tactic lines.
+  let leadingSpaces := String.ofList (List.replicate (fileMap.toPosition a).column ' ')
+  return detachIndent (leadingSpaces ++ String.Pos.Raw.extract text a b)
+
+/-- Capture a playable proof body, preserving indentation in calc chains and branches. -/
+syntax (name := stepsSyntax) "steps% " "by " Lean.Parser.Tactic.tacticSeq : term
+
+@[term_elab stepsSyntax]
+private def elaborateSteps : Elab.Term.TermElab := fun stx expected => do
+  let body ← tacticSource (← getFileMap) stx[1] stx[2]
+  Elab.Term.elabTerm (quote body : TSyntax `term) expected
+
 /-- Capture a parsed Lean declaration and proof using their original source ranges.
 Course notations and tactic syntax can be imported locally by the author. The
 course verifier elaborates the captured proof in that level's actual environment. -/
@@ -37,12 +54,7 @@ private def elaborateChallenge : Elab.Term.TermElab := fun stx expected => do
   let start := binders[0]?.getD stx[2]
   let header := "theorem brickChallenge " ++ (← sourceOf text start stx[5])
   let target ← sourceOf text stx[3] stx[3]
-  let some a := stx[5].getTailPos? | throwErrorAt stx "missing proof"
-  let some b := stx[6].getTailPos? | throwErrorAt stx "missing proof"
-  -- The slice starts just after `by`, possibly in the middle of its line.
-  -- Restore that line's absolute column before normalizing all tactic lines.
-  let leadingSpaces := String.ofList (List.replicate (fileMap.toPosition a).column ' ')
-  let proof := detachIndent (leadingSpaces ++ String.Pos.Raw.extract text a b)
+  let proof ← tacticSource fileMap stx[5] stx[6]
   let term ← `(Challenge.mk $(quote header) $(quote target) $(quote proof))
   Elab.Term.elabTerm term expected
 
@@ -56,6 +68,7 @@ structure Brick where
   label : String
   code : String
   args : Option (Array Choice) := none
+  labels : List (String × String) := []
 
 structure Hint where
   text : String
@@ -64,6 +77,7 @@ structure Hint where
   kind : Option String := none
   branch : Option String := none
   contains : Option String := none
+  sourcePrefix : Option String := none
 
 structure GoalState where
   name : String := ""
@@ -83,6 +97,29 @@ structure Reading where
   body : String
   definition : Option String := none
 
+/-- Omitting proof uses this level’s challenge proof. Every displayed route is also verified. -/
+structure Solution where
+  title : List (String × String)
+  note : List (String × String)
+  proof : Option String := none
+
+/-- A single tactic applied to the initial goal, with the resulting Lean targets in order. -/
+structure TacticExample where
+  command : String
+  targets : Array String
+  note : List (String × String)
+
+structure LevelEdition where
+  title : String
+  intro : String
+  conclusion : String
+  hints : Array Hint := #[]
+
+structure WorldEdition where
+  title : String
+  description : String
+  deriving ToJson
+
 structure Level where
   id : String
   title : String
@@ -96,6 +133,9 @@ structure Level where
   hints : Array Hint := #[]
   readings : Array Reading := #[]
   fixtures : Fixtures := {}
+  solutions : Array Solution := #[]
+  tacticExamples : Array TacticExample := #[]
+  editions : List (String × LevelEdition) := []
   upstreamFile : Option String := none
   upstreamTitle : Option String := none
   sourceUrl : Option String := none
@@ -115,6 +155,7 @@ structure World where
   description : String := ""
   group : String := ""
   prerequisites : Array String := #[]
+  editions : List (String × WorldEdition) := []
   sourceUrl : Option String := none
 
 structure Course where
@@ -138,16 +179,29 @@ instance : ToJson Reading where
 
 instance : ToJson Brick where
   toJson b := Json.mkObj <|
-    [("id", toJson b.id), ("label", toJson b.label), ("code", toJson b.code)] ++ optional "args" b.args
+    [("id", toJson b.id), ("label", toJson b.label), ("code", toJson b.code)] ++
+    optional "args" b.args ++ dictionary "labels" b.labels
 
 instance : ToJson Hint where
   toJson h := Json.mkObj <| [("text", toJson h.text)] ++
     optional "anchor" h.anchor ++ optional "trigger" h.trigger ++ optional "kind" h.kind ++
-    optional "branch" h.branch ++ optional "contains" h.contains
+    optional "branch" h.branch ++ optional "contains" h.contains ++ optional "sourcePrefix" h.sourcePrefix
+
+instance : ToJson TacticExample where
+  toJson ex := Json.mkObj <| [("command", toJson ex.command), ("targets", toJson ex.targets)] ++
+    dictionary "note" ex.note
+
+instance : ToJson LevelEdition where
+  toJson e := Json.mkObj [("title", toJson e.title), ("intro", toJson e.intro),
+    ("conclusion", toJson e.conclusion), ("hints", toJson e.hints)]
 
 instance : ToJson Level where
   toJson l := Id.run do
-    let valid := #[l.challenge.proof] ++ l.fixtures.valid
+    let bodies := l.solutions.map fun s => s.proof.getD l.challenge.proof
+    let valid := bodies.foldl (fun acc p => if acc.contains p then acc else acc.push p)
+      (#[l.challenge.proof] ++ l.fixtures.valid)
+    let solutions := l.solutions.zipWith (fun s proof => Json.mkObj <|
+      [("proof", toJson proof)] ++ dictionary "title" s.title ++ dictionary "note" s.note) bodies
     let statement := if l.statement.isEmpty then l.challenge.target else l.statement
     return Json.mkObj <| [
       ("id", toJson l.id), ("title", toJson l.title), ("statement", toJson statement), ("context", toJson l.context),
@@ -155,7 +209,9 @@ instance : ToJson Level where
       ("theoremHeader", toJson l.challenge.theoremHeader), ("blocks", toJson l.blocks),
       ("hints", toJson l.hints), ("fixtures", toJson {l.fixtures with valid})
     ] ++ (if l.readings.isEmpty then [] else [("readings", toJson l.readings)]) ++
-      optional "upstreamFile" l.upstreamFile ++ optional "upstreamTitle" l.upstreamTitle ++
+      (if solutions.isEmpty then [] else [("solutions", toJson solutions)]) ++
+      (if l.tacticExamples.isEmpty then [] else [("tacticExamples", toJson l.tacticExamples)]) ++
+      dictionary "editions" l.editions ++ optional "upstreamFile" l.upstreamFile ++ optional "upstreamTitle" l.upstreamTitle ++
       optional "sourceUrl" l.sourceUrl ++ optional "storyAxiom" l.storyAxiom ++
       optional "nativeRewrite" l.nativeRewrite ++ optional "matchHelp" l.matchHelp ++
       optional "matchOnly" l.matchOnly ++ dictionary "studyQuestion" l.studyQuestion ++
@@ -165,7 +221,7 @@ instance : ToJson Level where
 
 instance : ToJson World where
   toJson w := Json.mkObj <| [("id", toJson w.id), ("title", toJson w.title), ("levels", toJson w.levels),
-    ("prerequisites", toJson w.prerequisites)] ++ optional "sourceUrl" w.sourceUrl ++
+    ("prerequisites", toJson w.prerequisites)] ++ dictionary "editions" w.editions ++ optional "sourceUrl" w.sourceUrl ++
     (if w.description.isEmpty then [] else [("description", toJson w.description)]) ++
     (if w.group.isEmpty then [] else [("group", toJson w.group)])
 

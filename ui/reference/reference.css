@@ -1,6 +1,6 @@
 .level-reference {box-sizing:border-box;width:min(50rem,calc(100% - 1.2rem));max-height:calc(100dvh - 1.2rem);padding:0;border:1px solid var(--line);border-radius:1rem;background:var(--panel);color:var(--ink);overflow:hidden;}
 .level-reference[open] {display:flex;flex-direction:column;}
-.level-reference::backdrop {background:#142a2490;}
+.level-reference::backdrop {background:var(--overlay);}
 .level-reference header {display:flex;align-items:start;justify-content:space-between;gap:1rem;padding:.8rem 1rem;}
 .level-reference header :is(p,h2),.level-reference h3 {margin:0;overflow-wrap:anywhere;}
 .level-reference header p,.level-reference .reference-origin {color:var(--ink-soft);font-size:.85rem;}

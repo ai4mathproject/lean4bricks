@@ -74,7 +74,15 @@ export function localizeLevel(level, resources) {
   const originalText = resources.sourceTranslations ?? translations;
   const originalReview = resources.sourceReview ?? review;
   const lesson = structure.levels[level.id];
-  if (!lesson) return level;
+  if (!lesson) {
+    if (!level.editions) return level;
+    const base = level.authoredCourse.language;
+    const lang = requested === base || level.editions[requested] ? requested : level.editions.en ? 'en' : base;
+    const world = level.authoredCourse.worlds.find(w => w.id === level.worldId)?.editions?.[lang];
+    return {...level, ...level.editions[lang], courseLocale:lang, requestedCourseLocale:requested,
+      courseFallback:lang !== requested,
+      ...(world ? {worldTitle:world.title, worldDescription:world.description, worldDescriptionLang:lang} : {})};
+  }
   const world = structure.worlds[lesson.world], game = structure.games[world.game];
   const originalLanguage = world.game === 'logic' ? 'en' : requested;
   const language = requested === 'zh' ? 'zh' : originalLanguage;

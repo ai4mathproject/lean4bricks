@@ -65,3 +65,13 @@ test('undo from bricks after two separate code edit sessions restores the exact 
   Object.assign(draft, history.pop());
   assert.equal(serializeSteps(draft.steps), 'rfl');
 });
+
+test('distinct saved proofs survive restoring an unfinished second attempt', () => {
+  const l = lesson;
+  const proof = 'induction n\n· rfl\n· rfl';
+  const draft = restoreDraft({passed:true, source:'apply g', savedProofs:[proof, '', 1, proof]}, l);
+  assert.deepEqual(draft.savedProofs, [proof]);
+  assert.equal(draft.source, 'apply g');
+  assert.equal(draft.passed, true);
+  assert.equal(restoreDraft({source:'', passed:false, savedProofs:[proof]}, l).savedProofs, undefined);
+});

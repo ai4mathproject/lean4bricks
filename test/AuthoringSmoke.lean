@@ -30,9 +30,16 @@ private def lesson : Level := {
   title := "Swap"
   challenge := swap
   blocks := #[{id := "constructor", label := "Split", code := "constructor"}]
+  solutions := #[{
+    title := [("en", "Both fields")]
+    note := [("en", "Supply the components.")]
+    proof := some (steps% by
+      exact ⟨h.right, h.left⟩)}]
   readings := #[{lang := "en", title := "Pairs", body := "Prove both parts."}]
 }
 
+#guard (lesson.solutions[0]?).bind Solution.proof == some "exact ⟨h.right, h.left⟩"
+#guard ((Lean.toJson lesson).getObjVal? "solutions").isOk
 #guard ((Lean.toJson lesson).getObjVal? "statement").toOption == some (Lean.toJson swap.target)
 #guard ((Lean.toJson lesson).getObjVal? "storyAxiom").isOk == false
 #guard ((Lean.toJson lesson).getObjVal? "readings").isOk

@@ -18,6 +18,20 @@ function validateIds(items, context) {
   return ids;
 }
 
+function validateTeaching(level) {
+  const hasText = values => values && Object.values(values).some(v => typeof v === 'string' && v.trim());
+  for (const route of level.solutions || []) {
+    if (!hasText(route.title) || !hasText(route.note) || !level.fixtures.valid.includes(route.proof)) {
+      throw new Error('A worked proof needs a title, an explanation, and a verified fixture in ' + level.id);
+    }
+  }
+  for (const step of level.tacticExamples || []) {
+    if (!step.command?.trim() || !Array.isArray(step.targets) || !hasText(step.note)) {
+      throw new Error('Incomplete tactic example in ' + level.id);
+    }
+  }
+}
+
 function worldGraph(worlds) {
   const ids = validateIds(worlds, 'Worlds');
   const ranks = new Map(), visiting = new Set(), byId = new Map(worlds.map(w=>[w.id,w]));
@@ -58,6 +72,7 @@ export function browserModule(raw) {
     for (const level of w.levels) {
       if (!level.theoremHeader || !level.fixtures?.valid?.[0]) throw new Error('Missing challenge in ' + level.id);
       validateIds(level.blocks, 'Bricks in ' + level.id);
+      validateTeaching(level);
       if (!envs.has(level.prelude)) {
         envs.set(level.prelude,envs.size);
         envChunks.push(level.prelude.split('\n\n').map(part => {

@@ -135,6 +135,9 @@ export function restoreDraft(saved, level) {
     ? level.completedDraftUpdates[saved.source] : saved.source;
   draft.mode = ['code', 'lines'].includes(saved.mode) ? saved.mode : 'blocks';
   draft.passed = saved.passed === true;
+  if (draft.passed && Array.isArray(saved.savedProofs)) {
+    draft.savedProofs = [...new Set(saved.savedProofs.filter(p => typeof p === 'string' && p.trim()))];
+  }
   draft.story = draft.passed && Boolean(level.storyAxiom) && saved.story === true;
   draft.helpCount = Number.isSafeInteger(saved.helpCount) && saved.helpCount > 0 ? saved.helpCount : 0;
   draft.steps = blocksFromSource(draft.source, level.blocks);

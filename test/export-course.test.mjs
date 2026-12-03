@@ -36,3 +36,15 @@ test('worlds with the same display title keep their distinct IDs in the browser 
   assert.deepEqual(levels.map(l=>l.world), ['first','next']);
   assert.deepEqual(levels.map(l=>l.worldTitle), ['Basics','Basics']);
 });
+
+test('an author gets a level-specific error for an unlabeled or unverified worked proof', () => {
+  const raw = sample(), lesson = raw.worlds[0].levels[0];
+  const solution = {title:{en:'Direct'}, note:{en:'Supply evidence.'}, proof:'trivial'};
+  lesson.solutions = [solution];
+  assert.doesNotThrow(() => browserModule(raw));
+  solution.proof = 'sorry';
+  assert.throws(() => browserModule(raw), /verified fixture in angles/);
+  solution.proof = 'trivial';
+  solution.note = {};
+  assert.throws(() => browserModule(raw), /explanation.*angles/);
+});

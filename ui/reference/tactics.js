@@ -35,22 +35,26 @@ const descriptions = {
   xyzzy:['完成费马大定理这一关的剧情彩蛋。这里记录的是剧情进度。','Trigger the Fermat epilogue. This action records story completion.','xyzzy'],
 };
 
+export function tacticName(source) {
+  return source.trimStart().split(/\s+/u, 1)[0];
+}
+
 export function tacticsFor(level, lang, all, docs = {}) {
   const zh = lang === 'zh';
-  const names = [...new Set(level.blocks.map(b=>b.code.split(' ')[0]))];
-  return names.filter(name=>level.courseLibrary || name !== 'trivial' || level.id === 'algorithm-6').map(name=>{
-    const def = descriptions[name];
-    const sample = (level.fixtures?.valid?.[0] || '').split('\n').find(line=>line.split(' ')[0] === name);
-    const first = all.find(l=>(level.courseLibrary ? l.courseLibrary === level.courseLibrary
-      : (l.gameId || 'nng') === (level.gameId || 'nng')) &&
-      l.blocks.some(b=>b.code.split(' ')[0] === name));
-    if (level.courseLibrary) {
-      const entry = level.courseLibrary.tactics.get(name);
-      return {name, ...entryMeaning(entry || {},lang), example:sample || entry?.example || name,
-        firstAppearance:first?.id, origin:entry?.origin || first?.id};
-    }
-    return {name, description:def?.[zh ? 0 : 1] ?? name, example:sample || def?.[2] || name,
-      firstAppearance:first?.id, origin:docs[name]?.intro || first?.id};
+  const names = [...new Set(level.blocks.map(b=>tacticName(b.code)))];
+  const course = level.gameId || 'nng';
+  return names.filter(name => level.courseLibrary || name !== 'trivial' || level.id === 'algorithm-6').map(name => {
+    const entry = level.courseLibrary?.tactics.get(name)
+      || level.authoredCourse?.library?.tactics?.find(t => t.id === name);
+    const first = all.find(l => (l.gameId || 'nng') === course &&
+      l.blocks.some(b => tacticName(b.code) === name));
+    const demonstration = level.tacticExamples?.find(ex => tacticName(ex.command) === name);
+    const sample = (level.fixtures?.valid?.[0] || '').split('\n').find(line => tacticName(line) === name);
+    const legacy = descriptions[name];
+    return {name, demonstration, ...(entry ? entryMeaning(entry, lang)
+      : {description:legacy?.[zh ? 0 : 1] || name}),
+      example:demonstration?.command || sample || entry?.example || legacy?.[2] || name,
+      firstAppearance:first?.id, origin:entry?.origin || docs[name]?.intro || first?.id};
   });
 }
 

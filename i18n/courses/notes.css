@@ -1,6 +1,6 @@
 .course-notes {width:min(46rem,calc(100% - 1rem));max-height:calc(100dvh - 1rem);box-sizing:border-box;padding:0;border:1px solid var(--line);border-radius:1rem;background:var(--panel);color:var(--ink);overflow:hidden;}
 .course-notes[open] {display:flex;flex-direction:column;}
-.course-notes::backdrop {background:#142a2490;}
+.course-notes::backdrop {background:var(--overlay);}
 .course-notes header {display:flex;align-items:start;justify-content:space-between;gap:1rem;padding:.9rem 1.15rem;border-bottom:1px solid var(--line);}
 .course-notes header h2,.course-notes header p {margin:0;overflow-wrap:anywhere;}
 .course-notes header p {color:var(--muted);font-size:.85rem;}
@@ -17,8 +17,8 @@
 .brick-game .lesson-reading {margin-top:.35rem;}
 .brick-game .lesson-reading h2 {color:var(--leaf);font-weight:600;font-size:1rem;line-height:1.7;}
 .brick-game .lesson-reading h3 {font-size:1rem;margin-top:.75rem;}
-.brick-game .lesson-reading-body {padding:.15rem .85rem .45rem;border-inline-start:2px solid var(--line);overflow-wrap:anywhere;}
-.brick-game .lesson-reading-body p,.brick-game .lesson-reading-body h4,.brick-game .lesson-reading-body ul,.brick-game .lesson-reading-body pre {margin:.45rem 0;line-height:1.55;}
+.brick-game .lesson-reading-body {padding:.15rem 0 .45rem;overflow-wrap:anywhere;}
+.brick-game .lesson-reading-body p,.brick-game .lesson-reading-body h4,.brick-game .lesson-reading-body ul,.brick-game .lesson-reading-body pre {margin:.45rem 0;line-height:1.65;}
 .brick-game .lesson-reading-body h4 {font-size:1rem;}
 .brick-game .lesson-concept {padding:.3rem 0;margin-bottom:.6rem;border-bottom:1px solid var(--line);}
 .brick-game .lesson-concept h3 {font-size:1.05rem;line-height:1.4;margin:0;}

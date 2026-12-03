@@ -12,8 +12,8 @@ function dataFor(id) {
 }
 
 test('both dependency charts cover the published worlds with forward edges and visible endpoints', () => {
-  for (const [course, first, count] of [['nng','tutorial-1',9], ['logic','logic-and-intro-1',14]]) {
-    const graph = worldGraphs[course];
+  for (const [course, first, count] of [['nng','tutorial-1',10], ['logic','logic-and-intro-1',14]]) {
+    const graph = dataFor(first).graph;
     assert.deepEqual(new Set(Object.keys(graph.nodes)), new Set(dataFor(first).worlds.map(w => w.id)));
     assert.equal(graph.edges.length, count);
     assert.equal(new Set(graph.edges.map(([a,b]) => a + ':' + b)).size, count);
@@ -24,6 +24,7 @@ test('both dependency charts cover the published worlds with forward edges and v
       assert.ok(!/undefined|NaN/.test(edgePath(graph, [from,to,side])));
     }
   }
+  assert.deepEqual(connections(dataFor('tutorial-1').graph,'workshop').before, ['implication']);
   assert.deepEqual(connections(worldGraphs.nng,'advaddition').before, ['algorithm']);
   assert.deepEqual(new Set(connections(worldGraphs.nng,'advanced-multiplication').before), new Set(['multiplication','less-or-equal']));
   assert.deepEqual(new Set(connections(worldGraphs.logic,'logic-iff-tactic').before),

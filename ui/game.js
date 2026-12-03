@@ -1,3 +1,5 @@
+import { createSolutionBook } from './solution-book.js';
+import { tacticName } from './reference/tactics.js';
 import { availableCustom, blocksFromSource, builtInStep, choices, customParts, rewriteStep, moveStep, restoreDraft, serializeSteps, snapshotDraft } from './model.js';
 import { attachDrag, attachDrop, button, element, paintHints, shell } from './view.js';
 import { errorHint, goalHint, observedGoal } from './stage.js';
@@ -97,6 +99,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   const ruleFilter = createRuleFilter(checkApplicableRules, renderPalette);
   const filterableRule = block => isRewriteBlock(block) || /^simp\s+(?:only\s+)?(?:\[|\{arg\})/u.test(block.code);
   const ruleOptions = (block, context) => rewriteMenu(block, choices(block), level, root.dataset.difficulty !== 'auto', context);
+  const blockLabel = block => block?.labels?.[activeLocale()] || block?.labels?.en || uiText(block?.label || '');
   const tacticFor = (block, value = '') => block.code.split('{arg}').join(value);
   const filterSource = source => occurrenceOf(source) ? rewriteProbeRule(source) || source : source;
   function refreshRuleFilter() {
@@ -176,6 +179,20 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       }
     } catch { $('[data-save-warning]').hidden = false; return data; }
   }
+
+  const paintSolutions = createSolutionBook($('[data-solutions]'), () => {
+    if (!liveOutcome?.ok || liveOutcome.completion === 'story' || !draft.source.trim()) return;
+    const saved = draft.savedProofs || [];
+    if (!saved.includes(draft.source)) draft.savedProofs = [...saved, draft.source];
+    snapshot();
+    draft.steps = [];
+    draft.source = '';
+    codeEditGroup = false;
+    changed();
+    if (draft.mode === 'code') wholeEditor.focus();
+    else if (draft.mode === 'lines') lineEditor.focusLine(1);
+    else $('.workspace-area').focus();
+  });
 
   function snapshot() {
     history.push(snapshotDraft(draft, level));
@@ -595,7 +612,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
         ? savedArg?.appManual : savedArg?.verifiedAt === draft.source);
       const first = app && mode !== 'auto' ? undefined : args[0];
       const {argument, free} = (useSaved && savedArg) || {argument:first?.value ?? '', free:!!first?.free};
-      const label = uiText(item.label);
+      const label = blockLabel(item);
       const brick = button('', msg('添加策略：{label}', 'Add block: {label}', {label}), 'piece palette-piece');
       const trigger = element('span', 'tactic-trigger');
       trigger.append(brick);
@@ -693,7 +710,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       }
       update();
       entry.append(code);
-      appendTacticHelp(entry, guides.get(item.code.split(' ')[0]), activeLocale(), level);
+      appendTacticHelp(entry, guides.get(tacticName(item.code)), activeLocale(), level);
       palette.append(entry);
     }
     const customList = $('[data-custom]');
@@ -723,7 +740,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const def = level.blocks.find(item => item.id === step.id);
     const app = step.kind === 'brick' && !!checkApplicationMatches && !!applicationOperation(def);
     const appMode = root.dataset.difficulty || 'auto';
-    let label = step.kind === 'custom' ? step.name : uiText(def?.label || '');
+    let label = step.kind === 'custom' ? step.name : blockLabel(def);
     if (step.kind === 'code') label = uiText('Lean 代码');
     row.append(element('span', 'step-number', String(i + 1)));
     const body = element('div', 'step-block ' + (step.kind === 'custom' ? 'step-custom' : ''));
@@ -926,6 +943,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       incomplete:'', unavailable:'', open:'' };
     $('[data-feedback]').hidden = state === 'incomplete';
     const canSave = !!liveOutcome?.ok && liveOutcome.completion !== 'story';
+    paintSolutions(level, draft, activeLocale(), canSave && state === 'passed');
     $('[data-make]').hidden = !canSave;
     $('.custom-head').hidden = !canSave && !$('[data-custom]').childElementCount;
     const title = uiText(titles[state]);

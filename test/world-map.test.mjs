@@ -10,7 +10,7 @@ function mapFor(id, drafts = new Map(), lastVisits = new Map()) {
 }
 
 test('each course map contains exactly its playable worlds and levels', () => {
-  for (const [id, worlds] of [['tutorial-2', 9], ['logic-or-intro-1', 10]]) {
+  for (const [id, worlds] of [['tutorial-2', 10], ['logic-or-intro-1', 10]]) {
     const data = mapFor(id);
     assert.equal(data.worlds.length, worlds);
     assert.equal(data.worlds.flatMap(w => w.entries).length, data.total);

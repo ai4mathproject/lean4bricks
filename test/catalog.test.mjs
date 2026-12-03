@@ -6,7 +6,7 @@ import { buildCatalog, resumeIndex } from '../ui/catalog.js';
 test('world navigation remembers a visited exercise and otherwise resumes at the next open one', () => {
   const catalog = buildCatalog(levels);
   const logic = catalog.get('logic');
-  assert.equal(catalog.get('nng').worlds.size, 9);
+  assert.equal(catalog.get('nng').worlds.size, 10);
   assert.equal(logic.worlds.size, 10);
   const world = [...logic.worlds.values()][0];
   const drafts = new Map([[levels[world[0]].id, {passed:true}]]);

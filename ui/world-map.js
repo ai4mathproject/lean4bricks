@@ -266,7 +266,7 @@ export function showWorldMap(options) {
     detailNode.textContent = detail;
     detailNode.lang = translatedIntro
       ? (localizedWorld.fallbackFields?.includes('worldIntro') ? 'en' : localizedWorld.language)
-      : first.authoredCourse?.language || locale;
+      : first.worldDescriptionLang || first.authoredCourse?.language || locale;
     detailNode.hidden = !detail;
     const verb = world.complete ? t.review : world.resume.index === options.index ? t.resume : t.enter;
     const jumpLabel = mapFormat(t.jump, {v:verb,n:world.resume.number});

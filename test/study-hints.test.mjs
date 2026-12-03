@@ -27,7 +27,7 @@ test('every NNG lesson opens with its own mathematical question before a verifie
         assert.ok(guide.description.length > guide.name.length && guide.example && guide.firstAppearance,level.id);
       }
     }
-    assert.equal(prompts.size,79);
+    assert.equal(prompts.size,nng.length);
   }
   configureUI('zh');
 });

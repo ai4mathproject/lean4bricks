@@ -64,6 +64,11 @@ export const english = {
 
 const order = ['de','es','fr','it','ko','pt-BR','ru','uk'];
 const words = {
+  '解法对照':['Beweise vergleichen','Comparar pruebas','Comparer les preuves','Confronta le dimostrazioni','증명 비교','Comparar provas','Сравнить доказательства','Порівняти доведення'],
+  '另试一解':['Anderen Beweis versuchen','Probar otra demostración','Essayer une autre preuve','Prova un’altra dimostrazione','다른 증명 시도','Tentar outra prova','Попробовать другой способ','Спробувати інший спосіб'],
+  '我的证法 {n}':['Mein Beweis {n}','Mi demostración {n}','Ma preuve {n}','La mia dimostrazione {n}','내 증명 {n}','Minha prova {n}','Моё доказательство {n}','Моє доведення {n}'],
+  '看这一步':['Schritt ansehen','Ver este paso','Voir cette étape','Vedi questo passo','이 단계 보기','Ver este passo','Посмотреть шаг','Переглянути крок'],
+  '目标已关闭':['Ziel gelöst','Objetivo resuelto','But atteint','Obiettivo raggiunto','목표 해결','Objetivo resolvido','Цель доказана','Ціль доведено'],
   '策略设置':['Blockeinstellungen','Opciones de bloques','Options des blocs','Opzioni dei blocchi','블록 설정','Opções dos blocos','Настройки блоков','Налаштування блоків'],
   '只显示适用规则':['Nur passende Regeln','Solo reglas aplicables','Règles applicables','Solo regole applicabili','적용 가능한 규칙만','Só regras aplicáveis','Только применимые правила','Лише застосовні правила'],
   '本关难度':['Schwierigkeit dieser Stufe','Dificultad del nivel','Difficulté du niveau','Difficoltà del livello','이 단계의 난이도','Dificuldade desta fase','Сложность уровня','Складність рівня'],

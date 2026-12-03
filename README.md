@@ -4,7 +4,7 @@
 
 Lean4Bricks is a static proof-game engine. It runs Lean 4 WebAssembly on the learner’s device and offers three synchronized editors. This repository includes the two reference curricula and regression suites. A separate course can own its lessons and translations and build against a pinned engine revision.
 
-在浏览器里用积木、逐行代码或整块代码完成 Lean 证明。自然数游戏收录上游正式发布的 9 个世界、79 关。逻辑基础收录《A Lean Intro to Logic》的 10 个世界、88 关，合取、蕴含、否定、析取、双条件各有证明项和策略练习。网站提供静态文件，判题由玩家设备上的 Lean WebAssembly Worker 完成。两门课程都使用 Lean 自带的基础库，无需 Mathlib。
+在浏览器里用积木、逐行代码或整块代码完成 Lean 证明。自然数游戏收录上游 9 个世界的 79 关，另有「证明工坊」5 关。逻辑基础收录《A Lean Intro to Logic》的 10 个世界、88 关，合取、蕴含、否定、析取、双条件各有证明项和策略练习。网站提供静态文件，判题由玩家设备上的 Lean WebAssembly Worker 完成。两门课程都使用 Lean 自带的基础库，无需 Mathlib。
 
 ## 本地启动
 
@@ -117,4 +117,9 @@ node node_modules/lean4bricks/scripts/fetch-runtime.mjs
 node node_modules/lean4bricks/scripts/build-static.mjs --game .
 ```
 
-The build runs Lake, reads the course schema exported by Lean, and writes a static site to `dist/`. Node and native Lean are build tools. The player's browser checks proofs with the bundled WebAssembly runtime. The course repository contains the authored [79 NNG levels](https://github.com/ai4mathproject/bricks_nng/tree/main/Game/Levels). This repository uses a generated NNG snapshot for its combined demo and regression tests.
+The build runs Lake, reads the course schema exported by Lean, and writes a static site to `dist/`. Node and native Lean are build tools. The player's browser checks proofs with the bundled WebAssembly runtime. The course repository contains the [79 adapted NNG levels and five original workshop exercises](https://github.com/ai4mathproject/bricks_nng/tree/main/Game/Levels). This repository uses a generated NNG snapshot for its combined demo and regression tests.
+
+
+### Teaching alternate proofs
+
+A Lean-authored level can provide `solutions`. Each route supplies localized `title` and `note` fields. Omit `proof` to display the challenge proof, or capture an alternative with `some (steps% by ...)`. The exporter includes each displayed proof in the verified fixtures. The learner unlocks the comparison after completing the level. `tacticExamples` records a command applied to the starting goal, its expected targets in order, and a localized explanation. An empty target array means the command closes the goal.

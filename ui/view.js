@@ -72,7 +72,7 @@ export function shell(root) {
           </div>
         </section>
         <section class="panel desk" data-panel="workspace" aria-label="证明工作区">
-          <div class="desk-head"><div class="desk-identity"><div class="panel-title"><span class="panel-icon" aria-hidden="true">▤</span><h2>工作区</h2></div>
+          <div class="desk-head"><div class="desk-identity"><div class="panel-title"><h2>工作区</h2></div>
             <div class="mode-switch" role="group" aria-label="输入模式"><button type="button" data-mode="blocks">证明策略</button><button type="button" data-mode="lines">逐行代码</button><button type="button" data-mode="code">整块代码</button></div></div>
             <div class="desk-actions"><button type="button" class="undo" data-undo>↶ 撤销</button>
               <button type="button" class="single-step" data-single hidden>单步回看</button>
@@ -97,6 +97,7 @@ export function shell(root) {
           <details class="context-box" data-context-wrap open><summary data-context-label>当前变量与假设</summary><ul class="context-list" data-context></ul></details>
           <div class="feedback" data-feedback data-state="idle" role="status"><span class="story-seal" aria-hidden="true">★</span><strong data-feedback-title></strong><div data-diagnostics></div>
             <button type="button" data-retry hidden>重试检查</button><button type="button" data-cancel-check hidden>停止检查</button></div>
+          <div class="solution-book" data-solutions hidden></div>
           <div data-hint="stage"></div>
           </div>
         </section>

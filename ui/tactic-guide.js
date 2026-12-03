@@ -27,7 +27,26 @@ function line(doc, tag, text) {
   return node;
 }
 
-function example(doc, parent, tactic) {
+function example(doc, parent, tactic, level, lang) {
+  if (tactic.demonstration && level) {
+    const ex = tactic.demonstration;
+    const details = doc.createElement('details');
+    details.className = 'tactic-example';
+    details.append(line(doc, 'summary', msg('看这一步', 'See this step')));
+    const goals = targets => line(doc, 'pre', targets.map(target => '⊢ ' + target).join('\n'));
+    details.append(goals([level.statement]));
+    const command = line(doc, 'code', ex.command);
+    command.dir = 'ltr';
+    details.append(command, ex.targets.length ? goals(ex.targets)
+      : line(doc, 'p', msg('目标已关闭', 'Goal closed')));
+    const language = ex.note[lang] ? lang : ex.note.en ? 'en' : Object.keys(ex.note)[0];
+    const note = doc.createElement('div');
+    note.lang = language;
+    renderNotesText(note, ex.note[language]);
+    details.append(note);
+    parent.append(details);
+    return;
+  }
   const code = line(doc, 'code', tactic.example);
   code.dir = 'ltr';
   parent.append(code);
@@ -68,7 +87,7 @@ export function renderNewTactics(host, level, guides, lang) {
     section.setAttribute('data-tactic-name', tactic.name);
     const title = line(doc, 'h3', msg('新策略 · {name}', 'New tactic · {name}', {name:tactic.name}));
     section.append(title, explanation(doc, tactic, lang));
-    example(doc, section, tactic);
+    example(doc, section, tactic, level, lang);
     practiceLink(section,level,tactic);
     host.append(section);
     host.hidden = false;
@@ -83,7 +102,7 @@ export function appendTacticHelp(entry, tactic, lang, level) {
   details.setAttribute('data-tactic-name', tactic.name);
   const summary = line(doc, 'summary', msg('{name} 怎么用', 'How to use {name}', {name:tactic.name}));
   details.append(summary, explanation(doc, tactic, lang));
-  example(doc, details, tactic);
+  example(doc, details, tactic, level, lang);
   if (level) practiceLink(details,level,tactic);
   entry.append(details);
 }
