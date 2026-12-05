@@ -9,6 +9,8 @@
 .brick-game .rewrite-status {color:inherit;}
 @media(pointer:coarse) { .brick-game button.rewrite-disclosure { min-width:44px;min-height:44px; } }
 .brick-game .rewrite-palette-title { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; width:100%; min-width:0; }
+.brick-game .rewrite-palette-title > .rewrite-controls { display:contents; }
+.brick-game .rewrite-palette-title .rewrite-rule-select { flex:1 1 6rem; }
 
 .brick-game .rewrite-instance { flex-basis:100%; }
 
