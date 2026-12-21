@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {useTactic} from '../runtime/use.js';
+import {useTactic,useForEmbedding} from '../runtime/use.js';
 
 export async function checkUse(check) {
   const level={
@@ -19,5 +19,11 @@ export async function checkUse(check) {
   assert.equal((await check(level,'use (1, 4), 5\nrfl')).ok,false);
   assert.equal((await check(level,'use (1, 4)\nuse 5\nrfl')).ok,false);
   assert.equal((await check(level,'use 4')).incomplete,false);
+  const image={id:'test-map',prelude:'def put {X : Type} (f : Int × Int → X) (p : Int × Int) := f p\n'+useForEmbedding('put _'),
+    theoremHeader:'theorem brickChallenge {X : Type} (f : Int × Int → X) : ∃ a b, put f (3,2) = put f (a,b) := by'};
+  const mapped=await check(image,'use 3, 2');
+  assert.equal(mapped.goalStates?.[0]?.target,'(3, 2) = (3, 2)');
+  assert.ok((await check(image,'use 3, 2\ndecide')).ok);
+  assert.equal((await check(image,'use 2, 3\ndecide')).ok,false);
   assert.equal((await check(level,'use (1, 4)\nuse 4\nuse 4')).ok,false);
 }
