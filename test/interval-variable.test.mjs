@@ -44,3 +44,11 @@ test('a placed interval block retains its variable during a recheck',()=>{
   saved.update(ctx);
   assert.equal(saved.node.children[1].value,'t');
 });
+
+test('old drafts distinguish a shadowed variable from a repeated hypothesis name',()=>{
+  const picker=createIntervalVariable(doc,block,'',true,()=>{});
+  assert.equal(picker.update(['j✝¹ : Nat','j✝ : 0 < j✝¹','j : j✝¹ < 3']),false);
+  assert.match(picker.node.children[0].textContent,/重名/);
+  assert.equal(picker.update(['j : Nat','h✝ : 0 < j','h : j < 3']),true);
+  assert.equal(picker.node.children[1].value,'j');
+});

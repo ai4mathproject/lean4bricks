@@ -6,9 +6,14 @@ import {builtInStep} from './model.js';
 // order. An empty menu still needs to tell the learner what is missing.
 function intervalState(context=[]) {
   const locals=bindings(context);
+  // Lean marks shadowed names with a dagger. An inaccessible hypothesis
+  // still supplies its bound, but a shadowed variable cannot be selected.
+  const hiddenVariable=context.some(row=>/^[^:]*✝[^:]*:\s*Nat$/u.test(row));
   const lower=new Map(), ranges=new Map();
   let tooLarge=false;
-  for (const type of locals.values()) {
+  for (const row of context) {
+    const type=row.match(/^.+?\s+:\s+(.+)$/u)?.[1];
+    if (!type) continue;
     const [left,right,...rest]=type.split(/\s*<\s*/u);
     if (!right || rest.length) continue;
     if (/^\d+$/u.test(left) && locals.get(right)==='Nat') lower.set(right,left);
@@ -18,7 +23,8 @@ function intervalState(context=[]) {
     }
   }
   const name=lower.keys().next().value;
-  const reason=tooLarge ? msg('最多枚举 25 个值','Up to 25 values')
+  const reason=hiddenVariable ? msg('变量重名，请改名','Rename the shadowed variable')
+    : tooLarge ? msg('最多枚举 25 个值','Up to 25 values')
     : name ? msg('{name} 缺少上界','Missing upper bound for {name}',{name})
     : msg('需要自然数的上下界','Requires a bounded Nat');
   return {ranges,reason};
