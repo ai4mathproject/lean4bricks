@@ -23,6 +23,8 @@ import { canonicalRewritePreset, isRewriteBlock, occurrenceOf, rewriteProbeRule,
 import { createRewriteLookup } from './rewrite-choices.js';
 import { createRewriteEditor } from './rewrite-editor.js';
 import {createSimpLocation} from './simp-location.js';
+import {introName} from './intro-name.js';
+import {bindings} from './rewrite-scope.js';
 import {createIntervalVariable} from './interval-variable.js';
 import {createHaveEditor,parseHave} from './have-editor.js';
 import {compositionMode,createComposedStep} from './composed-step.js';
@@ -508,7 +510,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     globalThis.history.replaceState(null, '', url);
   }
 
-  function askArgument(block, previous, label, onConfirm, findOpener) {
+  function askArgument(block, previous, label, onConfirm, findOpener, usedNames) {
     const dialog = element('dialog', 'argument-dialog');
     dialog.setAttribute('aria-label', label);
     const field = element('label', '', label);
@@ -530,6 +532,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       dialog.remove();
     };
     const update = () => {
+      if (usedNames?.has(input.value.trim())) {
+        preview.textContent = msg('这个名字已经在使用，请换一个。','This name is already in use.');
+        apply.disabled = true;
+        return;
+      }
       const step = builtInStep(block, input.value, true);
       preview.textContent = step?.text ?? uiText('请输入一行 Lean 表达式。');
       apply.disabled = !step;
@@ -565,7 +572,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     input.select();
   }
 
-  function argSelect(block, selected, free, onChange, label, fixedMenu) {
+  function argSelect(block, selected, free, onChange, label, fixedMenu, palette=false) {
     const select = element('select', 'argument');
     const naming = block.argumentKind==='name';
     select.setAttribute('aria-label', label);
@@ -603,10 +610,30 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       onChange(value, manual);
     };
     sync();
+    let usedNames;
+    if (palette && naming && block.code==='intro {arg}') {
+      let lastGoal;
+      const refresh=()=>{
+        const {ready,context,target}=paletteState();
+        if (!ready || !context) return;
+        const key=JSON.stringify([context,target]);
+        if (lastGoal===key) return;
+        lastGoal=key;
+        usedNames=bindings(context);
+        const names=menu.map(opt=>opt.value);
+        for (const opt of select.options) {
+          if (opt!==current && opt!==custom) opt.disabled=usedNames.has(opt.value);
+        }
+        const next=introName(target,usedNames,names,selected);
+        if (next!==selected) commit(next,!names.includes(next));
+      };
+      refreshMatches.push(refresh);
+      refresh();
+    }
     select.addEventListener('change', () => {
       if (select.selectedOptions[0] === custom) {
         sync();
-        askArgument(block, selected, label, value => commit(value, true));
+        askArgument(block, selected, label, value => commit(value, true), undefined, usedNames);
       } else if (select.selectedOptions[0] !== current) commit(select.value, !!menu.find(opt => opt.value === select.value)?.free);
     });
     return select;
@@ -763,7 +790,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           payload.free = manual;
           matched = null;
           update();
-        }, fieldLabel, filtered ? args : undefined);
+        }, fieldLabel, filtered ? args : undefined, true);
         if (naming) {
           const row = element('div','name-piece');
           row.append(trigger,field);

@@ -1,0 +1,14 @@
+// Prefer the name written in a universal quantifier. After an introduction
+// advance through the course's ordered choices without shadowing a local.
+export function introName(target,used,names,current) {
+  const binder=/^∀\s*\(?\s*([\p{L}_][\p{L}\p{M}\p{N}_'₀-₉]*)(?=[\s,:])/u.exec(target)?.[1];
+  if (binder && binder!=='_' && !used.has(binder)) return binder;
+  if (current && !used.has(current)) return current;
+  const start=names.indexOf(current)+1;
+  const available=[...names.slice(start),...names.slice(0,start)].filter(name=>!used.has(name));
+  if (!start && available.includes('h')) return 'h';
+  if (available.length) return available[0];
+  let n=1;
+  while (used.has('h'+n)) n++;
+  return 'h'+n;
+}
