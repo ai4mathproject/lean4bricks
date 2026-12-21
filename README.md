@@ -135,3 +135,9 @@ Lean4Bricks runtime. It does not need a locale export, source links or demo cour
 - Set `level.guidedPractice` to restrict proofs to the level palette and show hints on request. Set `level.teachTactics` for introductory lessons with tactic cards.
 - Set `level.composable` to enable typed term inputs. A course can provide `level.createWitnessEditor` to collect its own mathematical objects with blank inputs.
 - For small intervals import `intervalCases` from `runtime/interval-cases.js` and prepend it to the Lean prelude. Give a block `code: 'interval_cases {arg}'`, `argumentKind: 'interval'` and `args: []`. The menu follows the actual Nat variable and its two strict numerical bounds, in lower-then-upper order. The macro splits up to 25 cases. It leaves the predicate at each value to the player.
+
+### Giving an existential witness
+
+Import `useTactic` from `runtime/use.js` and prepend it to the prelude of lessons that introduce existential witnesses. A block with `code: 'use {arg}'`, `argumentKind: 'witness'` and `args: []` accepts a course-supplied blank input through `level.createWitnessEditor`. Composable lessons can also use an expression as the witness.
+
+The small core-only tactic `use w` handles one existential quantifier. It leaves the property to prove, including when a reflexive equality would be enough. For two witnesses, add two blocks. Saved single-witness steps using `apply Exists.intro` upgrade when a lesson opts into the new block.
