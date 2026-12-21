@@ -19,4 +19,9 @@ export async function checkApplyAt(check) {
   assert.equal((await check(level,'apply g at given')).incomplete,false);
   const withArgs={...level,theoremHeader:'theorem brickChallenge (P : Nat → Prop) (step : ∀ n, P n → P (n+1)) (h : P 3) : P 4 := by'};
   assert.ok((await check(withArgs,'apply step 3 at h\nexact h')).ok);
+  const section={id:'scope',blocks:[{code:'apply {arg}'}],
+    prelude:'class Setup (T : Type) where\n  x : T\nvariable {T : Type} [Setup T]',
+    theoremHeader:'theorem brickChallenge (q : T) : q = q := by'};
+  enableApplyAt(section);
+  assert.ok((await check(section,'rfl')).ok);
 }

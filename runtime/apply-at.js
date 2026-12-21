@@ -7,6 +7,7 @@ export const applyAtSyntax =
 export function enableApplyAt(level) {
   const block=level.blocks.find(b=>b.code==='apply {arg}');
   if (!block || block.applyAt) return;
-  level.prelude+='\n'+applyAtSyntax;
+  // Define the syntax outside any open section in the lesson.
+  level.prelude=applyAtSyntax+'\n'+level.prelude;
   block.applyAt=true;
 }
