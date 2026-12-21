@@ -1,4 +1,5 @@
 // Keep the Lean tactic body as the interchange format for both editors.
+import {words} from './lean-words.js';
 import { canonicalRewritePreset, rewriteRules, occurrenceOf, atOccurrence } from './rewrite-direction.js';
 const occurrenceSyntax = /^rewrite \(occs := \.pos \[([1-9]\d*)\]\) (\[[^\r\n]+\](?: at [^\r\n]+)?)$/u;
 
@@ -129,11 +130,20 @@ export function newDraft() {
   return { mode: 'blocks', steps: [], source: '', helpCount: 0, passed: false };
 }
 
+// Restrict the upgrade to single-witness commands from the old palette.
+// A complete constructor application with a proof argument is different.
+function upgradeWitness(source,blocks) {
+  if (!blocks.some(b=>b.argumentKind==='witness' && b.code==='use {arg}')) return source;
+  return source.replace(/^([ \t]*)apply Exists\.intro (.+)$/gmu,(line,space,arg)=>
+    words(arg).length===1 ? space+'use '+arg : line);
+}
+
 export function restoreDraft(saved, level) {
   const draft = newDraft();
   if (!saved || typeof saved.source !== 'string') return draft;
-  const update = source => level.draftUpdates && Object.hasOwn(level.draftUpdates, source)
-    ? level.draftUpdates[source] : level.migrateDraft?.(source) ?? source;
+  const update = source => upgradeWitness(
+    level.draftUpdates && Object.hasOwn(level.draftUpdates, source)
+      ? level.draftUpdates[source] : level.migrateDraft?.(source) ?? source, level.blocks);
   draft.source = saved.passed === true && level.completedDraftUpdates && Object.hasOwn(level.completedDraftUpdates, saved.source)
     ? level.completedDraftUpdates[saved.source] : update(saved.source);
   draft.mode = ['code', 'lines'].includes(saved.mode) ? saved.mode : 'blocks';
@@ -161,8 +171,9 @@ function restoreStep(saved, blocks, allowFree) {
     return { kind: 'custom', name: saved.name, parts, text: saved.text };
   }
   if (allowFree) {
-    const witness=blocks.find(b=>b.argumentKind==='witness' && saved.text.startsWith(b.code.split('{arg}')[0]));
-    if (witness) return builtInStep(witness,saved.text.slice(witness.code.indexOf('{arg}')),true);
+    const text=upgradeWitness(saved.text,blocks);
+    const witness=blocks.find(b=>b.argumentKind==='witness' && text.startsWith(b.code.split('{arg}')[0]));
+    if (witness) return builtInStep(witness,text.slice(witness.code.indexOf('{arg}')),true);
   }
   const block = blocks.find(item => item.id === saved.id);
   const rebuilt = block && builtInStep(block, saved.argument, allowFree && saved.free === true);

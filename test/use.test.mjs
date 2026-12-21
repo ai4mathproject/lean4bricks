@@ -3,7 +3,7 @@ import test from 'node:test';
 import {compositionMode,composeStep} from '../ui/composed-step.js';
 import {tacticsFor} from '../ui/reference/tactics.js';
 import {studyHints} from '../ui/study-hints.js';
-import {blocksFromSource,serializeSteps} from '../ui/model.js';
+import {blocksFromSource,serializeSteps,restoreDraft,availableCustom} from '../ui/model.js';
 
 const block={id:'w',code:'use {arg}',argumentKind:'witness',args:[]};
 const level={id:'supply',gameId:'test',blocks:[block],guidedPractice:true,context:[],
@@ -29,4 +29,18 @@ test('use help and tactic cards do not reveal witnesses from sample solutions',(
     assert.ok(hints.length && hints.every(h=>h.kind!=='example'));
     assert.doesNotMatch(JSON.stringify([hints,rule]),/17/);
   }
+});
+
+test('only opted-in lessons migrate single-witness drafts, saved solutions and custom bricks',()=>{
+  const source='apply Exists.intro (f a b)';
+  const legacy={id:'old',kind:'brick',text:source,argument:'(f a b)',free:true};
+  const saved=restoreDraft({source,steps:[legacy],passed:true,savedProofs:[source]},level);
+  assert.equal(saved.source,'use (f a b)');
+  assert.equal(saved.steps[0].id,block.id);
+  assert.deepEqual(saved.savedProofs,[saved.source]);
+  const custom=availableCustom({name:'pick',originLevelId:level.id,parts:[legacy]},level);
+  assert.equal(custom.text,saved.source);
+  const full='apply Exists.intro w hw';
+  assert.equal(restoreDraft({source:full},level).source,full);
+  assert.equal(restoreDraft({source},{blocks:[]}).source,source);
 });
