@@ -11,8 +11,8 @@ export function observationFile(level, declarations = '') {
       return lines.length;
     },
     example(prefix, commands) {
-      lines.push('', level.theoremHeader.replace(/^theorem brickChallenge\b/u, 'example'));
-      const header = lines.length;
+      const header = lines.length + 2;
+      lines.push('', ...level.theoremHeader.replace(/^theorem brickChallenge\b/u, 'example').split('\n'));
       if (prefix.trim()) lines.push(...prefix.split('\n').map(line => '  ' + line));
       lines.push('  focus');
       const focus = lines.length;

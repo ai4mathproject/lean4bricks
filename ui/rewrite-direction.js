@@ -106,13 +106,28 @@ function courseEquations(level) {
   return facts;
 }
 
+// Strip outer universal binders only for displaying an uninstantiated rule.
+// As soon as Lean returns a match, the editor shows the instantiated sides.
+function ruleEquation(type) {
+  const body = type.replace(/^(?:∀[^,]*,\s*)+/u,'');
+  return equation(body.replace(/(?<![:=<>])=(?![=>])/gu,' = ').replace(/↔/gu,' ↔ '));
+}
+
 function replacement(term, level, context) {
   const [name, ...args] = term.split(/\s+/u);
   if (!name.split('.').every(segment => identifier.test(segment))
       || !args.every(arg => identifier.test(arg) || /^\d+$/u.test(arg))) return null;
   for (const item of context || []) {
-    const match = /^([\p{L}_][\p{L}\p{N}_']*)\s*:\s+(.+)$/u.exec(item);
-    if (match?.[1] === name) return args.length ? null : equation(match[2]);
+    const match = /^([^:]+?)\s*:\s+(.+)$/u.exec(item);
+    if (!match) continue;
+    if (level.guidedPractice && match[1].split(/\s+/u).includes(name)) {
+      return args.length ? null : ruleEquation(match[2]);
+    }
+    if (match[1]===name) return args.length ? null : equation(match[2]);
+  }
+  if (!args.length && level.guidedPractice) {
+    const local = level.priorTheorems?.find(t=>t.name===name);
+    if (local?.declaration?.startsWith(name+' : ')) return ruleEquation(local.declaration.slice(name.length+3));
   }
   const fact = courseEquations(level).get(name);
   if (!fact || args.length > fact.params.length) return null;
@@ -131,11 +146,12 @@ export function describeRewrite(source, level, context) {
 }
 
 // Keep the theorem's written sides fixed, including when the rewrite runs backwards.
-export function rewriteOptionLabel(source, level, context, fallback, match = null) {
+export function rewriteOptionLabel(source, level, context, fallback, match = null, compact = false) {
   const rewrite = describeRewrite(source, level, context);
   if (!rewrite?.rules.length) return fallback;
   const labels = rewrite.rules.map(({term, reverse, sides}) => {
     const pair = match?.from && match?.to && rewrite.rules.length === 1 ? [match.from, match.to] : sides;
+    if (!pair && compact) return (reverse ? '← ' : '')+term;
     const [lhs,rhs] = pair ? (reverse ? [pair[1],pair[0]] : pair) : ['?lhs','?rhs'];
     return reverse ? '<- ' + term + ' : ' + lhs + ' <- ' + rhs : term + ' : ' + lhs + ' → ' + rhs;
   });

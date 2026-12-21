@@ -30,8 +30,8 @@ export function makeApplicableRulesChecker(compile) {
       for (const rule of pending.slice(i, i + 8)) {
         const probe = probeTactic(rule);
         if (!probe) { results.set(rule, null); continue; }
-        lines.push('', level.theoremHeader.replace(/^theorem brickChallenge\b/u, 'example'));
-        const header = lines.length;
+        const header = lines.length + 2;
+        lines.push('', ...level.theoremHeader.replace(/^theorem brickChallenge\b/u, 'example').split('\n'));
         if (prefix.trim()) lines.push(...prefix.split('\n').map(s => '  ' + s));
         lines.push('  focus', '    ' + probe.code);
         const tactic = lines.length;

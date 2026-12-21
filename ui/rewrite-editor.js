@@ -1,4 +1,6 @@
 import {msg} from '../i18n/ui.js';
+import {atLocation, rewriteScope} from './rewrite-scope.js';
+import {createRuleFilter} from './rule-filter.js';
 import {builtInStep, rewriteStep} from './model.js';
 import {atOccurrence, occurrenceOf, rewriteOptionLabel, rewriteProbeRule, rewriteRules} from './rewrite-direction.js';
 
@@ -28,7 +30,7 @@ function observedComparison(before, after, location) {
 // The rule selector owns the term. Only an indexed rewrite owns an occurrence.
 // All menu values are actual commands, independent of their translated captions.
 export function createRewriteEditor(doc, {level, block, presets, initial, difficulty, lookup, palette=false,
-  manual, onChange, onReady, onToggle, expanded=false}) {
+  manual, onChange, onReady, onToggle, expanded=false, checkRules}) {
   const el = (tag, cls) => {const n=doc.createElement(tag); if (cls) n.className=cls; return n;};
   const header = el('span','rewrite-controls');
   const rule = el('select','argument rewrite-rule-select');
@@ -46,7 +48,13 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
   const more = el('button','rewrite-more'); more.type='button';
   const below = el('div','rewrite-extra'); below.append(status,more,panel);
 
-  const bases = (presets.length ? presets.map(opt=>builtInStep(block,opt.value,opt.free)) : [builtInStep(block)]).filter(Boolean);
+  const authored = (presets.length ? presets.map(opt=>builtInStep(block,opt.value,opt.free)) : [builtInStep(block)]).filter(Boolean);
+  const scoped = block.selectLocation;
+  const location = scoped && el('select','rewrite-location');
+  const filter = scoped && checkRules && createRuleFilter(checkRules,paint);
+  let destination = rewriteRules(initial?.text || '')?.location || '⊢';
+  let bases = authored;
+  let contextKey;
   const easy = difficulty === 'easy', hard = difficulty === 'hard';
   const indexed = /^(?:nth_rw|nth_rewrite)\b/u.test(block.code) || !!occurrenceOf(initial?.text || bases[0]?.text || '');
   header.append(rule);
@@ -55,9 +63,17 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
     const symbol=el('span'); symbol.setAttribute('aria-hidden','true'); symbol.textContent='#';
     label.append(symbol,number);header.append(label);
   } else if (indexed) header.append(position);
+  if (location) {
+    const field = el('label','rewrite-destination');
+    const caption = el('span');
+    caption.textContent=msg('作用于','At');
+    location.setAttribute('aria-label',msg('改写对象','Rewrite at'));
+    field.append(caption,location);
+    header.append(field);
+  }
   header.append(toggle);
   const legacy = indexed && !/^(?:nth_rw|nth_rewrite)\b/u.test(block.code) && !occurrenceOf(bases[0]?.text || '');
-  let selected = initial || bases[0], spec, generation=0, dead=false, asked=false;
+  let selected = initial || (scoped ? null : bases[0]), spec, generation=0, dead=false, asked=false;
   let current, currentMatch;
   const pages = new Map(), inFlight = new Set(), failed = new Map(), checkedPositions = new Set();
   const labels = new Map();
@@ -80,10 +96,36 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
     }
     control.value=value || '';
   }
+  function updateScope() {
+    const context = spec.context ?? spec.before?.[0]?.context ?? [];
+    const {locations,rules} = rewriteScope(level,context,authored.map(step=>step.text));
+    // Preserve a saved row even while Lean is loading its preceding context.
+    // A new palette selection, however, must never refer to a vanished name.
+    if (destination!=='⊢' && !locations.has(destination)) {
+      if (!palette) locations.set(destination,'');
+      else if (spec.state==='ready') destination='⊢';
+    }
+    if (palette && selected && spec.state==='ready' && !rules.includes(atLocation(selected.text))) {
+      selected=null;
+    }
+    const targets = [['⊢',msg('目标','Goal')], ...[...locations.keys()].map(name=>[name,name])];
+    options(location,targets,destination);
+    location.title=locations.get(destination) || msg('当前目标','Current goal');
+    bases=rules.map(source=>rewriteStep(block,atLocation(source,destination))).filter(Boolean);
+    if (selected) selected=rewriteStep(block,atLocation(selected.text,destination));
+    filter?.update(level,spec.prefix,bases.map(s=>s.text),spec.state);
+  }
   function paint() {
     if (!spec || dead) return;
     const choices = new Map();
-    const put = (command,m) => choices.set(command,rewriteOptionLabel(command,level,spec.context,command,m));
+    const put = (command,m) => {
+      if (filter && !filter.has(command)) return;
+      const source=scoped ? atLocation(command) : command;
+      const context = spec.context ?? spec.before?.[0]?.context;
+      const label=rewriteOptionLabel(source,level,context,source,m,scoped);
+      const alias=level.courseLocale==='zh' && level.ruleLabels?.[label];
+      choices.set(command,typeof alias==='string' ? alias : label);
+    };
     for (const base of bases) {
       const source=stage(base.text), probe=baseRule(source), matches=values(source);
       if (!easy || !probe || (indexed && matches.length)) {
@@ -119,11 +161,12 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
       }
     }
     if (currentMatch && command && !hard) put(command,currentMatch);
-    const menu=[...choices];
-    if (manual && block.code.includes('{arg}')) menu.push([':manual',msg('手动输入…','Enter manually…')]);
+    const menu=scoped ? [...choices].map(([cmd,label])=>[atLocation(cmd),label]) : [...choices];
+    if (manual && !filter && block.code.includes('{arg}')) menu.push([':manual',msg('手动输入…','Enter manually…')]);
     if (!choices.size) menu.unshift(['',msg('选择规则…','Select a rule…')]);
-    options(rule,menu,command);
-    rule.disabled=!choices.size && !manual;
+    options(rule,menu,scoped && command ? atLocation(command) : command);
+    rule.title = choices.get(command) || '';
+    rule.disabled=!choices.size && (!manual || !!filter);
 
     position.hidden=!indexed || hard;
     number.hidden=!indexed || !hard;
@@ -147,7 +190,10 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
     more.disabled=!!inFlight.size;
     more.textContent = needPage && !hard ? (indexed ? msg('更多位置','More occurrences') : msg('更多规则','More rules')) : msg('重试匹配','Retry');
     const needsArgument = pages.get(probe)?.reason === 'pattern-needs-argument';
-    status.textContent = needsArgument && !hard ? msg('请指定定理参数','Supply a rule argument')
+    status.textContent = filter && filter.state==='loading' ? msg('筛选中…','Filtering…')
+      : filter && filter.state==='unavailable' ? msg('暂时无法检查改写规则','Cannot check rewrite rules right now')
+      : filter && filter.state==='done' && !choices.size ? msg('这里没有匹配的规则','No rules match here')
+      : needsArgument && !hard ? msg('请指定定理参数','Supply a rule argument')
       : easy && palette && !current && !inFlight.size && !needsRetry && pages.size && spec.state==='ready'
       ? msg('无可用匹配','No matching rule') : '';
     status.hidden=!status.textContent;
@@ -219,6 +265,7 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
     asked=true;
     const sources=easy ? bases.map(b=>b.text) : [];
     if (selected) sources.push(selected.text);
+    else if (current) sources.push(current.text);
     for (const source of sources) {
       const base=baseRule(source);
       if (base && !failed.has(base)) void fetchPage(base);
@@ -235,10 +282,22 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
   rule.addEventListener('change',()=>{
     if (rule.value===':manual') {
       paint();
-      manual?.(selected?.argument || '',arg=>{
-        const step=builtInStep(block,arg,true);if(step)commit(step.text);
+      const active=current || selected;
+      const argument=scoped && active ? rewriteStep(block,atLocation(active.text))?.argument : active?.argument;
+      manual?.(argument || '',arg=>{
+        const value=scoped && !arg.trim().startsWith('[') ? '['+arg.trim()+']' : arg;
+        const step=builtInStep(block,value,true);
+        if(step) commit(scoped ? atLocation(step.text,destination) : step.text);
       });
-    } else if (rule.value) commit(rule.value);
+    } else if (rule.value) commit(scoped ? atLocation(rule.value,destination) : rule.value);
+  });
+  if (location) location.addEventListener('change',()=>{
+    const active=current || selected;
+    destination=location.value;
+    resetMatches();
+    updateScope();
+    if (active) commit(atLocation(active.text,destination));
+    else { paint(); request(); }
   });
   position.addEventListener('change',()=>{if (current) commit(atOccurrence(current.text,Number(position.value)));});
   number.addEventListener('change',()=>{if (current) commit(atOccurrence(current.text,Number(number.value)));number.value=String(occurrenceOf(selected?.text) || 1);paint();});
@@ -250,13 +309,21 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
     if (!hard && page) { void fetchPage(page[0],page[1].next); return; }
     for (const [base,attempt] of [...failed]) void fetchPage(base,attempt.start,attempt.onlySelected);
   });
+  function resetMatches() {
+    generation++;
+    pages.clear(); failed.clear(); inFlight.clear(); checkedPositions.clear();
+    lookup?.retire?.();
+  }
   return {header,below,update(next) {
-    const changed=!spec || spec.prefix!==next.prefix || spec.state!==next.state;
-    if (changed) {generation++;pages.clear();failed.clear();inFlight.clear();checkedPositions.clear();lookup?.retire?.();}
+    const nextKey=scoped ? (next.context ?? next.before?.[0]?.context ?? []).join('\n') : undefined;
+    const changed=!spec || spec.prefix!==next.prefix || spec.state!==next.state || contextKey!==nextKey;
+    if (changed) resetMatches();
     const repaint=changed || spec.context!==next.context || spec.before!==next.before || spec.after!==next.after;
+    contextKey=nextKey;
     spec=next;
+    if (scoped && changed) updateScope();
     if (repaint) paint();
     if (next.auto!==false && (expanded || !hard && (easy || indexed || !palette || asked)) &&
         !doc.defaultView?.navigator?.connection?.saveData) request();
-  },destroy(){dead=true;generation++;lookup?.retire?.();}};
+  },destroy(){dead=true;filter?.update(level,'',[],'off');resetMatches();}};
 }

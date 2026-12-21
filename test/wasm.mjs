@@ -1,3 +1,4 @@
+import { checkTermSlots } from './typed-probe-wasm.mjs';
 import { checkIntervalCases } from './interval-cases-wasm.mjs';
 import assert from 'node:assert/strict';
 import { levels } from '../course/levels.js';
@@ -23,6 +24,7 @@ async function expect(level, body, expected, options) {
 
 try {
   await checkIntervalCases(check);
+  await checkTermSlots(checker.check);
   for (const level of levels) {
     const canonical = level.fixtures.valid[0];
     const stack = blocksFromSource(canonical, level.blocks);

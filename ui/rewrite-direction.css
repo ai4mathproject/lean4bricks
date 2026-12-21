@@ -1,17 +1,123 @@
-.brick-game .rewrite-controls { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.3rem; min-width:0; max-width:100%; flex:1; }
-.brick-game .rewrite-rule-select { flex:0 1 auto; max-width:100%; min-width:0; }
-.brick-game .rewrite-position,.brick-game .rewrite-number { max-width:100%; padding:.25rem; border:1px solid var(--line); border-radius:.35rem; font:inherit; font-size:.8rem; color:var(--ink); background:var(--panel); }
+/* Keep the action, rule and disclosure together. Only the rule field shrinks. */
+.brick-game .rewrite-palette-title,
+.brick-game .step-title:has(.rewrite-controls) {
+  display:flex;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:.25rem;
+  min-width:0;
+}
+.brick-game .rewrite-palette-title { width:100%; }
+.brick-game .rewrite-palette-title .tactic-trigger { flex:none; min-width:0; max-width:44%; }
+.brick-game .rewrite-palette-title button.piece {
+  min-width:0;
+  padding:.35rem .45rem;
+  min-height:2.1rem;
+  font-size:.9rem;
+  line-height:1.3;
+}
+.brick-game .step-title:has(.rewrite-controls) > strong { flex:none; max-width:40%; overflow-wrap:anywhere; }
+.brick-game .rewrite-controls {
+  display:inline-flex;
+  align-items:center;
+  flex:1 1 auto;
+  gap:.15rem;
+  min-width:0;
+  max-width:100%;
+}
+.brick-game select.rewrite-rule-select {
+  flex:1 1 auto;
+  min-width:0;
+  max-width:100%;
+  width:100%;
+  min-height:2.1rem;
+  padding:.3rem .2rem;
+  font-size:.81rem;
+  color:var(--ink);
+  text-overflow:ellipsis;
+}
+.brick-game button.rewrite-disclosure {
+  flex:none;
+  display:inline-grid;
+  place-items:center;
+  width:1.5rem;
+  min-height:2.1rem;
+  padding:0;
+  border:0;
+  border-radius:.35rem;
+  background:transparent;
+  color:var(--leaf);
+  font-size:1rem;
+  line-height:1;
+}
+.brick-game button.rewrite-disclosure:is(:hover,[aria-expanded="true"]) { background:var(--pale-leaf); }
+
+/* Indexed rewrites put the occurrence below the rule, never below the caret. */
+.brick-game .rewrite-controls:has(.rewrite-position,.rewrite-number-field) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  row-gap:.3rem;
+}
+.brick-game :is(.rewrite-palette-title,.step-title):has(.rewrite-position,.rewrite-number-field) { align-items:flex-start; }
+.brick-game .rewrite-position,.brick-game .rewrite-number-field { grid-column:1; grid-row:2; justify-self:start; }
+.brick-game .rewrite-position,.brick-game .rewrite-number {
+  min-width:0; max-width:100%; padding:.25rem; border:1px solid var(--line);
+  border-radius:.35rem; font:inherit; font-size:.8rem; color:var(--ink); background:var(--panel);
+}
+.brick-game .rewrite-number-field { display:inline-flex; align-items:baseline; gap:.2rem; max-width:100%; }
 .brick-game .rewrite-number { width:4rem; }
-.brick-game button.rewrite-disclosure { margin-inline-start:auto; padding:.2rem .4rem; border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+
 .brick-game .rewrite-extra { min-width:0; max-width:100%; font-size:.82rem; }
-.brick-game .rewrite-comparison { display:flex; align-items:baseline; flex-wrap:wrap; gap:.15rem .5rem; padding:.3rem 0; }
-.brick-game .rewrite-comparison code { white-space:pre-wrap; overflow-wrap:anywhere; }
-.brick-game .rewrite-status {color:inherit;}
-@media(pointer:coarse) { .brick-game button.rewrite-disclosure { min-width:44px;min-height:44px; } }
-.brick-game .rewrite-palette-title { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; width:100%; min-width:0; }
-.brick-game .rewrite-palette-title > .rewrite-controls { display:contents; }
-.brick-game .rewrite-palette-title .rewrite-rule-select { flex:1 1 6rem; }
+.brick-game .rewrite-comparison {
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:.25rem .45rem;
+  margin-block:.35rem; padding:.4rem .55rem; border-radius:.4rem; background:var(--canvas);
+}
+.brick-game .rewrite-comparison code { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.brick-game .rewrite-comparison > span { color:var(--leaf); }
+.brick-game .rewrite-instance { flex-basis:100%; color:var(--ink-soft); }
+.brick-game .rewrite-status { color:inherit; }
+@media (max-width:44rem) {
+  .brick-game .palette-entry:has(.rewrite-palette-title) { grid-column:1/-1; }
+}
+@media (pointer:coarse) {
+  .brick-game .rewrite-palette-title button.piece,
+  .brick-game select.rewrite-rule-select,
+  .brick-game button.rewrite-disclosure { min-height:44px; }
+  .brick-game button.rewrite-disclosure { width:44px; }
+}
 
-.brick-game .rewrite-instance { flex-basis:100%; }
+/* Equation and destination are separate controls. Keep the disclosure beside
+   the equation on narrow palettes; give the destination a full second row. */
+.brick-game :is(.palette-entry,.step-row):has(.rewrite-location) { container-type:inline-size; }
+.brick-game .rewrite-destination {
+  display:inline-flex; gap:.3rem; align-items:center; flex:none;
+  min-width:0; max-width:100%; font-size:.79rem; color:var(--ink-soft);
+}
+.brick-game .rewrite-destination > span { white-space:nowrap; }
+.brick-game select.rewrite-location {
+  font:inherit; min-height:2.1rem; min-width:0; max-width:8rem; padding:.28rem .3rem;
+  color:var(--ink); background:var(--panel); border:1px solid var(--line);
+  border-radius:.375rem; text-overflow:ellipsis;
+}
+.brick-game .step-block:has(.rewrite-location) { width:100%; }
+.brick-game .rewrite-controls:has(.rewrite-location) { gap:.28rem; }
+@container (max-width: 21rem) {
+  .brick-game :is(.rewrite-palette-title,.step-title):has(.rewrite-location) { align-items:flex-start; }
+  .brick-game .rewrite-controls:has(.rewrite-location) {
+    display:grid; grid-template-columns:minmax(0,1fr) auto;
+  }
+  .brick-game .rewrite-controls:has(.rewrite-location) .rewrite-disclosure { grid-column:2; grid-row:1; }
+  .brick-game .rewrite-destination { grid-column:1/-1; grid-row:2; }
+  .brick-game .rewrite-destination select { flex:1; max-width:none; }
+  .brick-game .rewrite-controls:has(.rewrite-location) :is(.rewrite-position,.rewrite-number-field) { grid-row:3; }
+}
+@media (pointer:coarse) {
+  .brick-game select.rewrite-location { min-height:44px; }
+}
 
-.brick-game .rewrite-number-field { display:inline-flex; align-items:baseline; gap:.2rem; }
+.brick-game .simp-piece { gap:.3rem; }
+.brick-game .simp-piece .rewrite-destination { flex:1; }
+.brick-game .simp-piece .simp-location { min-height:1.9rem; }
+@media (pointer:coarse) {
+  .brick-game .simp-piece .simp-location { min-height:44px; }
+}

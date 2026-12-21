@@ -26,7 +26,8 @@ export function builtInStep(block, argument = choices(block)[0]?.value ?? '', fr
     if (!argument.trim()) return null;
     if (free ? /[\n\r\u2028\u2029]/u.test(argument) : !options.some(option => option.value === argument)) return null;
   }
-  const source = block.code.split('{arg}').join(argument);
+  const source = block.argumentKind==='location' && argument==='⊢'
+    ? 'simp' : block.code.split('{arg}').join(argument);
   const text = free ? source : canonicalRewritePreset(source);
   return { kind: 'brick', id: block.id, argument, text, ...(free ? {free: true} : {}) };
 }
@@ -131,15 +132,17 @@ export function newDraft() {
 export function restoreDraft(saved, level) {
   const draft = newDraft();
   if (!saved || typeof saved.source !== 'string') return draft;
+  const update = source => level.draftUpdates && Object.hasOwn(level.draftUpdates, source)
+    ? level.draftUpdates[source] : level.migrateDraft?.(source) ?? source;
   draft.source = saved.passed === true && level.completedDraftUpdates && Object.hasOwn(level.completedDraftUpdates, saved.source)
-    ? level.completedDraftUpdates[saved.source] : saved.source;
+    ? level.completedDraftUpdates[saved.source] : update(saved.source);
   draft.mode = ['code', 'lines'].includes(saved.mode) ? saved.mode : 'blocks';
   draft.passed = saved.passed === true;
   if (draft.passed && Array.isArray(saved.savedProofs)) {
-    draft.savedProofs = [...new Set(saved.savedProofs.filter(p => typeof p === 'string' && p.trim()))];
+    draft.savedProofs = [...new Set(saved.savedProofs.filter(p => typeof p === 'string' && p.trim()).map(update))];
   }
   draft.story = draft.passed && Boolean(level.storyAxiom) && saved.story === true;
-  draft.helpCount = Number.isSafeInteger(saved.helpCount) && saved.helpCount > 0 ? saved.helpCount : 0;
+  draft.helpCount = !level.guidedPractice && Number.isSafeInteger(saved.helpCount) && saved.helpCount > 0 ? saved.helpCount : 0;
   draft.steps = blocksFromSource(draft.source, level.blocks);
   if (Array.isArray(saved.steps)) {
     const steps = saved.steps.map(step => restoreStep(step, level.blocks, true));
@@ -156,6 +159,10 @@ function restoreStep(saved, blocks, allowFree) {
     const parts = saved.parts.map(part => part?.kind === 'brick' ? restoreStep(part, blocks, allowFree) : null);
     if (!parts.every(Boolean) || serializeSteps(parts) !== saved.text) return null;
     return { kind: 'custom', name: saved.name, parts, text: saved.text };
+  }
+  if (allowFree) {
+    const witness=blocks.find(b=>b.argumentKind==='witness' && saved.text.startsWith(b.code.split('{arg}')[0]));
+    if (witness) return builtInStep(witness,saved.text.slice(witness.code.indexOf('{arg}')),true);
   }
   const block = blocks.find(item => item.id === saved.id);
   const rebuilt = block && builtInStep(block, saved.argument, allowFree && saved.free === true);

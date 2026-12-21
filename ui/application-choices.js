@@ -7,6 +7,7 @@ const nameStart = new RegExp('^(@?' + ident + ')(?=\\s|$)','u');
 const knownDeclarations = new Map(facts.map(fact => [fact.name, fact.declaration]));
 
 export function applicationOperation(block) {
+  if (block?.argumentKind==='witness') return null;
   return application.exec(block?.code || '')?.[1] ?? null;
 }
 
@@ -28,7 +29,8 @@ function namedTerm(operation, selected) {
 // catalog was built. Unknown syntax falls back to Lean's declaration query.
 function knownSchema(term, level) {
   const name = term?.replace(/^@/, '');
-  const decl = level?.referencePage ? level.referencePage.theorems.find(f=>f.name===name)?.declaration : knownDeclarations.get(name);
+  const available = level?.referencePage?.theorems ?? level?.priorTheorems;
+  const decl = available ? available.find(f => f.name === name)?.declaration : knownDeclarations.get(name);
   if (!decl) return null;
   let text = decl.slice(term.replace(/^@/, '').length).trimStart();
   const parameters = [];
@@ -151,7 +153,7 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
     schemaText.textContent = !hard ? '' : (spec.explicit && spec.selected) || applicationTemplate(spec.block,spec.level);
     query.hidden = hard ? !term : !problem;
     manual.hidden = !onManual || !hard;
-    query.disabled = pending || (!hard && !ready) || (hard && !knownSchema(term,spec.level) && !ready);
+    query.disabled = pending || (!hard && !ready) || (hard && !knownSchema(term, spec.level) && !ready);
     query.setAttribute('aria-expanded',String(opened));
     query.textContent = problem ? msg('重试','Retry') : opened ? msg('收起','Collapse') : msg('参数','Parameters');
     actions.hidden = query.hidden && manual.hidden;
@@ -186,7 +188,7 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
     const term = chosenTerm();
     if (destroyed || pending || (!hard && spec.state !== 'ready') || (hard && !term)) return;
     opened = true; problem = '';
-    if (hard && (schema = knownSchema(term,spec.level))) { paint(); return; }
+    if (hard && (schema = knownSchema(term, spec.level))) { paint(); return; }
     const mine = generation;
     abort?.abort(); abort = new AbortController();
     pending = true; paint();

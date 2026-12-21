@@ -1,84 +1,12 @@
+import {parseSignature} from './lean-signature.js';
+import {groupEnd,words} from './lean-words.js';
 import {observationFile, observationErrors} from './lean-observation.js';
 import { remainingGoals } from '../proof.js';
 import { facts, inventory } from './reference/catalog.js';
 
 const id = /^[\p{L}_][\p{L}\p{N}\p{M}_'₀-₉]*(?:\.[\p{L}_][\p{L}\p{N}\p{M}_'₀-₉]*)*$/u;
 const core = ['And.intro','Or.inl','Or.inr','Iff.intro','Exists.intro','True.intro','Eq.refl','Eq.symm','Eq.trans'];
-const close = {'(':')','{':'}','[':']','⟨':'⟩','⦃':'⦄','«':'»'};
 const noResult = reason => ({available:false,reason,matches:[],next:null});
-
-function groupEnd(s, start) {
-  const stack = [];
-  for (let p = start; p < s.length; p++) {
-    const ch = s[p];
-    if (close[ch]) stack.push(close[ch]);
-    else if (ch === stack.at(-1)) stack.pop();
-    if (!stack.length) return p + 1;
-  }
-  return -1;
-}
-
-// Parse argument boundaries from Lean's own pretty-printer; never use this
-// formatting code to decide whether a mathematical rule applies.
-function words(s) {
-  const out = [];
-  for (let i = 0; i < s.length;) {
-    if (/\s/u.test(s[i])) { i++; continue; }
-    const start = i;
-    while (i < s.length && !/\s/u.test(s[i])) {
-      if (close[s[i]]) { i = groupEnd(s,i); if (i < 0) return []; }
-      else i++;
-    }
-    out.push(s.slice(start,i));
-  }
-  return out;
-}
-
-function arrow(s) {
-  for (let i=0;i<s.length;i++) {
-    if (close[s[i]]) { const end = groupEnd(s,i); if(end<0) return -1; i=end-1; }
-    else if (s[i]==='→') return i;
-  }
-  return -1;
-}
-
-function parseSignature(term,type) {
-  const parameters = [];
-  let rest = type.trim();
-  const base = {term,type,parameters};
-  while (rest) {
-    if (rest.startsWith('∀ ')) {
-      rest = rest.slice(2).trimStart();
-      while (rest[0] !== ',') {
-        if (!close[rest[0]]) return {...base,conclusion:rest,parsed:false};
-        const end = groupEnd(rest,0);
-        if (end<0) return {...base,conclusion:rest,parsed:false};
-        const inner = rest.slice(1,end-1);
-        const at = inner.indexOf(' : ');
-        if (at < 0) return {...base,conclusion:rest,parsed:false};
-        const names = inner.slice(0,at).trim().split(/\s+/u);
-        if (names.some(n=>!id.test(n))) return {...base,conclusion:rest,parsed:false};
-        parameters.push(...names.map(name=>({name,type:inner.slice(at+3),implicit:rest[0]!=='(',anonymous:name==='_'})));
-        rest = rest.slice(end).trimStart();
-      }
-      rest = rest.slice(1).trimStart();
-      continue;
-    }
-    const pos = arrow(rest);
-    if (pos < 0) break;
-    const left = rest.slice(0,pos).trim();
-    let named = false;
-    if (close[left[0]] && groupEnd(left,0) === left.length) {
-      const inside = left.slice(1,-1), at = inside.indexOf(' : ');
-      if (at > 0 && id.test(inside.slice(0,at))) {
-        parameters.push({name:inside.slice(0,at),type:inside.slice(at+3),implicit:left[0]!=='('}); named=true;
-      }
-    }
-    if (!named) parameters.push({name:'arg'+(parameters.length+1),type:left,implicit:false,anonymous:true});
-    rest=rest.slice(pos+1).trimStart();
-  }
-  return {...base,conclusion:rest,parsed:true};
-}
 
 function validText(s) {
   return typeof s==='string' && s.trim() && !/[\n\r\u2028\u2029]/u.test(s) &&
@@ -90,9 +18,12 @@ function headOf(term) {
 }
 
 async function context(level,prefix,operation,selected,compile,signal) {
-  const known = new Set([...core,...(inventory[level.id] || []).map(index=>facts[index].name)]);
+  const available = level.priorTheorems ?? (inventory[level.id] || []).map(index => facts[index]);
+  const known = new Set([...core, ...available.map(fact => fact.name)]);
   const presets = new Set();
+  if (level.blocks?.some(block=>block.argumentKind==='witness')) known.delete('Exists.intro');
   for(const block of level.blocks || []) {
+    if (block.argumentKind==='witness') continue;
     if(!block.code.startsWith(operation+' ')) continue;
     for(const arg of block.args?.length ? block.args : ['']) {
       const move=block.code.replace('{arg}',typeof arg==='string'?arg:arg.value);
@@ -136,7 +67,11 @@ async function context(level,prefix,operation,selected,compile,signal) {
 function resultFor(diagnostics,row,tactic,schemas) {
   if(observationErrors(diagnostics,row).length) return null;
   const proofLog=diagnostics.find(d=>d.line===row.positions[0] && d.severity==='info' && d.message.includes('Try this:'));
-  const expression=proofLog?.message.match(/(?:^|\n)\s*(?:\[apply\]\s*)?(?:exact|refine)\s+([\s\S]+)$/u)?.[1]?.trim();
+  const suggestion = proofLog?.message.match(/Try this:\s*(?:\[apply\]\s*)?([\s\S]+)/u)?.[1]?.trim();
+  // show_term may wrap its printed witness when it mentions an anonymous group
+  // instance. Keep the actual probe in the player's original naming context.
+  const unwrapped = suggestion?.match(/^\(expose_names;\s*([\s\S]+)\)$/u)?.[1] ?? suggestion;
+  const expression = unwrapped?.match(/^(?:exact|refine)\s+([\s\S]+)$/u)?.[1]?.trim();
   const state=diagnostics.find(d=>d.line===row.positions[1]&&d.severity==='info');
   if(!expression || !state) return null;
   const parts=words(expression);
