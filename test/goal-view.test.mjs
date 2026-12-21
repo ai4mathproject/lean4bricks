@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { branchName, describeContext, goalReading } from '../ui/goal-view.js';
+import { branchName, describeContext, goalReading, renderGoalStage } from '../ui/goal-view.js';
 
 test('reads the outer connective rather than operators inside other subgoals', () => {
   const ctx = 'P Q R : Prop';
@@ -32,4 +32,19 @@ test('uses readable branch names and retains custom or anonymous names', () => {
   assert.equal(branchName('left.succ', 1), '左分支 › 后继情形');
   assert.equal(branchName('custom', 0), 'custom');
   assert.equal(branchName('', 2), '目标 3');
+});
+
+test('finishing practice clears the task, its reading and any old branches',()=>{
+  const fields=new Map();
+  const root={querySelector(key) {
+    if(!fields.has(key)) fields.set(key,{options:[],dataset:{},replaceChildren(){}});
+    return fields.get(key);
+  }};
+  const level={guidedPractice:true,courseLocale:'zh',statement:'P ∧ Q',context:[],
+    guide:{describe(){assert.fail('a closed proof should not get a new task');}}};
+  renderGoalStage(root,level,{ok:true,goalStates:[]});
+  assert.equal(fields.get('[data-goals]').textContent,'没有待证目标');
+  assert.ok(fields.get('[data-goal-meaning]').hidden);
+  assert.ok(fields.get('[data-branch-wrap]').hidden);
+  assert.ok(fields.get('[data-turnstile]').hidden);
 });

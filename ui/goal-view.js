@@ -156,7 +156,9 @@ export function renderGoalStage(root, level, result, selected = 0) {
   }
   if (guide && active && !cursor && !result?.beforeError) label = '现在要证';
   find('[data-goal-label]').textContent = label;
-  const noOpenGoal = prefixClosed || cursorClosed || noCursor || cursorPending;
+  // A cleared practice stack should not fall back to the original problem.
+  const complete = level.guidedPractice && result?.ok && !active && !cursor && result.completion!=='story';
+  const noOpenGoal = complete || prefixClosed || cursorClosed || noCursor || cursorPending;
   const note = guide && !noOpenGoal && guide.describe(current.target,current.context);
   const facts = find('[data-facts]');
   const paired = guide && !noOpenGoal;
