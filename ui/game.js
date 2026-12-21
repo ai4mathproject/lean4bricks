@@ -697,7 +697,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       const paintButton = () => {
         const step = selectedStep();
         code.hidden = (have || witness) && !step;
-        code.textContent = step?.text ?? (witness ? item.code.split(' {arg}')[0] : have ? 'have' : app && mode === 'hard' ? applicationTemplate(item, level)
+        code.textContent = step?.text ?? (witness || item.argumentKind==='interval' ? item.code.split(' {arg}')[0] : have ? 'have' : app && mode === 'hard' ? applicationTemplate(item, level)
           : easy && (app || baseStep()) ? msg('请选择一种匹配结果','Choose a verified instance') : uiText('先填写参数'));
         inlineCode.textContent = code.textContent;
         setAvailable(!!step);
@@ -742,14 +742,15 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       } else if (contextFields.has(item.argumentKind)) {
         const row = element('div','name-piece simp-piece');
         const field = contextFields.get(item.argumentKind)(root.ownerDocument,item,argument,true,step=>{
-          payload.argument = step.argument;
-          payload.free = !!step.free;
-          paletteValues.set(item.id, {argument:step.argument, free:!!step.free});
+          payload.argument = step?.argument ?? '';
+          payload.free = !!step?.free;
+          if (step) paletteValues.set(item.id, {argument:step.argument, free:!!step.free});
+          else paletteValues.delete(item.id);
           update();
         });
         row.append(trigger,field.node);
         entry.append(row);
-        const refresh=()=>{entry.hidden=field.update(paletteContext())===false;};
+        const refresh=()=>field.update(paletteContext());
         refreshMatches.push(refresh);
         refresh();
       } else if (!rewriting && item.code.includes('{arg}') && (!app || mode === 'auto')) {

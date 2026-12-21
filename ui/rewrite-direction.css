@@ -117,7 +117,11 @@
 
 .brick-game .simp-piece { gap:.3rem; }
 .brick-game .simp-piece .rewrite-destination { flex:1; }
-.brick-game .simp-piece .simp-location { min-height:1.9rem; }
+.brick-game .simp-piece .interval-field > span { white-space:normal; overflow-wrap:anywhere; }
+.brick-game .simp-piece:has(.interval-field) { flex-wrap:wrap; }
+.brick-game .simp-piece:has(.interval-field) .tactic-trigger { flex:none; max-width:100%; }
+.brick-game .simp-piece .interval-field { flex:1 1 auto; }
+.brick-game .simp-piece .rewrite-location { min-height:1.9rem; }
 @media (pointer:coarse) {
-  .brick-game .simp-piece .simp-location { min-height:44px; }
+  .brick-game .simp-piece .rewrite-location { min-height:44px; }
 }

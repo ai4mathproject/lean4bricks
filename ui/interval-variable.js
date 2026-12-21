@@ -2,48 +2,63 @@ import {msg} from '../i18n/ui.js';
 import {bindings} from './rewrite-scope.js';
 import {builtInStep} from './model.js';
 
-// Follow the student's local names. Lean checks the actual inequalities.
-export function intervalVariables(context=[]) {
+// These are the strict Nat bounds consumed by the course macro in binder
+// order. An empty menu still needs to tell the learner what is missing.
+function intervalState(context=[]) {
   const locals=bindings(context);
   const lower=new Map(), ranges=new Map();
-  for(const type of locals.values()) {
+  let tooLarge=false;
+  for (const type of locals.values()) {
     const [left,right,...rest]=type.split(/\s*<\s*/u);
     if (!right || rest.length) continue;
     if (/^\d+$/u.test(left) && locals.get(right)==='Nat') lower.set(right,left);
-    if (lower.has(left) && /^\d+$/u.test(right) && BigInt(right) <= BigInt(lower.get(left))+26n)
-      ranges.set(left,lower.get(left)+' < '+left+' < '+right);
+    if (lower.has(left) && /^\d+$/u.test(right)) {
+      if (BigInt(right) > BigInt(lower.get(left))+26n) tooLarge=true;
+      else ranges.set(left,lower.get(left)+' < '+left+' < '+right);
+    }
   }
-  return ranges;
+  const name=lower.keys().next().value;
+  const reason=tooLarge ? msg('最多枚举 25 个值','Up to 25 values')
+    : name ? msg('{name} 缺少上界','Missing upper bound for {name}',{name})
+    : msg('需要自然数的上下界','Requires a bounded Nat');
+  return {ranges,reason};
+}
+
+export function intervalVariables(context) {
+  return intervalState(context).ranges;
 }
 
 export function createIntervalVariable(doc, block, initial, palette, onChange) {
   const node=doc.createElement('label');
-  node.className='rewrite-destination';
+  node.className='rewrite-destination interval-field';
   const caption=doc.createElement('span');
-  caption.textContent=msg('变量','Variable');
   const menu=doc.createElement('select');
   menu.className='rewrite-location interval-variable';
   menu.setAttribute('aria-label',msg('区间内的自然数变量','Bounded natural number'));
   node.append(caption,menu);
-  let selected=initial;
+  let selected=initial, previous;
   function select(name) {
     selected=name;
     menu.value=name;
-    onChange(builtInStep(block,name,true));
+    onChange(name ? builtInStep(block,name,true) : null);
   }
   menu.addEventListener('change',()=>select(menu.value));
   return {node,update(context) {
-    const variables=intervalVariables(context);
-    if (!palette && selected && !variables.has(selected)) variables.set(selected,selected);
-    menu.replaceChildren(...Array.from(variables,([name,range])=>{
+    const key=context?.join('\n') ?? null;
+    if (previous===key) return !menu.disabled;
+    previous=key;
+    const {ranges,reason}=intervalState(context);
+    if (!palette && selected && !ranges.has(selected)) ranges.set(selected,selected);
+    menu.hidden=menu.disabled=!ranges.size;
+    caption.textContent=ranges.size ? msg('变量','Variable') : reason;
+    menu.replaceChildren(...Array.from(ranges,([name,range])=>{
       const option=doc.createElement('option');
       option.textContent=option.value=name;
       option.title=range;
       return option;
     }));
-    if (!variables.size) return false;
-    if (palette && !variables.has(selected)) select(variables.keys().next().value);
+    if (palette && !ranges.has(selected)) select(ranges.keys().next().value ?? '');
     else menu.value=selected;
-    return true;
+    return !!ranges.size;
   }};
 }
