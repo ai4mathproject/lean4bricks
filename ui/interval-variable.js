@@ -10,7 +10,7 @@ export function intervalVariables(context=[]) {
     const [left,right,...rest]=type.split(/\s*<\s*/u);
     if (!right || rest.length) continue;
     if (/^\d+$/u.test(left) && locals.get(right)==='Nat') lower.set(right,left);
-    if (lower.has(left) && /^\d+$/u.test(right))
+    if (lower.has(left) && /^\d+$/u.test(right) && BigInt(right) <= BigInt(lower.get(left))+26n)
       ranges.set(left,lower.get(left)+' < '+left+' < '+right);
   }
   return ranges;

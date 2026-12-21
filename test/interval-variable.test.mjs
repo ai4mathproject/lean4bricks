@@ -12,6 +12,7 @@ const ctx=['m t : Nat','hm : 0 < m','lo : 2 < t','hi : t < 6'];
 test('interval enumeration uses both strict bounds and an actual Nat variable',()=>{
   assert.equal(intervalVariables(['m : Nat','h : 0 < m','all : ∀ t, t < 6']).size,0);
   assert.equal(intervalVariables(['n : Int','pos : 0 < n','lim : n < 4']).size,0);
+  assert.equal(intervalVariables(['n : Nat','pos : 0 < n','lim : n < 1000000']).size,0);
   assert.deepEqual([...intervalVariables(ctx)],[['t','2 < t < 6']]);
   let step;
   const picker=createIntervalVariable(doc,block,'',true,next=>{step=next;});
