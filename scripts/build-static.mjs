@@ -9,6 +9,7 @@ if (gameOption >= 0 && !process.argv[gameOption + 1]) throw new Error('--game re
 const external = gameOption >= 0;
 const game = external ? resolve(process.argv[gameOption + 1]) : root;
 const config = external ? JSON.parse(await readFile(join(game, 'game.json'), 'utf8')) : {};
+if (config.inlineCourse && config.leanCourse) throw new Error('Pick one course format');
 if (config.leanCourse) await exportCourse(game);
 const output = join(game, 'dist');
 const temp = await mkdtemp(join(game, '.static-build-'));
@@ -32,12 +33,21 @@ try {
       await writeFile(join(site,'course/levels.js'), "export {levels} from './compiled.mjs';\n");
       await writeFile(join(site,'course/sources.js'), "export {sourceByLevel} from './compiled.mjs';\n");
     }
+    if (config.inlineCourse) {
+      // Lesson text and Lean definitions are in course/levels.js. There is no
+      // upstream-source index or bundled prefix belonging to these lessons.
+      await writeFile(join(site,'course/sources.js'), 'export const sourceByLevel = new Map();\n', {flag:'wx'})
+        .catch(error => {if (error.code !== 'EEXIST') throw error;});
+      await rm(join(site,'packs'), {recursive:true});
+      await mkdir(join(site,'packs'));
+      await writeFile(join(site,'packs/catalog.mjs'), 'export const catalog = {packs:[]};\n');
+    }
     const localeData = join(site, 'i18n/courses/data');
     await rm(localeData, {recursive:true});
     try {
       await cp(join(game, 'i18n/courses/data'), localeData, {recursive:true});
     } catch (error) {
-      if (!config.leanCourse || error.code !== 'ENOENT') throw error;
+      if ((!config.leanCourse && !config.inlineCourse) || error.code !== 'ENOENT') throw error;
       // An original course can use the Lean-authored lesson text directly.
       await mkdir(localeData,{recursive:true});
       await writeFile(join(localeData,'structure.json'), JSON.stringify({levels:{},worlds:{},games:{},references:{}}));

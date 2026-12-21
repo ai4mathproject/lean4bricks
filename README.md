@@ -123,3 +123,15 @@ The build runs Lake, reads the course schema exported by Lean, and writes a stat
 ### Teaching alternate proofs
 
 A Lean-authored level can provide `solutions`. Each route supplies localized `title` and `note` fields. Omit `proof` to display the challenge proof, or capture an alternative with `some (steps% by ...)`. The exporter includes each displayed proof in the verified fixtures. The learner unlocks the comparison after completing the level. `tacticExamples` records a command applied to the starting goal, its expected targets in order, and a localized explanation. An empty target array means the command closes the goal.
+
+## Independent JavaScript courses
+
+A course with inline translations can set `"inlineCourse": true` in `game.json` and export
+`levels` from `course/levels.js`. Use `node scripts/build-static.mjs --game PATH` after
+preparing the runtime. Its `dist/` contains the course, its own storage key and the
+Lean4Bricks runtime. It does not need a locale export, source links or demo course packs.
+
+- Supply `level.courseText.zh` and `level.courseText.en`, plus a `level.worldGraph` with nodes and edges.
+- Set `level.guidedPractice` to restrict proofs to the level palette and show hints on request. Set `level.teachTactics` for introductory lessons with tactic cards.
+- Set `level.composable` to enable typed term inputs. A course can provide `level.createWitnessEditor` to collect its own mathematical objects with blank inputs.
+- For small intervals import `intervalCases` from `runtime/interval-cases.js` and prepend it to the Lean prelude. Give a block `code: 'interval_cases {arg}'`, `argumentKind: 'interval'` and `args: []`. The menu follows the actual Nat variable and its two strict numerical bounds, in lower-then-upper order. The macro splits up to 25 cases. It leaves the predicate at each value to the player.
