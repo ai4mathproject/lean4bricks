@@ -1,7 +1,7 @@
 import {msg} from '../i18n/ui.js';
 import {builtInStep} from './model.js';
 import {bindings,hypothesisLocations} from './rewrite-scope.js';
-import {slotParams,parameterTypes} from './term-types.js';
+import {slotParams,parameterTypes,typeEnvironment} from './term-types.js';
 import {readTerm,value,application,ref,termText} from './term-bricks.js';
 import {createTermComposer} from './term-composer.js';
 
@@ -115,12 +115,20 @@ export function createHaveEditor(doc,{block,initial,onPreview,onCommit,level,pro
   quick.append(line(msg('依据','Fact'),basis),args);
   function showQuick() {
     const facts=hypothesisLocations(latest,{propositionHeads:level?.propositionHeads});
+    // A course may also offer proved book results. They are sources for
+    // have, not local assumptions until the student binds one.
+    for (const key of block.bookFacts ?? []) {
+      if (locals.has(key)) continue;
+      const type=typeEnvironment(level,latest).get(key);
+      if (type) facts.set(key,type);
+    }
     const selected=tree?.fn?.name || tree?.name || '';
     if (selected && !facts.has(selected) && (!palette || locals.has(selected))) facts.set(selected,locals.get(selected)||'');
     basis.replaceChildren(...['',...facts.keys()].map(key=>{
       const option=doc.createElement('option');
       option.value=key;
-      option.textContent=key||msg('选择假设','Choose a fact');
+      const description=level?.courseLocale==='zh' && block.bookFacts?.includes(key) && level.ruleLabels?.[key];
+      option.textContent=description ? key+' · '+description : key||msg('选择依据','Choose a fact');
       option.title=facts.get(key)||'';
       return option;
     }));
@@ -160,7 +168,7 @@ export function createHaveEditor(doc,{block,initial,onPreview,onCommit,level,pro
   }
   basis.addEventListener('change',()=>{
     const key=basis.value;
-    const count=slotParams(key,locals.get(key)).length;
+    const count=slotParams(key,locals.get(key) ?? typeEnvironment(level,latest).get(key)).length;
     tree=!key ? null : count ? application(ref(key),Array(count).fill(null)) : ref(key);
     showQuick();
   });

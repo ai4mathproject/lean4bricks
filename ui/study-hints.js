@@ -53,8 +53,10 @@ function practiceHints(level,source,result,branch,language,authored) {
   }
   if (result?.beforeError) hints.unshift(note(msg('先修改或移除出错的积木。下面的提示针对出错前的目标。',
     'Correct or remove the failed step. These hints refer to the preceding goal.')));
+  for (const text of help?.details ?? []) hints.push({...note(text),plain:true,lang:language});
   const next=help ? help.example : nextExample(level,source);
   if (next && !next.startsWith('use ')) hints.push(note(next,'example','workspace'));
+  for (const text of help?.alternatives ?? []) hints.push({...note(text),plain:true,lang:language});
   return hints;
 }
 
