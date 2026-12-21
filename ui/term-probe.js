@@ -14,7 +14,7 @@ export function makeTermProbe(compile) {
     const doc=observationFile(level);
     const checked=head && safeName.test(head) ? doc.check(head) : 0;
     let tactic;
-    if (mode==='witness') tactic='refine Exists.intro ('+text+') ?_';
+    if (mode==='witness') tactic=command?.startsWith('use ') ? command : 'refine Exists.intro ('+text+') ?_';
     else if (mode==='rw' && !partial) tactic=command;
     else if (mode==='rw' || mode==='have') tactic='have brickTermResult := '+text;
     else if (partial) tactic='refine '+text;

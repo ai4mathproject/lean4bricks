@@ -723,7 +723,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       const setAvailable = bindAddButton(brick, trigger, label);
       const paintButton = () => {
         const step = selectedStep();
-        code.hidden = (have || witness) && !step;
+        code.hidden = have && !step;
         code.textContent = step?.text ?? (witness || item.argumentKind==='interval' ? item.code.split(' {arg}')[0] : have ? 'have' : app && mode === 'hard' ? applicationTemplate(item, level)
           : easy && (app || baseStep()) ? msg('请选择一种匹配结果','Choose a verified instance') : uiText('先填写参数'));
         inlineCode.textContent = code.textContent;

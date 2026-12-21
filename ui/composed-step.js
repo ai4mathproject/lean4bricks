@@ -10,7 +10,7 @@ import {hypothesisLocations} from './rewrite-scope.js';
 
 export function compositionMode(block) {
   if (!block) return null;
-  if (block.code==='apply Exists.intro {arg}') return 'witness';
+  if (block.code==='use {arg}' || block.code==='apply Exists.intro {arg}') return 'witness';
   if (block.code==='rw {arg}' || block.code==='rw [{arg}]') return 'rw';
   if (/^(exact|apply) (?:[\w.]+ )?\{arg\}$/u.test(block.code) && block.argumentKind!=='witness')
     return block.code.split(' ')[0];
@@ -159,7 +159,7 @@ export function createComposedStep(doc,{level,block,initial,onCommit,probe,schem
     }
     paint();
   }
-  if (mode==='apply' && !level.initialGoals) {
+  if (mode==='apply' && !level.initialGoals && !level.blocks?.some(b=>b.code==='use {arg}')) {
     // Start an existential introduction from a blank witness, never a solution.
     const supply=btn(msg('给出元素','Give a witness'),()=>{
       fields[0].composer.setTerm(application(ref('Exists.intro'),[null,null]));
