@@ -80,7 +80,8 @@ export function createHaveEditor(doc,{block,initial,onPreview,onCommit,level,pro
     return readTerm(arg.slice(arg.indexOf(':=')+2));
   }
   let tree=saved ? asTerm(initial.argument) : null;
-  let compact=block.pairInput && (!tree || tree.kind==='ref' ||
+  const quickMode=block.pairInput || level?.simpleByDefault;
+  let compact=quickMode && (!tree || tree.kind==='ref' ||
     (tree.kind==='app' && tree.fn.kind==='ref' && tree.args.every(a=>a.kind!=='app')));
   let latest=[], settings={};
   const composition=createTermComposer(doc,{
@@ -113,7 +114,7 @@ export function createHaveEditor(doc,{block,initial,onPreview,onCommit,level,pro
   }
   quick.append(line(msg('依据','Fact'),basis),args);
   function showQuick() {
-    const facts=hypothesisLocations(latest);
+    const facts=hypothesisLocations(latest,{propositionHeads:level?.propositionHeads});
     const selected=tree?.fn?.name || tree?.name || '';
     if (selected && !facts.has(selected) && (!palette || locals.has(selected))) facts.set(selected,locals.get(selected)||'');
     basis.replaceChildren(...['',...facts.keys()].map(key=>{
@@ -181,10 +182,10 @@ export function createHaveEditor(doc,{block,initial,onPreview,onCommit,level,pro
     if(!compact) composition.setTerm(tree);
     refresh();
   });
-  if(block.pairInput) node.append(quick,toggle);
+  if(quickMode) node.append(quick,toggle);
   node.append(composition.node);
   // Later lessons can start from an editable compound proof or annotation.
-  if (!block.pairInput) {
+  if (!quickMode && block.args.length) {
     const templates=doc.createElement('select');
     templates.className='have-templates';
     templates.setAttribute('aria-label',msg('载入表达式','Load expression'));
@@ -209,7 +210,7 @@ export function createHaveEditor(doc,{block,initial,onPreview,onCommit,level,pro
     contextKey=key;
     latest=context ?? [];
     settings=options;
-    if (block.pairInput && typeof options.simple==='boolean') {
+    if (quickMode && typeof options.simple==='boolean') {
       toggle.hidden=true;
       const nextMode=options.simple && canSimplify();
       if (compact && !nextMode) composition.setTerm(tree);
