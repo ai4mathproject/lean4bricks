@@ -1,3 +1,4 @@
+import { checkIntervalCases } from './interval-cases-wasm.mjs';
 import assert from 'node:assert/strict';
 import { levels } from '../course/levels.js';
 import { makeProofChecker } from '../proof.js';
@@ -21,6 +22,7 @@ async function expect(level, body, expected, options) {
 }
 
 try {
+  await checkIntervalCases(check);
   for (const level of levels) {
     const canonical = level.fixtures.valid[0];
     const stack = blocksFromSource(canonical, level.blocks);
