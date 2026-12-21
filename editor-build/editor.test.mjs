@@ -46,6 +46,10 @@ test('local whole editor preserves composition, runs editing commands, and locat
     editor.focusLine(1,30);
     key('Tab',9);
     assert.equal(textarea.value,'∀');
+    editor.refresh({...data,source:'3 \\bullet'});
+    editor.focusLine(1,30);
+    key('Tab',9);
+    assert.equal(textarea.value,'3 •');
     editor.refresh({...data,source:'\\<>'});
     editor.focusLine(1,30);
     key('Tab',9);
@@ -78,4 +82,26 @@ test('local whole editor preserves composition, runs editing commands, and locat
     assert.equal(textarea.value,'rfl');
   } finally { editor.destroy(); dom.window.close(); }
   assert.equal(textarea.hidden,false);
+});
+
+test('line editor expands the scalar product abbreviation without replacing the rest of the line',async()=>{
+  const {setupLineEditor}=await import('../ui/line-editor.js');
+  const dom=new JSDOM('<main></main>');
+  const {window}=dom;
+  try {
+    const host=window.document.querySelector('main');
+    let value;
+    const editor=setupLineEditor(host,{onEdit:source=>{value=source;}});
+    for(const shortcut of ['\\bullet','\\smul']){
+      const left='3 '+shortcut;
+      editor.refresh({source:left+' x'});
+      editor.focusLine(1,left.length);
+      const input=host.querySelector('input');
+      const tab=()=>input.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}));
+      assert.equal(tab(),false);
+      assert.equal(value,'3 • x');
+      assert.equal(input.selectionStart,3);
+      assert.equal(tab(),true);
+    }
+  } finally {dom.window.close();}
 });
