@@ -150,6 +150,8 @@ export function rewriteOptionLabel(source, level, context, fallback, match = nul
   const rewrite = describeRewrite(source, level, context);
   if (!rewrite?.rules.length) return fallback;
   const labels = rewrite.rules.map(({term, reverse, sides}) => {
+    const alias=level?.rewriteLabels?.[term];
+    if (alias) return (reverse ? '← ' : '')+(level.courseLocale==='zh' ? alias : term);
     const pair = match?.from && match?.to && rewrite.rules.length === 1 ? [match.from, match.to] : sides;
     if (!pair && compact) return (reverse ? '← ' : '')+term;
     const [lhs,rhs] = pair ? (reverse ? [pair[1],pair[0]] : pair) : ['?lhs','?rhs'];

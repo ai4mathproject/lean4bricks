@@ -1,3 +1,4 @@
+import {practiceContext} from './rewrite-scope.js';
 import { msg } from '../i18n/ui.js';
 import { stageGoal } from './stage.js';
 
@@ -116,6 +117,7 @@ export function renderGoalStage(root, level, result, selected = 0) {
   const find = selector => root.querySelector(selector);
   if (!result && level.initialGoals) result = {goalStates:level.initialGoals};
   const current = stageGoal(level, result, selected);
+  const visibleContext=practiceContext(level,contextRows(current.context));
   const states = result?.goalStates || [];
   const active = states[current.index];
   const count = find('[data-goal-count]');
@@ -162,11 +164,11 @@ export function renderGoalStage(root, level, result, selected = 0) {
   const note = guide && !noOpenGoal && guide.describe(current.target,current.context);
   const facts = find('[data-facts]');
   const paired = guide && !noOpenGoal;
-  facts.hidden = !paired || !current.context;
+  facts.hidden = !paired || !visibleContext.length;
   if (facts.hidden) facts.replaceChildren();
   else {
     const rules = new Map(level.priorTheorems.map(r=>[r.name,r.description]));
-    facts.replaceChildren(...contextRows(current.context).map(binding=>{
+    facts.replaceChildren(...visibleContext.map(binding=>{
       const row = document.createElement('div');
       const code = document.createElement('code');
       code.textContent = binding;
@@ -191,9 +193,10 @@ export function renderGoalStage(root, level, result, selected = 0) {
   const reading = find('[data-goal-reading]');
   reading.textContent = level.guidedPractice || result?.ok || noOpenGoal ? '' : goalReading(current.target, current.context);
   reading.hidden = !reading.textContent;
-  find('[data-context-wrap]').hidden = !!paired || !current.context || noOpenGoal;
+  find('[data-context-wrap]').hidden = !!paired || !visibleContext.length || noOpenGoal;
   find('[data-context-label]').textContent = result?.ok ? msg("题目给出的变量与假设", "Original assumptions and objects") : msg("当前变量与假设", "Available assumptions and objects");
   if (paired) return;
+  current.context=visibleContext.join('\n');
   const context = find('[data-context]');
   if (context.dataset.source === current.context) return;
   context.dataset.source = current.context;

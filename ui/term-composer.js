@@ -347,7 +347,7 @@ export function createTermComposer(doc,{initial,pairInput,onEdit,level,mode='hav
       target=settings.target ?? '';
       ready=settings.ready!==false;
       all=typeEnvironment(level,context);
-      names=hypothesisLocations(context);
+      names=hypothesisLocations(context,level);
       params.clear();
       for (const [key,type] of all) {
         if (!names.has(key) && !['Prop','Type'].includes(type)) names.set(key,type);

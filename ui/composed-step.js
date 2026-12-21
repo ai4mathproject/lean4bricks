@@ -148,7 +148,7 @@ export function createComposedStep(doc,{level,block,initial,onCommit,probe,schem
       } else add(initial && mode!=='rw'?readTerm(initial.argument):null);
     } else for(const f of fields) f.composer.update(settings.context,settings);
     if(mode==='rw' && block.code==='rw {arg}'){
-      const names=hypothesisLocations(settings.context);
+      const names=hypothesisLocations(settings.context,level);
       if (initial && destination!=='⊢') names.set(destination,names.get(destination)||'');
       if (destination!=='⊢' && !names.has(destination)) destination='⊢';
       location.replaceChildren(...['⊢',...names.keys()].map(key=>{

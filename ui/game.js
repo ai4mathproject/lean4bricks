@@ -24,7 +24,7 @@ import { createRewriteLookup } from './rewrite-choices.js';
 import { createRewriteEditor } from './rewrite-editor.js';
 import {createSimpLocation} from './simp-location.js';
 import {introName} from './intro-name.js';
-import {bindings} from './rewrite-scope.js';
+import {bindings,hypothesisLocations} from './rewrite-scope.js';
 import {createIntervalVariable} from './interval-variable.js';
 import {createHaveEditor,parseHave} from './have-editor.js';
 import {compositionMode,createComposedStep} from './composed-step.js';
@@ -623,6 +623,37 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       onChange(value, manual);
     };
     sync();
+    if (palette && block.liveFacts) {
+      const prompt=element('option','',msg('选择依据…','Choose a fact…'));
+      prompt.value='';
+      prompt.disabled=true;
+      select.prepend(prompt);
+      const fixed=menu.length;
+      let last;
+      const refresh=()=>{
+        const context=paletteContext();
+        if (!context) return;
+        const names=hypothesisLocations(context,level);
+        const key=JSON.stringify([...names]);
+        if (last===key) return;
+        last=key;
+        const dynamic=menu.splice(fixed);
+        for (const opt of dynamic) opt.node.remove();
+        for (const [name,type] of names) {
+          if (menu.some(opt=>opt.value===name)) continue;
+          const node=element('option','',name);
+          node.value=name;
+          node.title=type;
+          select.insertBefore(node,current);
+          menu.push({value:name,free:true,node});
+        }
+        if (dynamic.some(o=>o.value===selected) && !names.has(selected)) commit('',false);
+        else sync();
+        if (!selected) select.value='';
+      };
+      refreshMatches.push(refresh);
+      refresh();
+    }
     let usedNames;
     if (palette && naming && block.code==='intro {arg}') {
       let lastGoal;
@@ -718,7 +749,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         ? savedArg?.appManual : savedArg?.verifiedAt === draft.source);
       const have = item.argumentKind==='have';
       const witness = item.argumentKind==='witness' && !!level.createWitnessEditor;
-      const first = have || witness || (app && mode !== 'auto') ? undefined : args[0];
+      const first = have || witness || item.liveFacts || (app && mode !== 'auto') ? undefined : args[0];
       const {argument, free} = (useSaved && savedArg) || {argument:first?.value ?? '', free:!!first?.free};
       const label = blockLabel(item);
       const brick = button('', msg('添加策略：{label}', 'Add block: {label}', {label}), 'piece palette-piece');
