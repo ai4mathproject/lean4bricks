@@ -10,7 +10,7 @@ function fixture(t) {
     <select class="rewrite-rule-select"><option>rw [one]</option><option>rw [← one]</option></select>
     <select class="have-source"><option value="">Choose</option><option>two</option></select>
     <select class="application-results" hidden><option>apply one</option></select>
-    </div><div data-steps><select data-theorem="exact"><option>one</option><option>h</option></select></div></main>`);
+    </div><div data-steps><select data-theorem="exact"><option>one _ _</option><option>h</option></select></div></main>`);
   t.after(()=>window.close());
   const root=window.document.querySelector('main');
   const level={courseLocale:'zh',priorTheorems:[
@@ -59,6 +59,8 @@ test('search, keyboard and reverse rw preserve Lean commands and leave destinati
   $('.theorem-use').click();
   assert.equal($('.rewrite-rule-select').value,'rw [← one]');
   open('[data-theorem=exact]');
+  assert.equal($('.theorem-option').textContent,'第一条');
+  assert.equal($('.theorem-option').dataset.value,'one _ _');
   const search=$('.theorem-search');
   search.value='x = 5';
   search.dispatchEvent(new window.Event('input'));

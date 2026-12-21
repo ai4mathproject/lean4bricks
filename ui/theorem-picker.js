@@ -24,8 +24,10 @@ function choice(select,option,book,local,level) {
   const alias=theorem?.label || (level.courseLocale==='zh' && level.ruleLabels?.[name]);
   let label=option.textContent;
   if (alias && typeof alias==='string') {
-    // Keep the distinguishing arguments of different instances of a rule.
-    label=alias+term.slice(term.split(/\s+/u)[0].length);
+    // Show explicit arguments, but keep inference placeholders out of the
+    // mathematical title. The underlying option still contains the Lean term.
+    const args=term.slice(term.split(/\s+/u)[0].length);
+    label=alias+(/^(?:\s+_)+$/u.test(args)?'':args);
     if(rule) label=(rule.reverse?'← ':'→ ')+label;
     if(rewrite?.location) label+=' at '+rewrite.location;
     if(select.matches('.application-results')) label+=option.textContent.slice(value.length);
