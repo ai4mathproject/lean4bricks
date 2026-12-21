@@ -44,3 +44,11 @@ test('only opted-in lessons migrate single-witness drafts, saved solutions and c
   assert.equal(restoreDraft({source:full},level).source,full);
   assert.equal(restoreDraft({source},{blocks:[]}).source,source);
 });
+
+test('the witness upgrade composes with older per-course draft maps',()=>{
+  const source='apply Exists.intro w';
+  for (const key of [source,'use w']) {
+    const old={...level,draftUpdates:{[key]:source+'\nrfl'}};
+    assert.equal(restoreDraft({source},old).source,'use w\nrfl');
+  }
+});

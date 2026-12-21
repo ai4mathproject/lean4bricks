@@ -141,9 +141,14 @@ function upgradeWitness(source,blocks) {
 export function restoreDraft(saved, level) {
   const draft = newDraft();
   if (!saved || typeof saved.source !== 'string') return draft;
-  const update = source => upgradeWitness(
-    level.draftUpdates && Object.hasOwn(level.draftUpdates, source)
-      ? level.draftUpdates[source] : level.migrateDraft?.(source) ?? source, level.blocks);
+  const update = source => {
+    // An older course migration may be indexed by either spelling.
+    const upgraded=upgradeWitness(source,level.blocks);
+    const key=level.draftUpdates && Object.hasOwn(level.draftUpdates,source) ? source : upgraded;
+    if (level.draftUpdates && Object.hasOwn(level.draftUpdates,key))
+      return upgradeWitness(level.draftUpdates[key],level.blocks);
+    return level.migrateDraft?.(upgraded) ?? upgraded;
+  };
   draft.source = saved.passed === true && level.completedDraftUpdates && Object.hasOwn(level.completedDraftUpdates, saved.source)
     ? level.completedDraftUpdates[saved.source] : update(saved.source);
   draft.mode = ['code', 'lines'].includes(saved.mode) ? saved.mode : 'blocks';
