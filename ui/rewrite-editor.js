@@ -302,7 +302,7 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
   position.addEventListener('change',()=>{if (current) commit(atOccurrence(current.text,Number(position.value)));});
   number.addEventListener('change',()=>{if (current) commit(atOccurrence(current.text,Number(number.value)));number.value=String(occurrenceOf(selected?.text) || 1);paint();});
   toggle.addEventListener('click',()=>{expanded=!expanded;onToggle?.(expanded);if(expanded)request();paint();});
-  for (const event of ['focus','pointerdown']) rule.addEventListener(event,request);
+  for (const event of ['focus','pointerdown','theorem-open']) rule.addEventListener(event,request);
   position.addEventListener('focus',request);
   more.addEventListener('click',()=>{
     const page = [...pages].find(([,v])=>v.next);

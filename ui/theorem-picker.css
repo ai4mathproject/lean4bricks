@@ -1,0 +1,81 @@
+.brick-game select.theorem-native { display:none !important; }
+.brick-game button.theorem-trigger {
+  display:flex; align-items:center; justify-content:space-between; gap:.6rem;
+  min-width:0; max-width:100%; min-height:2.1rem; padding:.32rem .55rem;
+  text-align:start; font-size:.83rem; line-height:1.45; font-weight:500;
+  color:var(--ink); background:var(--panel); overflow-wrap:anywhere;
+}
+.brick-game .theorem-trigger::after {
+  content:''; flex:none; width:.4rem; height:.4rem; margin:.05rem .16rem .22rem;
+  border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
+.brick-game button.theorem-trigger:is(:hover,[aria-expanded=true]) { border-color:var(--leaf); }
+.brick-game :is(.apply-controls,.rewrite-controls) button.theorem-trigger { flex:1 1 9rem; }
+.brick-game .have-fields label button.theorem-trigger { grid-column:auto; justify-self:stretch; }
+.brick-game dialog.theorem-picker {
+  width:min(48rem,calc(100vw - 1.5rem)); max-width:none; height:min(31rem,90vh);
+  height:min(31rem,90dvh); max-height:none; margin:auto; padding:0; overflow:hidden;
+  color:var(--ink); background:var(--panel); border:1px solid var(--line);
+  border-radius:1rem; box-shadow:0 1rem 4rem #08172d33; line-height:1.55;
+}
+.brick-game .theorem-picker[open] { display:grid; grid-template-rows:auto minmax(0,1fr); }
+.theorem-picker::backdrop { background:var(--overlay); }
+.theorem-heading {
+  display:flex; align-items:center; gap:.65rem; padding:.6rem .75rem .6rem 1.1rem;
+  border-bottom:1px solid var(--line);
+}
+.theorem-heading .theorem-op {
+  font-size:.9rem; color:var(--leaf); background:var(--pale-leaf); border-radius:.3rem; padding:.1rem .5rem;
+}
+.brick-game .theorem-heading .theorem-close {
+  font-size:1.4rem; line-height:1; padding:.35rem .55rem; margin-inline-start:auto; border:0; color:var(--muted);
+}
+.theorem-content { display:grid; min-height:0; grid-template-columns:42% minmax(0,1fr); }
+.theorem-menu, .theorem-detail { display:grid; min-width:0; min-height:0; gap:.55rem; }
+.theorem-menu {
+  grid-template-rows:auto minmax(0,1fr); padding:.8rem .7rem .6rem;
+  background:var(--canvas); border-inline-end:1px solid var(--line);
+}
+.brick-game input.theorem-search {
+  width:100%; min-width:0; border:1px solid var(--line); border-radius:.5rem;
+  padding:.48rem .6rem; background:var(--panel); font-size:.85rem;
+}
+.theorem-choices, .theorem-preview { overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; }
+.theorem-group, .theorem-preview .theorem-caption {
+  display:block; font-size:.77rem; color:var(--muted); font-weight:650; letter-spacing:.03em;
+}
+.theorem-group { padding:.65rem .5rem .22rem; }
+.theorem-group:first-child { padding-top:.15rem; }
+.brick-game .theorem-picker .theorem-option {
+  display:block; width:100%; border:1px solid transparent; background:transparent;
+  text-align:start; font-size:.89rem; line-height:1.45; padding:.48rem .55rem; overflow-wrap:anywhere;
+}
+.brick-game .theorem-picker .theorem-option[aria-pressed=true]::after { content:' ✓'; color:var(--leaf); }
+.brick-game .theorem-picker .theorem-option.previewing {
+  background:var(--pale-leaf); border-color:var(--block-lip); color:var(--leaf);
+}
+.brick-game .theorem-picker .theorem-option:focus-visible { outline-offset:-2px; }
+.theorem-empty { padding:.5rem; font-size:.9rem; color:var(--muted); }
+.theorem-detail { grid-template-rows:minmax(0,1fr) auto; padding:1.2rem 1rem 1rem 1.25rem; }
+.brick-game .theorem-preview h3 { margin:0; font-size:1.09rem; line-height:1.45; }
+.brick-game .theorem-preview p { margin:.22rem 0 0; font-size:.96rem; line-height:1.65; }
+.brick-game .theorem-preview p.theorem-summary { color:var(--ink-soft); font-size:.9rem; margin-top:.42rem; }
+.theorem-preview .theorem-caption { margin-top:.85rem; color:var(--leaf); }
+.brick-game .theorem-preview code {
+  display:block; white-space:pre-wrap; overflow-wrap:anywhere; padding:.6rem .7rem; margin-top:.28rem;
+  background:var(--canvas); border:1px solid var(--detail); border-radius:.4rem; font-size:.8rem;
+}
+.brick-game .theorem-picker .theorem-use {
+  justify-self:end; min-width:6rem; background:var(--title-bar); color:white; font-size:.94rem; font-weight:600; border:0;
+}
+@media (max-width:38rem) {
+  .brick-game dialog.theorem-picker { height:94vh; height:94dvh; }
+  .theorem-content { grid-template-columns:minmax(0,1fr); grid-template-rows:41% minmax(0,1fr); }
+  .theorem-menu { border-inline-end:none; border-bottom:1px solid var(--line); padding:.6rem; }
+  .theorem-detail { padding:.75rem; }
+  .brick-game .theorem-picker .theorem-use { width:100%; }
+}
+@media (pointer:coarse) {
+  .brick-game button.theorem-trigger, .brick-game .theorem-picker :is(input,button) { min-height:44px; }
+  .brick-game input.theorem-search { font-size:1rem; }
+}

@@ -1,3 +1,5 @@
+import {installTheoremPicker} from './theorem-picker.js';
+import {levelReference} from './reference/index.js';
 import { createSolutionBook } from './solution-book.js';
 import { tacticName } from './reference/tactics.js';
 import { availableCustom, blocksFromSource, builtInStep, choices, customParts, rewriteStep, moveStep, restoreDraft, serializeSteps, snapshotDraft } from './model.js';
@@ -366,6 +368,17 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
   }
 
   const stackCanvas = $('[data-steps]');
+  const theoremPicker=installTheoremPicker(root,{
+    getLevel:()=>level,
+    getTheorems:()=>levelReference(level,levels,undefined,activeLocale(),resources).theorems,
+    getContext:select=>{
+      const row=select.closest('.step-row');
+      if(!row) return paletteContext() ?? [];
+      const i=Number(row.dataset.stepIndex);
+      return liveOutcome?.stepGoals?.[i]?.[0]?.context ?? (i===0 ? level.context : []) ?? [];
+    },
+    hideTooltip:()=>tooltips.hide(),
+  });
   function paintDropZone() {
     const zone = stackCanvas.querySelector('.drop-zone');
     if (!zone) return;
@@ -593,6 +606,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
   function argSelect(block, selected, free, onChange, label, fixedMenu, palette=false) {
     const select = element('select', 'argument');
     const naming = block.argumentKind==='name';
+    if(['apply {arg}','exact {arg}'].includes(block.code)) select.dataset.theorem=block.code.split(' ')[0];
     select.setAttribute('aria-label', label);
     if (naming) {
       select.classList.add('name-choice');
@@ -616,6 +630,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       if (naming) select.style.setProperty('--name-width',Math.max(3,Array.from(selected).length)+'ch');
       const fallback = !!selected && !menu.some(opt => opt.value === selected) &&
         select.querySelector('[data-group-names]')?.value!==selected;
+      if(select.dataset.theorem) current.dataset.term=selected;
       current.hidden = !fallback;
       current.disabled = current.hidden;
       if (fallback) current.selected = true;
@@ -736,6 +751,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     }
     for (const item of level.blocks) {
       const entry = element('div', 'palette-entry');
+      entry.dataset.proofOp=item.code.split(' ')[0];
       if (level.showBlock && item.argumentKind!=='witness') {
         const visible=()=>{
           const state=liveOutcome?.goalStates?.[0] ?? (!draft.source.trim() && level.initialGoals?.[0]);
@@ -991,6 +1007,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
 
   function stepRow(step, i) {
     const row = element('div', 'step-row');
+    row.dataset.stepIndex=String(i);
+    row.dataset.proofOp=step.text.split(' ')[0];
     row.classList.toggle('step-current', i + 1 === stepCursor);
     const controls = element('div', 'step-actions');
     const title = element('div', 'step-title');
@@ -1261,6 +1279,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     }
     for (const refresh of refreshMatches) refresh();
     if (draft.mode === 'blocks') for (const control of rowMatches) control.refresh();
+    theoremPicker.refresh();
     const displayed = cursorOutcome ?? outcome;
     const canPick = draft.mode==='blocks' && !stepCursor && !selectedBranch && applicationState()==='ready';
     renderGoalStage(root, level, displayed, selectedBranch,canPick ? simpFocus : undefined);
