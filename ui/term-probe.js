@@ -14,7 +14,9 @@ export function makeTermProbe(compile) {
     const doc=observationFile(level);
     const checked=head && safeName.test(head) ? doc.check(head) : 0;
     let tactic;
-    if (mode==='witness') tactic=command?.startsWith('use ') ? command : 'refine Exists.intro ('+text+') ?_';
+    const forward=mode==='apply' && command?.startsWith('apply ') && command.includes(' at ');
+    if (forward) tactic=command;
+    else if (mode==='witness') tactic=command?.startsWith('use ') ? command : 'refine Exists.intro ('+text+') ?_';
     else if (mode==='rw' && !partial) tactic=command;
     else if (mode==='rw' || mode==='have') tactic='have brickTermResult := '+text;
     else if (partial) tactic='refine '+text;
@@ -26,7 +28,7 @@ export function makeTermProbe(compile) {
     let skeleton;
     if (mode==='witness') {
       skeleton=doc.example(prefix,['refine Exists.intro ?brickWitness ?_','trace_state']);
-    } else if ((mode==='exact' || mode==='apply') && checked && arity) {
+    } else if (!forward && (mode==='exact' || mode==='apply') && checked && arity) {
       const args=Array.from({length:arity},(_,i)=>'?brickParam'+i);
       skeleton=doc.example(prefix,['refine '+[head,...args].join(' '),'trace_state']);
     }

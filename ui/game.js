@@ -22,6 +22,7 @@ import { arrangeStudio, revealStep, setupToolTabs } from './layout.js';
 import { canonicalRewritePreset, isRewriteBlock, occurrenceOf, rewriteProbeRule, rewriteMenu } from './rewrite-direction.js';
 import { createRewriteLookup } from './rewrite-choices.js';
 import { createRewriteEditor } from './rewrite-editor.js';
+import {createApplyLocation,splitApplication} from './apply-location.js';
 import {createSimpLocation} from './simp-location.js';
 import {introGroup,introName} from './intro-name.js';
 import {bindings,hypothesisLocations} from './rewrite-scope.js';
@@ -777,7 +778,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       const code = element('code', 'palette-code');
       const rewriting = isRewriteBlock(item);
       const baseStep = () => builtInStep(item,payload.argument,payload.free);
-      let rewriteSelection, matched, refreshApplication;
+      let rewriteSelection, matched, refreshApplication, applicationField;
       const bulkIntro=item.argumentKind==='intros';
       const selectedStep = () => {
         if (bulkIntro && !canIntroduceAll(paletteState().target)) return null;
@@ -856,6 +857,23 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         const refresh=()=>field.update(paletteContext(),paletteState().target);
         refreshMatches.push(refresh);
         refresh();
+      } else if (item.applyAt) {
+        const row=element('div','name-piece apply-piece');
+        applicationField=createApplyLocation(root.ownerDocument,{
+          level,block:item,initial:argument,palette:true,assisted:app && mode!=='auto',
+          ruleSelect:(term,choose)=>argSelect(item,term,true,choose,msg('应用的定理','Theorem to apply')),
+          onChange:step=>{
+            payload.argument=step?.argument ?? '';
+            payload.free=!!step?.free;
+            paletteValues.set(item.id,{argument:payload.argument,free:payload.free});
+            update();
+          },
+        });
+        row.append(trigger,applicationField.node);
+        entry.append(row);
+        const refresh=()=>applicationField.update(paletteContext());
+        refreshMatches.push(refresh);
+        refresh();
       } else if (!rewriting && item.code.includes('{arg}') && (!app || mode === 'auto')) {
         const naming = item.argumentKind==='name';
         const fieldLabel = naming ? msg('变量名或假设名','Variable or hypothesis name')
@@ -876,7 +894,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       if (app) {
         let verifiedAt = useSaved ? savedArg?.verifiedAt : undefined;
         const choose = (step, manual = false) => {
-          if (!step) return;
+          if (!step || applicationField?.forward()) return;
           payload.argument = step.argument;
           payload.free = step.free === true;
           verifiedAt = manual ? undefined : draft.source;
@@ -890,6 +908,9 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           () => askArgument(item,payload.argument,label,arg => choose(builtInStep(item,arg,true),true),
             () => entry.querySelector('.application-manual')));
         function refresh() {
+          const forward=applicationField?.forward();
+          entry.classList.toggle('applying-forward',!!forward);
+          if (forward) verifiedAt=undefined;
           if (mode === 'easy' && verifiedAt !== undefined && verifiedAt !== draft.source) {
             verifiedAt = undefined;
             payload.argument = '';
@@ -897,7 +918,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
             paletteValues.delete(item.id);
             paintButton();
           }
-          inspector.update({level, prefix:draft.source, block:item, state:applicationState(), difficulty:mode,
+          inspector.update({level, prefix:draft.source, block:item, state:forward?'waiting':applicationState(), difficulty:mode,
             palette:true, auto:draft.mode === 'blocks' && toolTabs.active === 'tactics' && !$('#tool-contents').hidden,
             selected:baseStep()?.text, explicit:!!payload.argument});
         }
@@ -1023,6 +1044,21 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       title.append(field.node);
       rowMatches.push({refresh,destroy:()=>{}});
       refresh();
+    } else if (def?.applyAt) {
+      const field=createApplyLocation(root.ownerDocument,{
+        block:def,level,initial:step.argument,palette:false,assisted:app && appMode!=='auto',
+        ruleSelect:(term,choose)=>argSelect(def,term,true,choose,msg('应用的定理','Theorem to apply')),
+        onChange:next=>{
+          if (!next || next.text===step.text) return;
+          const changed=draft.steps.slice();
+          changed[i]=next;
+          editSteps(changed);
+        },
+      });
+      const refresh=()=>field.update(rowState().context);
+      title.append(field.node);
+      rowMatches.push({refresh,destroy:()=>{}});
+      refresh();
     } else if (!isRewriteBlock(def) && def?.code.includes('{arg}') && (!app || appMode === 'auto')) {
       title.append(argSelect(def, step.argument, step.free === true, (arg, manual) => {
         const changed = draft.steps.slice();
@@ -1046,7 +1082,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     body.setAttribute('role','group');
     body.setAttribute('aria-label',label);
     tooltips.bind(body, () => ({label, parts:tooltipForStep(step, context(), matched)}));
-    if (app) {
+    if (app && !(def.applyAt && splitApplication(step.argument).location!=='⊢')) {
       const replace = replacement => {
         if (!replacement || replacement.text === step.text) return;
         const next = draft.steps.slice();

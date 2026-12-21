@@ -1,3 +1,4 @@
+import {applyStep,splitApplication} from './apply-location.js';
 // Adapters for term-consuming proof steps. The existing quick editors stay
 // available. No Lean request is made until the expression drawer is opened.
 import {msg} from '../i18n/ui.js';
@@ -26,6 +27,7 @@ export function composeStep(block,parts,location='⊢') {
     return rewriteStep(block,code);
   }
   const term=parts[0].text;
+  if (mode==='apply' && block.applyAt) return applyStep(block,term,location);
   if (mode==='witness') return builtInStep(block,asArgument(term),true);
   const fixed=block.code.split(' ')[1];
   if (fixed!=='{arg}' && !term.startsWith(fixed+' ')) return null;
@@ -52,9 +54,11 @@ export function createComposedStep(doc,{level,block,initial,onCommit,probe,schem
   const preview=el('code','compose-preview');
   const controls=el('div','compose-actions');
   const location=el('select','rewrite-location');
-  location.setAttribute('aria-label',msg('改写对象','Rewrite at'));
+  const scopedApply=mode==='apply' && block.applyAt;
+  const original=scopedApply && initial ? splitApplication(initial.argument) : null;
+  location.setAttribute('aria-label',scopedApply?msg('应用对象','Apply to'):msg('改写对象','Rewrite at'));
   const rules=initial && mode==='rw' ? rewriteRules(initial.text) : null;
-  let destination=rules?.location || '⊢', fields=[],next,settings,prepared=false,lastKey;
+  let destination=original?.location || rules?.location || '⊢', fields=[],next,settings,prepared=false,lastKey;
   const submit=btn(initial?msg('应用修改','Apply changes'):msg('加入证明','Add to proof'),()=>{
     if (!next || submit.disabled) return;
     onCommit(next);
@@ -75,7 +79,7 @@ export function createComposedStep(doc,{level,block,initial,onCommit,probe,schem
     stack.replaceChildren();
     prepared=false;
     lastKey=null;
-    destination=rules?.location || '⊢';
+    destination=original?.location || rules?.location || '⊢';
   }
   function add(term=null,reverse=false) {
     const row=el('div','compose-rule');
@@ -124,15 +128,16 @@ export function createComposedStep(doc,{level,block,initial,onCommit,probe,schem
   }
   if(mode==='rw'){
     controls.append(btn(msg('+ 等式','+ Rule'),()=>add()));
-    if(block.code==='rw {arg}'){
+  }
+  if(block.code==='rw {arg}' || scopedApply){
       const label=el('label','rewrite-destination',msg('作用于','At'));
       label.append(location);
       controls.append(label);
       location.addEventListener('change',()=>{
         destination=location.value;
         for(const f of fields) f.composer.refresh();
+        paint();
       });
-    }
   }
   function refresh(){
     if (!settings?.ready || !node.open) return;
@@ -145,9 +150,9 @@ export function createComposedStep(doc,{level,block,initial,onCommit,probe,schem
         const sample=block.args?.[0];
         const count=words(sample?.value ?? sample ?? '').length || 1;
         add(initial ? readTerm(head+' '+initial.argument) : application(ref(head),Array(count).fill(null)));
-      } else add(initial && mode!=='rw'?readTerm(initial.argument):null);
+      } else add(initial && mode!=='rw'?readTerm(original?.term ?? initial.argument):null);
     } else for(const f of fields) f.composer.update(settings.context,settings);
-    if(mode==='rw' && block.code==='rw {arg}'){
+    if(block.code==='rw {arg}' || scopedApply){
       const names=hypothesisLocations(settings.context,level);
       if (initial && destination!=='⊢') names.set(destination,names.get(destination)||'');
       if (destination!=='⊢' && !names.has(destination)) destination='⊢';

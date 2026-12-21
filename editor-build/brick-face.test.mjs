@@ -70,3 +70,42 @@ test('the entire palette brick adds once, without stealing controls or a drag',a
   await waitForCheck('intro k\nrw [h]\nrfl\nrfl');
   assert.equal(calls.length,4);
 });
+
+test('apply destination respects live hypotheses, assisted modes and editable saved rows',async t=>{
+  const {createApplyLocation}=await import('../ui/apply-location.js');
+  const dom=new JSDOM('<main></main>'); t.after(()=>dom.window.close());
+  const doc=dom.window.document;
+  const context=['x : Nat','hp : prime x','fq : x = 2'];
+  const level={propositionHeads:['prime']};
+  const block={id:'a',code:'apply {arg}',args:['primeFactors','Eq.symm'],applyAt:true};
+  const set=(node,value)=>{node.value=value;node.dispatchEvent(new dom.window.Event('change'));};
+  const ruleSelect=(term,choose)=>{
+    const s=doc.createElement('select');
+    for(const name of block.args) s.add(new dom.window.Option(name,name));
+    s.value=term;
+    s.addEventListener('change',()=>choose(s.value));
+    return s;
+  };
+  for(const assisted of [false,true]){
+    let next;
+    const field=createApplyLocation(doc,{block,level,initial:'primeFactors',palette:true,assisted,ruleSelect,onChange:s=>{next=s;}});
+    field.update(context);
+    const at=field.node.querySelector('.apply-location'),rule=field.node.querySelector('.apply-rule');
+    assert.deepEqual([...at.options].map(o=>o.value),['⊢','hp','fq']);
+    set(at,'hp');
+    assert.equal(rule.hidden,false);
+    assert.equal(next.text,'apply primeFactors at hp');
+    set(rule,'Eq.symm');
+    set(at,'fq');
+    assert.equal(next.text,'apply Eq.symm at fq');
+    field.update(undefined);
+    assert.equal(at.value,'fq');
+    field.update(['new : x = 2']);
+    assert.equal(at.value,'⊢');
+    assert.equal(rule.hidden,assisted);
+    assert.equal(next?.text,assisted?undefined:'apply Eq.symm');
+  }
+  const row=createApplyLocation(doc,{block,level,initial:'primeFactors at hp',palette:false,ruleSelect,onChange:()=>assert.fail('unexpected change')});
+  row.update([]);
+  assert.equal(row.node.querySelector('.apply-location').value,'hp');
+});
