@@ -1,3 +1,4 @@
+import {checkIntros} from "./intros-wasm.mjs";
 import { checkUse } from './use-wasm.mjs';
 import { checkTermSlots } from './typed-probe-wasm.mjs';
 import { checkIntervalCases } from './interval-cases-wasm.mjs';
@@ -26,6 +27,7 @@ async function expect(level, body, expected, options) {
 try {
   await checkIntervalCases(check);
   await checkUse(check);
+  await checkIntros(check);
   await checkTermSlots(checker.check);
   for (const level of levels) {
     const canonical = level.fixtures.valid[0];
