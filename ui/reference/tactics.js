@@ -34,7 +34,7 @@ const descriptions = {
   trivial:['当目标已经化为 True 时，用 trivial 即可完成证明。','In this level, use trivial to finish once the goal has become True.','trivial'],
   decide:["如果待证命题可以直接计算判定，decide 会让 Lean 算出结果。例如，具体数字之间的等式就可以这样证明。","For a proposition with a decision procedure, Lean can compute its truth and supply evidence. With concrete numbers, predict the answer before using decide.",'decide'],
   refine:['先写出证明的大致形式，用 ?_ 留出待补的部分。每个尚未确定的部分都会成为新的目标。','Build a proof term with holes and fill the resulting goals.','refine ⟨?_, ?_⟩'],
-  assumption:['在已有假设中寻找能直接证明当前目标的一条。','Find a local assumption matching the goal.','assumption'],
+  assumption:['自动在当前分支的假设中寻找能直接证明目标的一条，无需填写名字。比如目标是 P，已有 h : P，点击一次就完成。若选择 exact，则要自己指出依据，例如 exact h。','Automatically find a local hypothesis that proves the current goal. For a goal P and a hypothesis h : P, assumption finds h, while exact h uses the name you specify.','assumption'],
   constructor:['用构造子证明目标。例如，要证 P ∧ Q，constructor 会让你分别证明 P 和 Q。','Build the goal using a constructor and provide its arguments.','constructor'],
   contradiction:['从已有假设中找出矛盾，用它完成证明。','Use contradictory hypotheses in the local context.','contradiction'],
   exfalso:['把当前目标改成 False。接下来只要推出矛盾，就能证明原来的命题。','Reduce the current goal to False and derive a contradiction.','exfalso'],
