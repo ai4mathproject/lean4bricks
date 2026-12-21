@@ -49,6 +49,9 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
   catch { $('[data-save-warning]').hidden = false; }
   if (globalThis.history?.state?.brickLanguageDrafts) saved = globalThis.history.state.brickLanguageDrafts;
   const drafts = new Map(levels.map(level => [level.id, restoreDraft(saved.drafts?.[level.id], level)]));
+  // A course can temporarily omit a world. Preserve its drafts verbatim
+  // without including those levels in the active progress or navigation.
+  const dormant=Object.entries(saved.drafts ?? {}).filter(([id])=>!drafts.has(id));
   const histories = new Map(levels.map(level => [level.id, []]));
   const customs = Array.isArray(saved.customs) ? saved.customs : [];
   const displaySelect = $('[data-brick-display]');
@@ -198,7 +201,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     lastVisits.set(courseId(level), level.id);
     lastVisits.set(courseId(level) + '/' + level.world, level.id);
     const used = [...drafts].filter(([, d]) => d.source || d.passed || d.helpCount || d.mode !== 'blocks');
-    const data = {current:level.id, drafts:Object.fromEntries(used), customs, brickDisplay:displaySelect.value,
+    const data = {current:level.id, drafts:Object.fromEntries([...dormant,...used]), customs, brickDisplay:displaySelect.value,
       difficulties:Object.fromEntries(difficulties), matchFilters:Object.fromEntries(matchFilters), lastVisits:Object.fromEntries(lastVisits)};
     try {
       localStorage.setItem(storageKey, JSON.stringify(data));
