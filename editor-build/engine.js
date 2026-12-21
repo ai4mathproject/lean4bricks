@@ -6,7 +6,7 @@ import {acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, co
 import {tags} from '@lezer/highlight';
 import leanSymbols from '@leanprover/unicode-input/dist/abbreviations.json';
 
-const symbols = {...leanSymbols, bullet:leanSymbols.smul};
+const symbols = {...leanSymbols, bullet:leanSymbols.smul, ii:'ⅈ'};
 
 const keywords = new Set('by fun match with let in if then else do have show from suffices where case calc return'.split(' '));
 const tactics = new Set('rfl rw intro intros exact apply refine constructor cases interval_cases induction obtain rcases left right use exists assumption contradiction change congr simp simp_add decide simpa symm trans calc rename_i repeat first all_goals next trivial unfold nth_rewrite revert generalize specialize by_cases by_contra contrapose done skip'.split(' '));

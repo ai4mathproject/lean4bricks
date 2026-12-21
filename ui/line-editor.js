@@ -179,11 +179,11 @@ export function setupLineEditor(host, {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const start = input.selectionStart, end = input.selectionEnd;
     if (event.key === 'Tab' && start === end) {
-      const symbol = /\\(?:bullet|smul)$/u.exec(input.value.slice(0,start));
+      const symbol = /\\(bullet|smul|ii)$/u.exec(input.value.slice(0,start));
       if (!symbol) return;
       event.preventDefault();
       input.setSelectionRange(symbol.index,end);
-      replaceSelection(input,'•');
+      replaceSelection(input,symbol[1]==='ii'?'ⅈ':'•');
     } else if (event.key === 'Enter') {
       event.preventDefault();
       splitLine(input);
