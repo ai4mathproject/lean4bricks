@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {introName} from '../ui/intro-name.js';
+import {introGroup,introName} from '../ui/intro-name.js';
 import {bindings} from '../ui/rewrite-scope.js';
 
 test('repeated introductions keep the variable accessible under both bounds',()=>{
@@ -11,4 +11,13 @@ test('repeated introductions keep the variable accessible under both bounds',()=
   assert.equal(introName('∀ t, t = t',bindings(['t : Nat']),names,'n'),'n');
   assert.equal(introName('3 < t → P t',bindings(['t : Nat']),names,'pos'),'pos');
   assert.equal(introName('P → Q',bindings(['h h1 : P']),['h'],'h'),'h2');
+});
+
+test('grouped introduction stays inside one typed universal binder',()=>{
+  const empty=bindings([]);
+  assert.equal(introGroup('∀ (a b c d : Int), P a b c d',empty),'a b c d');
+  assert.equal(introGroup('∀ (x y : R), P x → Q y',empty),'x y');
+  assert.equal(introGroup('∀ (x : Int) (n : Nat), P x n',empty),null);
+  assert.equal(introGroup('P → Q',empty),null);
+  assert.equal(introGroup('∀ (x y : R), P x y',bindings(['x : R'])),null);
 });

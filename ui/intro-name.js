@@ -12,3 +12,13 @@ export function introName(target,used,names,current) {
   while (used.has('h'+n)) n++;
   return 'h'+n;
 }
+
+// Only group variables that Lean prints in a single typed binder. A following
+// implication still requires a separate decision to introduce its hypothesis.
+export function introGroup(target,used) {
+  const match=/^∀\s*\(([\p{L}\p{M}\p{N}_' ]+)\s*:/u.exec(target);
+  if (!match) return null;
+  const names=match[1].trim().split(/\s+/u);
+  if (names.length<2 || names.some(n=>n==='_' || used.has(n))) return null;
+  return names.join(' ');
+}

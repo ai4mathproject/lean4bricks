@@ -23,7 +23,7 @@ import { canonicalRewritePreset, isRewriteBlock, occurrenceOf, rewriteProbeRule,
 import { createRewriteLookup } from './rewrite-choices.js';
 import { createRewriteEditor } from './rewrite-editor.js';
 import {createSimpLocation} from './simp-location.js';
-import {introName} from './intro-name.js';
+import {introGroup,introName} from './intro-name.js';
 import {bindings,hypothesisLocations} from './rewrite-scope.js';
 import {createIntervalVariable} from './interval-variable.js';
 import {createHaveEditor,parseHave} from './have-editor.js';
@@ -609,7 +609,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     const sync = () => {
       current.textContent = naming ? selected : msg('手动输入 · {value}', 'Custom · {value}', {value:selected});
       if (naming) select.style.setProperty('--name-width',Math.max(3,Array.from(selected).length)+'ch');
-      const fallback = !!selected && !menu.some(opt => opt.value === selected);
+      const fallback = !!selected && !menu.some(opt => opt.value === selected) &&
+        select.querySelector('[data-group-names]')?.value!==selected;
       current.hidden = !fallback;
       current.disabled = current.hidden;
       if (fallback) current.selected = true;
@@ -668,8 +669,21 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         for (const opt of select.options) {
           if (opt!==current && opt!==custom) opt.disabled=usedNames.has(opt.value);
         }
-        const next=introName(target,usedNames,names,selected);
+        let next=introName(target,usedNames,names,selected);
+        if (block.groupBinders) {
+          select.querySelector('[data-group-names]')?.remove();
+          const group=introGroup(target,usedNames);
+          if (group && !names.includes(group)) {
+            const option=element('option','',group);
+            option.value=group;
+            option.dataset.groupNames='true';
+            option.title=msg('引入这一组变量','Introduce this group');
+            select.prepend(option);
+          }
+          next=group || introName(target,usedNames,names,selected.includes(' ')?'':selected);
+        }
         if (next!==selected) commit(next,!names.includes(next));
+        else sync();
       };
       refreshMatches.push(refresh);
       refresh();
@@ -678,7 +692,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       if (select.selectedOptions[0] === custom) {
         sync();
         askArgument(block, selected, label, value => commit(value, true), undefined, usedNames);
-      } else if (select.selectedOptions[0] !== current) commit(select.value, !!menu.find(opt => opt.value === select.value)?.free);
+      } else if (select.selectedOptions[0] !== current) commit(select.value, !!select.selectedOptions[0]?.dataset.groupNames || !!menu.find(opt => opt.value === select.value)?.free);
     });
     return select;
   }
