@@ -34,6 +34,8 @@ test('local whole editor preserves composition, runs editing commands, and locat
     assert.ok(view);
     assert.ok(w.document.querySelector('.cm-lineNumbers'));
     assert.ok(content.querySelector('.lean-syntax-tactic'));
+    editor.refresh({...data,source:'interval_cases t'});
+    assert.equal(content.querySelector('.lean-syntax-tactic').textContent,'interval_cases');
     const key = (name,code,mods={}) => content.dispatchEvent(new w.KeyboardEvent('keydown',{key:name,keyCode:code,bubbles:true,cancelable:true,...mods}));
     editor.refresh({...data,source:'have h : True := by'});
     editor.focusLine(1,40);
