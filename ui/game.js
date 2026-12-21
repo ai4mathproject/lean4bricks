@@ -338,6 +338,19 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     return ready => { hasArguments = ready; paint(); };
   }
 
+  function bindBrickFace(trigger, brick, getStep) {
+    // Bind after the inline fields have been placed. Keep a single click
+    // handler for the button (including keyboard activation) and its frame.
+    const face = trigger.closest('.name-piece, .rewrite-palette-title') ?? trigger;
+    face.classList.add('brick-face');
+    face.addEventListener('click', event => {
+      if (brick.disabled || event.defaultPrevented || event.button > 0) return;
+      const control = event.target.closest('button, input, select, option, textarea, label, a, summary, [contenteditable]');
+      if (control && control !== brick) return;
+      addStep(getStep());
+    });
+  }
+
   function addStep(step, boundary) {
     if (!step || !canAddBrick()) return;
     syncBlocks();
@@ -734,7 +747,6 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         paintButton();
         refreshApplication?.();
       };
-      brick.addEventListener('click', () => addStep(selectedStep()));
       tooltips.bind(trigger, () => ({label, parts:tooltipParts(guides, [{
         template:item.code, source:selectedStep()?.text || (witness ? item.code.split(' {arg}')[0] : have ? 'have' : baseStep()?.text),
         context:paletteContext(), match:matched,
@@ -865,6 +877,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         entry.append(panel.node);
         refresh();
       }
+      bindBrickFace(trigger, brick, selectedStep);
       appendTacticHelp(entry, guides.get(tacticName(item.code)), activeLocale(), level);
       palette.append(entry);
     }
@@ -876,11 +889,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       if (!step) return;
       const brick = button('', msg('添加自定义策略：{name}', 'Add my block: {name}', {name:step.name}), 'piece custom-piece');
       brick.append(element('span','piece-caption',step.name),element('code','piece-inline-code',step.text));
-      brick.addEventListener('click', () => addStep(step));
       attachDrag(brick, { kind: 'custom', index: i });
       const trigger = element('span', 'tactic-trigger');
       trigger.append(brick);
       bindAddButton(brick, trigger, step.name);
+      bindBrickFace(trigger, brick, () => step);
       tooltips.bind(trigger, () => ({label:step.name, parts:tooltipForStep(step, paletteContext())}));
       customList.append(trigger);
     });

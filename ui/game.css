@@ -331,7 +331,10 @@ body { margin:0; }
 .brick-game .name-piece:focus-within, .brick-game .name-piece:hover { border-color:var(--leaf); }
 .brick-game .name-piece .tactic-trigger { min-width:0; }
 .brick-game .name-piece button.piece { border:0; box-shadow:none; background:transparent; padding:.35rem .5rem; }
-.brick-game .name-piece button.piece:hover { text-decoration:underline; text-underline-offset:.2em; }
+.brick-game .brick-face:has(button.piece:enabled) { cursor:pointer; }
+.brick-game .brick-face label { cursor:default; }
+.brick-game .brick-face input { cursor:text; }
+.brick-game .name-piece:has(button.piece:enabled):active { box-shadow:inset 0 1px 0 var(--block-lip); }
 .brick-game select.argument.name-choice {
   min-width:0; width:calc(var(--name-width) + 2rem); max-width:100%;
   border-color:var(--block-lip); color:var(--block-ink); text-align:center;

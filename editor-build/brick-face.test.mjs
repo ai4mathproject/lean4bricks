@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {setTimeout as delay} from 'node:timers/promises';
+import {JSDOM} from 'jsdom';
+import {mountGame} from '../ui/game.js';
+
+test('the entire palette brick adds once, without stealing controls or a drag',async t=>{
+  const dom=new JSDOM('<main></main>',{url:'https://example.test/',pretendToBeVisual:true});
+  const w=dom.window;
+  for (const name of ['window','document','localStorage','location','history','navigator','HTMLElement',
+    'Node','Event','CustomEvent','MutationObserver','requestAnimationFrame','cancelAnimationFrame','getComputedStyle']) {
+    const old=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{value:w[name],configurable:true});
+    t.after(()=>old ? Object.defineProperty(globalThis,name,old) : delete globalThis[name]);
+  }
+  t.after(()=>w.close());
+  const root=document.querySelector('main');
+  const get=selector=>root.querySelector(selector);
+  const level={id:'test-1',gameId:'test',gameTitle:'Test',title:'Test',world:'Test',
+    statement:'∀ n : Nat, n = n',context:[],blocks:[
+      {id:'intro',code:'intro {arg}',argumentKind:'name',label:'Introduce',args:['n','k']},
+      {id:'cases',code:'interval_cases {arg}',argumentKind:'interval',label:'Interval',args:[]},
+      {id:'rw',code:'rw {arg}',label:'Rewrite',args:['[h]']},
+      {id:'rfl',code:'rfl',label:'Refl'},
+    ]};
+  const calls=[];
+  mountGame(root,{siteId:'test',levels:[level],checkProof:async(_,source)=>{
+    calls.push(source);
+    return {ok:false,incomplete:true,diagnostics:[],goalStates:[{id:'a',target:'k = k',context:['k : Nat']}]};
+  }});
+  const source=()=>JSON.parse(localStorage.getItem('lean4bricks.test.v1')).drafts[level.id]?.source || '';
+  const waitForCheck=async expected=>{
+    for (let n=0;n<100 && calls.at(-1)!==expected;n++) await delay(10);
+    assert.equal(calls.at(-1),expected);
+    assert.equal(source(),expected);
+  };
+  const menu=get('.palette-entry select.name-choice');
+  const face=menu.closest('.name-piece');
+  const inactive=get('.palette-entry .interval-variable').closest('.name-piece');
+  assert.ok(inactive.querySelector('button').disabled);
+  inactive.click();
+  inactive.querySelector('.tactic-trigger').click();
+  get('.palette-entry .rewrite-disclosure').click();
+  get('.palette-entry .rewrite-rule-select').click();
+  menu.click();
+  menu.value='k';
+  menu.dispatchEvent(new Event('change',{bubbles:true}));
+  face.dispatchEvent(new w.MouseEvent('click',{bubbles:true,button:2}));
+  assert.equal(source(),'');
+  face.click();
+  face.click(); // The second click arrives while the first is being checked.
+  await waitForCheck('intro k');
+  get('.palette-entry .rewrite-palette-title').click();
+  await waitForCheck('intro k\nrw [h]');
+  const last=get('[data-palette]').lastElementChild;
+  last.querySelector('.piece-caption').click();
+  await waitForCheck('intro k\nrw [h]\nrfl');
+  const transfers=new Map();
+  const transfer={setData:(key,value)=>transfers.set(key,value),getData:key=>transfers.get(key)};
+  function send(target,type){
+    const event=new Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperty(event,'dataTransfer',{value:transfer});
+    target.dispatchEvent(event);
+  }
+  const button=last.querySelector('.palette-piece');
+  send(button,'dragstart');
+  assert.equal(source(),'intro k\nrw [h]\nrfl');
+  send(get('.drop-zone'),'drop');
+  send(button,'dragend');
+  await waitForCheck('intro k\nrw [h]\nrfl\nrfl');
+  assert.equal(calls.length,4);
+});
