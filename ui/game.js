@@ -22,14 +22,19 @@ import { arrangeStudio, revealStep, setupToolTabs } from './layout.js';
 import { canonicalRewritePreset, isRewriteBlock, occurrenceOf, rewriteProbeRule, rewriteMenu } from './rewrite-direction.js';
 import { createRewriteLookup } from './rewrite-choices.js';
 import { createRewriteEditor } from './rewrite-editor.js';
+import {createSimpLocation} from './simp-location.js';
+import {createIntervalVariable} from './interval-variable.js';
+import {createHaveEditor,parseHave} from './have-editor.js';
+import {compositionMode,createComposedStep} from './composed-step.js';
 import { createRuleFilter } from './rule-filter.js';
 import { applicationArgument, applicationOperation, applicationTemplate, createApplicationControl } from './application-choices.js';
 import { activeLocale, languageNames, msg, selectLanguage, uiText } from '../i18n/ui.js';
 import { restoreDifficulties, normalizeDifficulty } from './matching-preference.js';
 
+const contextFields = new Map([['location',createSimpLocation],['interval',createIntervalVariable]]);
 const STORAGE_KEY = 'lean4game.natural-number-bricks.v1';
 
-export function mountGame(root, { levels, siteId, resources, checkProof, checkCursor, checkRewriteMatches, checkApplicableRules, checkApplicationMatches, cancelCheck, runtimePreparation, editHints, showSourceNotes, appliesCourseHint }) {
+export function mountGame(root, { levels, siteId, resources, checkProof, checkTerm, checkCursor, checkRewriteMatches, checkApplicableRules, checkApplicationMatches, cancelCheck, runtimePreparation, editHints, showSourceNotes, appliesCourseHint }) {
   if (!levels?.length) throw new Error('至少需要一关。');
   const storageKey = siteId ? "lean4bricks." + siteId + ".v1" : STORAGE_KEY;
   const $ = shell(root);
@@ -90,6 +95,19 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   let makerOpen = false;
   let renderedStack = null;
   const paletteValues = new Map();
+  const modeButton=$('[data-term-mode]');
+  let advancedTerms=false;
+  function paintTermMode() {
+    modeButton.hidden=!level.simpleByDefault;
+    root.dataset.simpleTerms=String(!!level.simpleByDefault && !advancedTerms);
+    modeButton.textContent=advancedTerms?msg('返回简版','Simple mode'):msg('组合积木','Compose blocks');
+    modeButton.setAttribute('aria-pressed',String(advancedTerms));
+  }
+  modeButton.addEventListener('click',()=>{
+    advancedTerms=!advancedTerms;
+    paintTermMode();
+    renderStage();
+  });
   function helpForDraft() {
     if (stepCursor || cursorOutcome) return [];
     return studyHints(level, draft.source, liveOutcome, selectedBranch, level.courseLocale || activeLocale(), appliesCourseHint);
@@ -97,7 +115,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   const expandedRewrites = new WeakSet();
   const lookupMatches = checkRewriteMatches && createRewriteLookup(checkRewriteMatches);
   const ruleFilter = createRuleFilter(checkApplicableRules, renderPalette);
-  const filterableRule = block => isRewriteBlock(block) || /^simp\s+(?:only\s+)?(?:\[|\{arg\})/u.test(block.code);
+  const filterableRule = block => (isRewriteBlock(block) && !block.selectLocation) || /^simp\s+(?:only\s+)?(?:\[|\{arg\})/u.test(block.code);
   const ruleOptions = (block, context) => rewriteMenu(block, choices(block), level, root.dataset.difficulty !== 'auto', context);
   const blockLabel = block => block?.labels?.[activeLocale()] || block?.labels?.en || uiText(block?.label || '');
   const tacticFor = (block, value = '') => block.code.split('{arg}').join(value);
@@ -111,6 +129,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       const saved = paletteValues.get(block.id);
       if (saved?.free) candidates.push(tacticFor(block,saved.argument));
     }
+    if (!candidates.length) return ruleFilter.update(level,'',[],'off');
     const status = !draft.source.trim() ? 'ready' : !liveOutcome ? 'waiting'
       : liveOutcome.ok ? 'closed' : liveOutcome.incomplete ? 'ready' : 'invalid';
     return ruleFilter.update(level,draft.source,[...new Set(candidates.map(filterSource))],status);
@@ -143,6 +162,13 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   function paletteContext() {
     if (!draft.source.trim()) return level.context;
     return liveOutcome?.incomplete ? liveOutcome.goalStates?.[0]?.context : undefined;
+  }
+  function paletteState() {
+    return {
+      prefix:draft.source,context:paletteContext(),ready:applicationState()==='ready',
+      simple:root.dataset.simpleTerms==='true',
+      target:liveOutcome?.goalStates?.[0]?.target ?? level.initialGoals?.[0]?.target ?? level.statement,
+    };
   }
   const wholeEditor = setupWholeEditor($('[data-code]'), {
     onCursor(position) {
@@ -380,8 +406,13 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       node.value = String(value);
       return node;
     };
-    $('[data-game]').replaceChildren(...Array.from(catalog.values(), c => option(c.id, uiText(c.title))));
-    $('[data-game]').value = game.id;
+    const courseMenu = $('[data-game]');
+    if (courseMenu) {
+      const label=courseMenu.closest('label');
+      if (label) label.hidden = catalog.size === 1;
+      courseMenu.replaceChildren(...Array.from(catalog.values(), c => option(c.id, uiText(c.title))));
+      courseMenu.value = game.id;
+    }
     $('[data-world-select]').replaceChildren(...Array.from(game.worlds, ([name, indexes]) => option(name, levels[indexes[0]].worldTitle || name.split(' · ').at(-1))));
     $('[data-world-select]').value = level.world;
     $('[data-level]').replaceChildren(...here.map((i, n) => {
@@ -398,7 +429,24 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     document.title = level.title + ' · ' + uiText(game.title);
     $('[data-title]').textContent = level.title;
     $('[data-declaration]').textContent = (level.theoremHeader ?? level.statement).replace(/^theorem brickChallenge\b/, 'example');
-    $('[data-intro]').textContent = level.intro || '';
+    const concepts = $('[data-concepts]');
+    const guide = level.courseLocale === 'zh' && level.guide;
+    const definitions=guide?.definitions ?? level.definitionsEn;
+    concepts.hidden = !definitions;
+    concepts.replaceChildren();
+    if (definitions) {
+      for (const def of definitions) {
+        if (def.referenceOnly) continue;
+        const row = element('p');
+        row.append(element('strong','',def.label), ' ', def.signature);
+        concepts.append(row);
+      }
+      if (guide) concepts.append(element('p','concept-example',guide.example));
+    }
+    const task = $('[data-intro]');
+    task.classList.toggle('lesson-task', !!level.guidedPractice);
+    task.textContent = level.intro || '';
+    if (level.guidedPractice) task.prepend(element('strong','',msg('本关挑战','Challenge')+'  '));
     $('[data-intro]').hidden = !level.intro || $('[data-lesson-reading]').hasChildNodes();
     const note = $('[data-course-language]');
     const fallback = level.courseFallbackFields || [];
@@ -409,10 +457,10 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       : mixed ? msg('部分内容为英文', 'Some text is in English') : '';
     $('[data-title]').lang = fallback.includes('title') ? 'en' : level.courseLocale || activeLocale();
     $('[data-intro]').lang = fallback.includes('intro') ? 'en' : level.courseLocale || activeLocale();
-    $('[data-original]').hidden = !level.originalUrl;
-    if (level.originalUrl) $('[data-original]').href = level.originalUrl;
+    if ($('[data-original]')) $('[data-original]').hidden = !level.originalUrl;
+    if (level.originalUrl && $('[data-original]')) $('[data-original]').href = level.originalUrl;
     $('[data-edit-hints]').hidden = !editHints;
-    $('[data-source-notes]').hidden = !level.originalLesson || !showSourceNotes;
+    if ($('[data-source-notes]')) $('[data-source-notes]').hidden = !level.originalLesson || !showSourceNotes;
   }
 
   function goTo(i) {
@@ -428,9 +476,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     selectedBranch = 0;
     index = i;
     level = levels[i];
+    advancedTerms=false;
     root.dataset.difficulty = difficulties.get(level.id);
     root.dataset.matchOnly = String(matchFilters.get(level.id) ?? level.matchOnly ?? false);
     draft = drafts.get(level.id);
+    if (level.guidedPractice) draft.helpCount = 0;
     updateAddress();
     history = histories.get(level.id);
     codeEditGroup = false;
@@ -471,7 +521,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const preview = element('code');
     preview.setAttribute('aria-live', 'polite');
     const cancel = button(uiText('取消'));
-    const apply = button(uiText('确认参数'));
+    const apply = button(block.argumentKind==='name' ? msg('使用名称','Use name') : uiText('确认参数'));
     const actions = element('div', 'argument-actions');
     actions.append(cancel, apply);
     dialog.append(field, preview, actions);
@@ -517,20 +567,28 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
 
   function argSelect(block, selected, free, onChange, label, fixedMenu) {
     const select = element('select', 'argument');
+    const naming = block.argumentKind==='name';
     select.setAttribute('aria-label', label);
+    if (naming) {
+      select.classList.add('name-choice');
+      select.title = msg('选择变量名或假设名','Choose a variable or hypothesis name');
+    }
     const menu = fixedMenu || choices(block);
     for (const opt of menu) {
-      const option = element('option', '', opt.label);
+      const alias=level.courseLocale==='zh' && level.ruleLabels?.[opt.value];
+      const option = element('option', '', typeof alias==='string' ? alias : opt.label);
+      option.title=opt.value;
       option.value = opt.value;
       select.append(option);
     }
     const current = element('option');
-    const custom = element('option', '', uiText('手动输入参数…'));
+    const custom = element('option', '', naming ? msg('自定名称…','Other name…') : uiText('手动输入参数…'));
     custom.dataset.manual = 'true';
     select.append(current, custom);
     if (fixedMenu) custom.remove();
     const sync = () => {
-      current.textContent = msg('手动输入 · {value}', 'Custom · {value}', {value:selected});
+      current.textContent = naming ? selected : msg('手动输入 · {value}', 'Custom · {value}', {value:selected});
+      if (naming) select.style.setProperty('--name-width',Math.max(3,Array.from(selected).length)+'ch');
       const fallback = !!selected && !menu.some(opt => opt.value === selected);
       current.hidden = !fallback;
       current.disabled = current.hidden;
@@ -587,6 +645,14 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     }
     for (const item of level.blocks) {
       const entry = element('div', 'palette-entry');
+      if (level.showBlock && item.argumentKind!=='witness') {
+        const visible=()=>{
+          const state=liveOutcome?.goalStates?.[0] ?? (!draft.source.trim() && level.initialGoals?.[0]);
+          if (state) entry.hidden=!level.showBlock(item,state);
+        };
+        refreshMatches.push(visible);
+        visible();
+      }
       const mode = root.dataset.difficulty || 'auto', easy = mode === 'easy';
       const filtered = ruleFilter.state !== 'off' && filterableRule(item);
       let args = ruleOptions(item, paletteContext());
@@ -610,7 +676,9 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       // to Hard) must not silently become the student's argument choice.
       const useSaved = !app || mode === 'auto' || (mode === 'hard'
         ? savedArg?.appManual : savedArg?.verifiedAt === draft.source);
-      const first = app && mode !== 'auto' ? undefined : args[0];
+      const have = item.argumentKind==='have';
+      const witness = item.argumentKind==='witness' && !!level.createWitnessEditor;
+      const first = have || witness || (app && mode !== 'auto') ? undefined : args[0];
       const {argument, free} = (useSaved && savedArg) || {argument:first?.value ?? '', free:!!first?.free};
       const label = blockLabel(item);
       const brick = button('', msg('添加策略：{label}', 'Add block: {label}', {label}), 'piece palette-piece');
@@ -628,7 +696,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       const setAvailable = bindAddButton(brick, trigger, label);
       const paintButton = () => {
         const step = selectedStep();
-        code.textContent = step?.text ?? (app && mode === 'hard' ? applicationTemplate(item,level)
+        code.hidden = (have || witness) && !step;
+        code.textContent = step?.text ?? (witness ? item.code.split(' {arg}')[0] : have ? 'have' : app && mode === 'hard' ? applicationTemplate(item, level)
           : easy && (app || baseStep()) ? msg('请选择一种匹配结果','Choose a verified instance') : uiText('先填写参数'));
         inlineCode.textContent = code.textContent;
         setAvailable(!!step);
@@ -640,18 +709,65 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       };
       brick.addEventListener('click', () => addStep(selectedStep()));
       tooltips.bind(trigger, () => ({label, parts:tooltipParts(guides, [{
-        template:item.code, source:selectedStep()?.text || baseStep()?.text,
+        template:item.code, source:selectedStep()?.text || (witness ? item.code.split(' {arg}')[0] : have ? 'have' : baseStep()?.text),
         context:paletteContext(), match:matched,
       }], level)}));
       entry.append(trigger);
-      if (!rewriting && item.code.includes('{arg}') && (!app || mode === 'auto')) {
-        entry.append(argSelect(item, argument, free, (arg, manual) => {
+      if (witness) {
+        const field=level.createWitnessEditor(root.ownerDocument,{block:item,onPreview:step=>{
+          payload.argument=step?.argument ?? '';
+          payload.free=true;
+          update();
+        }});
+        const row=element('div','name-piece witness-piece');
+        row.append(trigger,field.node);
+        entry.append(row);
+        const refresh=()=>{
+          const target=liveOutcome?.goalStates?.[0]?.target ?? (!draft.source.trim() ? level.initialGoals?.[0]?.target ?? level.statement : null);
+          entry.hidden=!field.update(target);
+        };
+        refreshMatches.push(refresh);
+        refresh();
+      } else if (have) {
+        const field = createHaveEditor(root.ownerDocument,{block:item,level,probe:checkTerm,schema:checkApplicationMatches,onPreview:step=>{
+          payload.argument = step?.argument ?? '';
+          payload.free = !!step?.free;
+          update();
+        }});
+        entry.append(field.node);
+        const refresh=()=>field.update(paletteContext(),paletteState());
+        refreshMatches.push(refresh);
+        paletteMatches.push(field);
+        refresh();
+      } else if (contextFields.has(item.argumentKind)) {
+        const row = element('div','name-piece simp-piece');
+        const field = contextFields.get(item.argumentKind)(root.ownerDocument,item,argument,true,step=>{
+          payload.argument = step.argument;
+          payload.free = !!step.free;
+          paletteValues.set(item.id, {argument:step.argument, free:!!step.free});
+          update();
+        });
+        row.append(trigger,field.node);
+        entry.append(row);
+        const refresh=()=>{entry.hidden=field.update(paletteContext())===false;};
+        refreshMatches.push(refresh);
+        refresh();
+      } else if (!rewriting && item.code.includes('{arg}') && (!app || mode === 'auto')) {
+        const naming = item.argumentKind==='name';
+        const fieldLabel = naming ? msg('变量名或假设名','Variable or hypothesis name')
+          : msg('{label}的参数', 'Argument for {label}', {label});
+        const field = argSelect(item, argument, free, (arg, manual) => {
           paletteValues.set(item.id, {argument: arg, free: manual});
           payload.argument = arg;
           payload.free = manual;
           matched = null;
           update();
-        }, msg('{label}的参数', 'Argument for {label}', {label}), filtered ? args : undefined));
+        }, fieldLabel, filtered ? args : undefined);
+        if (naming) {
+          const row = element('div','name-piece');
+          row.append(trigger,field);
+          entry.append(row);
+        } else entry.append(field);
       }
       if (app) {
         let verifiedAt = useSaved ? savedArg?.verifiedAt : undefined;
@@ -693,7 +809,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
         const title = element('div','rewrite-palette-title');
         title.append(trigger);entry.prepend(title);
         const editor = createRewriteEditor(root.ownerDocument,{level,block:item,presets:args,
-          initial:savedArg?.rewriteText && rewriteStep(item,savedArg.rewriteText) || baseStep(),
+          initial:savedArg?.rewriteText && rewriteStep(item,savedArg.rewriteText) || (item.selectLocation ? null : baseStep()),
+          checkRules:item.selectLocation && root.dataset.matchOnly==='true' ? checkApplicableRules : undefined,
           difficulty:mode,lookup:lookupMatches,palette:true,
           manual:filtered ? null : (value,apply)=>askArgument(item,value,label,apply,()=>editor.header.querySelector('select')),
           onChange:step=>paletteValues.set(item.id,{argument:step.argument,free:!!step.free,rewriteText:step.text}),
@@ -710,6 +827,16 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
       }
       update();
       entry.append(code);
+      if (level.composable && compositionMode(item)) {
+        const panel=createComposedStep(root.ownerDocument,{
+          level,block:item,probe:checkTerm,schema:checkApplicationMatches,onCommit:step=>addStep(step),
+        });
+        const refresh=()=>panel.update(paletteState());
+        paletteMatches.push(panel);
+        refreshMatches.push(refresh);
+        entry.append(panel.node);
+        refresh();
+      }
       appendTacticHelp(entry, guides.get(tacticName(item.code)), activeLocale(), level);
       palette.append(entry);
     }
@@ -738,6 +865,13 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const controls = element('div', 'step-actions');
     const title = element('div', 'step-title');
     const def = level.blocks.find(item => item.id === step.id);
+    const rowState=()=>{
+      const state=liveOutcome?.stepGoals?.[i]?.[0];
+      return {context:state?.context ?? (i===0 ? level.context : undefined),
+        simple:root.dataset.simpleTerms==='true',
+        target:state?.target ?? level.initialGoals?.[0]?.target ?? level.statement,
+        prefix:serializeSteps(draft.steps.slice(0,i)),ready:!!state || i===0};
+    };
     const app = step.kind === 'brick' && !!checkApplicationMatches && !!applicationOperation(def);
     const appMode = root.dataset.difficulty || 'auto';
     let label = step.kind === 'custom' ? step.name : blockLabel(def);
@@ -746,12 +880,51 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const body = element('div', 'step-block ' + (step.kind === 'custom' ? 'step-custom' : ''));
     if (step.occurrence && !occurrenceOf(def?.code) && /^rewrite \(occs/u.test(step.text)) label = uiText('改写指定位置');
     title.append(element('strong', '', label));
-    if (!isRewriteBlock(def) && def?.code.includes('{arg}') && (!app || appMode === 'auto')) {
+    if (def?.argumentKind==='witness' && level.createWitnessEditor) {
+      const field=level.createWitnessEditor(root.ownerDocument,{block:def,initial:step,onCommit:next=>{
+        const changed=draft.steps.slice();
+        changed[i]=next;
+        editSteps(changed);
+        stackCanvas.children[i]?.querySelector('.witness-fields input')?.focus({preventScroll:true});
+      }});
+      const refresh=()=>field.update(liveOutcome?.stepGoals?.[i]?.[0]?.target);
+      title.append(field.node);
+      rowMatches.push({refresh,destroy:()=>{}});
+      refresh();
+    } else if (def?.argumentKind==='have' && parseHave(step.argument)) {
+      const field=createHaveEditor(root.ownerDocument,{block:def,initial:step,level,probe:checkTerm,schema:checkApplicationMatches,onCommit:next=>{
+        const changed=draft.steps.slice();
+        changed[i]=next;
+        editSteps(changed);
+        stackCanvas.children[i]?.querySelector('.have-name')?.focus({preventScroll:true});
+      }});
+      const refresh=()=>{
+        const state=rowState();
+        field.update(state.context,state);
+      };
+      title.append(field.node);
+      rowMatches.push({refresh,destroy:field.destroy});
+      refresh();
+    } else if (contextFields.has(def?.argumentKind)) {
+      const field = contextFields.get(def.argumentKind)(root.ownerDocument,def,step.argument,false,next=>{
+        if (next.text===step.text) return;
+        const changed = draft.steps.slice();
+        changed[i] = next;
+        editSteps(changed);
+        $('[data-steps]').children[i]?.querySelector('.rewrite-location')?.focus({preventScroll:true});
+      });
+      const refresh=()=>field.update(liveOutcome?.stepGoals?.[i]?.[0]?.context ?? (i===0 ? level.context : undefined));
+      title.append(field.node);
+      rowMatches.push({refresh,destroy:()=>{}});
+      refresh();
+    } else if (!isRewriteBlock(def) && def?.code.includes('{arg}') && (!app || appMode === 'auto')) {
       title.append(argSelect(def, step.argument, step.free === true, (arg, manual) => {
         const changed = draft.steps.slice();
         changed[i] = builtInStep(def, arg, manual);
         editSteps(changed);
-      }, msg('第 {n} 步的参数', 'Argument for step {n}', {n:i+1}), undefined));
+      }, def.argumentKind==='name'
+        ? msg('第 {n} 步的变量名或假设名','Variable or hypothesis name for step {n}',{n:i+1})
+        : msg('第 {n} 步的参数', 'Argument for step {n}', {n:i+1}), undefined));
     }
     const source = element('pre', '', step.text);
     if (step.kind === 'code') {
@@ -798,7 +971,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
           if (next.text === step.text) return;
           if (open) expandedRewrites.add(next);
           const active = root.ownerDocument.activeElement;
-          const field = editor.header.contains(active) && ['rewrite-rule-select','rewrite-position','rewrite-number'].find(name=>active.classList.contains(name));
+          const field = editor.header.contains(active) && ['rewrite-rule-select','rewrite-location','rewrite-position','rewrite-number'].find(name=>active.classList.contains(name));
           const steps = draft.steps.slice();
           steps[i] = next;
           editSteps(steps);
@@ -808,6 +981,21 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
         after:liveOutcome?.stepGoals?.[i+1],state:phase === 'idle' ? 'ready' : 'waiting',auto:i<3});
       rowMatches.push({destroy:editor.destroy,refresh});
       title.append(editor.header);body.append(editor.below);refresh();
+    }
+    if (level.composable && step.kind==='brick' && compositionMode(def) && !step.occurrence) {
+      const panel=createComposedStep(root.ownerDocument,{
+        level,block:def,initial:step,probe:checkTerm,schema:checkApplicationMatches,
+        onCommit:next=>{
+          const changed=draft.steps.slice();
+          changed[i]=next;
+          editSteps(changed);
+          stackCanvas.children[i]?.querySelector('.compose-step summary')?.focus({preventScroll:true});
+        },
+      });
+      const refresh=()=>panel.update(rowState());
+      rowMatches.push({refresh,destroy:panel.destroy});
+      body.append(panel.node);
+      refresh();
     }
     body.append(source);
     attachDrag(body, { kind: 'move', from: i });
@@ -967,10 +1155,10 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
     const next = levels[index + 1];
     $('[data-next]').hidden = !liveOutcome?.ok || !next || courseId(next) !== courseId(level);
     $('[data-next]').textContent = uiText(next?.world !== level.world ? '下一世界 →' : '下一关 →');
-    const automaticHint = goalHint(level, observedGoal(displayed, selectedBranch));
+    const automaticHint = !level.guidedPractice && goalHint(level, observedGoal(displayed, selectedBranch));
     const visible = help.slice(0, draft.helpCount);
     if (automaticHint) visible.unshift(automaticHint);
-    if (errorNotice && problem && !stepCursor) visible.unshift(errorNotice);
+    if (!level.guidedPractice && errorNotice && problem && !stepCursor) visible.unshift(errorNotice);
     displayHints(displayed?.ok ? [] : visible);
   }
 
@@ -1122,6 +1310,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   const followReference = ref => revealReference(root, ref, level, toolTabs.show, resources?.structure?.levels?.[level.id]?.declared);
 
   function renderAll() {
+    paintTermMode();
     paintPreferences();
     renderNav();
     const reading = renderLessonReading($('[data-lesson-reading]'), level, activeLocale());
@@ -1185,7 +1374,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   $('[data-map]').addEventListener('click', () => showWorldMap({
     catalog, levels, drafts, lastVisits, index, onSelect: goTo, counter: $('[data-count]'),
   }));
-  $('[data-source-notes]').addEventListener('click', () => showSourceNotes?.(level, $('[data-lesson-more]')));
+  $('[data-source-notes]')?.addEventListener('click', () => showSourceNotes?.(level, $('[data-lesson-more]')));
   $('[data-reference]').addEventListener('click', async () => {
     const opener = $('[data-lesson-more]');
     const {showLevelReference} = await import('./reference/index.js');
@@ -1193,7 +1382,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkCu
   });
   $('[data-language]').addEventListener('change', event => selectLanguage(event.target.value, persist()));
   displaySelect.addEventListener('change', () => { root.dataset.brickDisplay = displaySelect.value; persist(); });
-  $('[data-game]').addEventListener('change', event => {
+  $('[data-game]')?.addEventListener('change', event => {
     const game = catalog.get(event.target.value);
     if (game) goTo(resumeIndex(game.indexes, levels, drafts, lastVisits.get(game.id)));
   });

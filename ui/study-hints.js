@@ -35,9 +35,34 @@ function inspectGoal(state) {
     'Focus on the current goal {target}. Look for an assumption or theorem with that conclusion. For an equality, also look for a rule that can replace part of it.', {target});
 }
 
+function practiceHints(level,source,result,branch,language,authored) {
+  if (result?.ok || result?.failed || result?.stopped) return [];
+  const initial=!source.trim();
+  const state=initial ? level.initialGoals?.[branch] ?? {target:level.statement,context:level.context}
+    : result?.goalStates?.[branch];
+  if (!state) return level.stepHelp ? [] : authored;
+  const help=level.stepHelp?.(state,language);
+  const reading=language==='zh' && level.guide?.describe(state.target,state.context.join('\n'));
+  const start=initial && !branch && authored.find(h=>h.kind==='text')?.text;
+  const reason=help?.reason || start || reading?.hint || reading?.text || inspectGoal(state);
+  const hints=[{...note(reason),plain:true,lang:language}];
+  if (branch!==0) {
+    hints.push(note(msg('这里是分支预览。先完成排在前面的目标，再为这个分支添加积木。',
+      'This is a branch preview. Finish the earlier goals before adding blocks to this branch.')));
+    return hints;
+  }
+  if (result?.beforeError) hints.unshift(note(msg('先修改或移除出错的积木。下面的提示针对出错前的目标。',
+    'Correct or remove the failed step. These hints refer to the preceding goal.')));
+  const next=help ? help.example : nextExample(level,source);
+  if (next) hints.push(note(next,'example','workspace'));
+  return hints;
+}
+
 export function studyHints(level, source, result, branch, language, applies = appliesCourseHint) {
   const authored = hintRules(level).filter(rule => rule.trigger === 'help' && applies(rule, source));
-  if (!level.studyQuestion || (level.defaultHints && level.hints !== level.defaultHints)) return authored;
+  if (level.defaultHints && level.hints !== level.defaultHints) return authored;
+  if (level.guidedPractice) return practiceHints(level,source,result,branch,language,authored);
+  if (!level.studyQuestion) return authored;
   if (result?.ok || result?.failed || result?.stopped) return [];
   const initial = !source.trim();
   // An unverified edit, an error, or a branch selected for inspection cannot

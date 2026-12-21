@@ -69,7 +69,13 @@ export function excerpt(text, limit = 245) {
   return prefix.slice(0, at > limit * .7 ? at : limit).trimEnd() + '…';
 }
 
-export function localizeLevel(level, resources) {
+export function localizeLevel(level, resources, requestedLanguage = resources?.language ?? 'zh') {
+  if (level.courseText) {
+    const courseLocale = Object.hasOwn(level.courseText, requestedLanguage) ? requestedLanguage : 'en';
+    return {...level, ...level.courseText[courseLocale], courseLocale, requestedCourseLocale:requestedLanguage,
+      courseFallback:courseLocale !== requestedLanguage};
+  }
+  if (!resources) return {...level, courseLocale:'zh'};
   const {structure, language:requested, en, translations, review, editorial = {}} = resources;
   const originalText = resources.sourceTranslations ?? translations;
   const originalReview = resources.sourceReview ?? review;

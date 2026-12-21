@@ -4,6 +4,7 @@ import { sourceByLevel } from './course/sources.js';
 import { check, dispose } from './runtime/lean.mjs';
 import { prepareRuntime } from './runtime/preparation.mjs';
 import { makeProofChecker } from './proof.js';
+import { makeTermProbe } from './ui/term-probe.js';
 import { editHints, loadHintOverrides } from './author.js';
 import { mountGame } from './ui/game.js';
 import { configureUI, msg, normalizeLanguage, preferredLanguage } from './i18n/ui.js';
@@ -37,15 +38,17 @@ const waiting = setTimeout(() => {
   app.textContent = msg('正在载入课程…', 'Loading course…');
 }, 160);
 let resources;
-for (const candidate of new Set([language, 'en'])) {
-  try { resources = await loadCourseLocale(candidate); break; }
-  catch (error) { console.warn('Course language unavailable:', candidate, error); }
+if (levels.some(level => !level.courseText)) {
+  for (const candidate of new Set([language, 'en'])) {
+    try { resources = await loadCourseLocale(candidate); break; }
+    catch (error) { console.warn('Course language unavailable:', candidate, error); }
+  }
 }
 clearTimeout(waiting);
 app.removeAttribute('aria-busy');
 const playableLevels = levels.map(original => {
   const base = {...original, originalUrl:sourceByLevel.get(original.id)};
-  const level = resources ? localizeLevel(base, resources) : base;
+  const level = resources || base.courseText ? localizeLevel(base, resources, language) : base;
   const courseLocale = level.courseLocale || original.authoredCourse?.language || 'zh';
   return {...level, courseLocale, gameTitle:level.courseTitle || original.gameTitle, requestedCourseLocale:language,
     courseFallback:normalizeLanguage(courseLocale) !== language,
@@ -82,6 +85,7 @@ mountGame(app, {
   resources,
   siteId,
   checkProof: makeProofChecker(runtime.check),
+  checkTerm: makeTermProbe(runtime.check),
   checkCursor,
   checkRewriteMatches,
   checkApplicationMatches,

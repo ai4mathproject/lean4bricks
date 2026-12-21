@@ -43,9 +43,12 @@ export function shell(root) {
         <div class="lesson-copy"><div class="lesson-meta"><span class="eyebrow" data-world></span><span class="count" data-count></span><span class="count" data-course-language hidden></span></div>
           <h1 data-title></h1></div>
         <details class="lesson-more"><summary data-lesson-more aria-label="${msg('更多关卡操作', 'More level actions')}" title="${msg('更多关卡操作', 'More level actions')}"><span aria-hidden="true">⋯</span></summary>
-          <div class="lesson-actions"><button type="button" data-reference aria-haspopup="dialog">本关参考</button><button type="button" data-source-notes aria-haspopup="dialog" hidden>原作讲义</button><a data-original target="_blank" rel="noopener noreferrer">查看原题<span aria-hidden="true"> ↗</span></a><button type="button" data-edit-hints aria-haspopup="dialog">编写提示</button></div>
+          <div class="lesson-actions"><button type="button" data-reference aria-haspopup="dialog">本关参考</button><button type="button" data-source-notes aria-haspopup="dialog" hidden>原作讲义</button><a data-original hidden target="_blank" rel="noopener noreferrer">查看原题<span aria-hidden="true"> ↗</span></a><button type="button" data-edit-hints aria-haspopup="dialog">编写提示</button></div>
         </details>
-        <div class="lesson-text"><p data-intro></p><div data-lesson-reading></div>
+        <div class="lesson-text">
+          <div class="concept-start" data-concepts hidden></div>
+          <p data-intro></p>
+          <div data-lesson-reading></div>
           <div class="runtime-prep" data-runtime-prep hidden><strong data-prep-title role="status"></strong>
             <progress data-prep-bar aria-label="${msg('Lean 准备进度','Lean preparation progress')}"></progress>
             <span data-prep-detail></span></div></div>
@@ -58,6 +61,7 @@ export function shell(root) {
           <div class="tool-tactics" data-tool-page="tactics" id="tool-page-tactics" role="tabpanel" aria-labelledby="tool-tab-tactics"><div data-new-tactics hidden></div><div class="tool-preferences">
           ${difficultyBar()}
           <button type="button" class="tool-settings-toggle" data-tool-settings aria-controls="brick-settings" aria-expanded="false" aria-label="${uiText('策略设置')}" title="${uiText('策略设置')}"><span aria-hidden="true">⚙︎</span></button>
+          <button type="button" class="term-mode" data-term-mode hidden></button>
           <div class="brick-settings" id="brick-settings" hidden>
             <label class="match-filter" title="${uiText('只显示适用于当前目标的改写和化简规则')}"><input type="checkbox" data-match-only> ${uiText('只显示适用规则')}</label>
             <label class="brick-display-choice">显示方式 <select data-brick-display>
@@ -91,8 +95,9 @@ export function shell(root) {
           <div class="panel-title"><span class="panel-icon icon-goal" aria-hidden="true">⊢</span><h2>证明状态</h2>
             <div class="stage-actions"><button type="button" class="help" data-help>获取提示</button><button type="button" class="next" data-next hidden>下一关 →</button></div></div>
           <div class="stage-contents" tabindex="0" role="region" aria-label="目标与条件"><label class="branch-select" data-branch-wrap hidden>目标<select data-branch></select></label>
-          <div class="goal-box"><div class="goal-heading"><h3 data-goal-label>本关要证明</h3><span class="goal-count" data-goal-count hidden></span></div>
-            <div class="goal-formula"><span aria-hidden="true" data-turnstile>⊢</span><pre data-goals></pre></div>
+          <div class="goal-box"><div class="goal-facts" data-facts hidden></div><div class="goal-heading"><h3 data-goal-label>本关要证明</h3><span class="goal-count" data-goal-count hidden></span></div>
+
+            <div class="goal-formula"><span aria-hidden="true" data-turnstile>⊢</span><pre data-goals></pre><span class="proof-meaning" data-goal-meaning hidden></span></div>
             <p class="goal-reading" data-goal-reading hidden></p></div>
           <details class="context-box" data-context-wrap open><summary data-context-label>当前变量与假设</summary><ul class="context-list" data-context></ul></details>
           <div class="feedback" data-feedback data-state="idle" role="status"><span class="story-seal" aria-hidden="true">★</span><strong data-feedback-title></strong><div data-diagnostics></div>

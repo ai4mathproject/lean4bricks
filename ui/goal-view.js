@@ -114,12 +114,18 @@ export function describeContext(context) {
 
 export function renderGoalStage(root, level, result, selected = 0) {
   const find = selector => root.querySelector(selector);
+  if (!result && level.initialGoals) result = {goalStates:level.initialGoals};
   const current = stageGoal(level, result, selected);
   const states = result?.goalStates || [];
   const active = states[current.index];
   const count = find('[data-goal-count]');
   const branches = find('[data-branch]');
-  const options = states.map((state, i) => branchName(state.name, i));
+  const guide = level.courseLocale === 'zh' && level.guide;
+  const options = states.map((state, i) => {
+    const text = guide && guide.describe(state.target,state.context.join('\n'))?.label;
+    if (text && level.initialGoals) return text;
+    return text ? (i+1)+' · '+text : branchName(state.name,i);
+  });
   find('[data-branch-wrap]').hidden = options.length < 2;
   if (branches.options.length !== options.length || options.some((name, i) => branches.options[i].textContent !== name)) {
     branches.replaceChildren(...options.map((text, i) => {
@@ -148,16 +154,44 @@ export function renderGoalStage(root, level, result, selected = 0) {
     if (result.beforeError && active) label += msg(" · 出错前", " · before the error");
     else if (active?.name && states.length === 1) label += ' · ' + options[0];
   }
+  if (guide && active && !cursor && !result?.beforeError) label = '现在要证';
   find('[data-goal-label]').textContent = label;
   const noOpenGoal = prefixClosed || cursorClosed || noCursor || cursorPending;
+  const note = guide && !noOpenGoal && guide.describe(current.target,current.context);
+  const facts = find('[data-facts]');
+  const paired = guide && !noOpenGoal;
+  facts.hidden = !paired || !current.context;
+  if (facts.hidden) facts.replaceChildren();
+  else {
+    const rules = new Map(level.priorTheorems.map(r=>[r.name,r.description]));
+    facts.replaceChildren(...contextRows(current.context).map(binding=>{
+      const row = document.createElement('div');
+      const code = document.createElement('code');
+      code.textContent = binding;
+      row.append(code);
+      const name = binding.split(/\s+:\s+/u,1)[0];
+      const explanation = rules.get(name) || guide.explainBinding(binding);
+      if (explanation) {
+        const text = document.createElement('span');
+        text.className = 'proof-meaning';
+        text.textContent = explanation;
+        row.append(text);
+      }
+      return row;
+    }));
+  }
   find('[data-turnstile]').hidden = noOpenGoal || !!result?.ok;
   find('[data-goals]').textContent = cursorPending ? msg("正在读取这里的目标…", "Reading the goal here…") : noCursor ? msg("此处没有策略状态", "No tactic state is available here") :
     noOpenGoal ? msg("没有待证目标", "No Goals") : current.target;
+  const meaning = find('[data-goal-meaning]');
+  meaning.textContent = note?.text || '';
+  meaning.hidden = !meaning.textContent;
   const reading = find('[data-goal-reading]');
-  reading.textContent = result?.ok || noOpenGoal ? '' : goalReading(current.target, current.context);
+  reading.textContent = level.guidedPractice || result?.ok || noOpenGoal ? '' : goalReading(current.target, current.context);
   reading.hidden = !reading.textContent;
-  find('[data-context-wrap]').hidden = !current.context || noOpenGoal;
+  find('[data-context-wrap]').hidden = !!paired || !current.context || noOpenGoal;
   find('[data-context-label]').textContent = result?.ok ? msg("题目给出的变量与假设", "Original assumptions and objects") : msg("当前变量与假设", "Available assumptions and objects");
+  if (paired) return;
   const context = find('[data-context]');
   if (context.dataset.source === current.context) return;
   context.dataset.source = current.context;

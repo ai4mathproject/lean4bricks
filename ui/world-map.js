@@ -33,7 +33,7 @@ function worldInfo(level) {
     const method = pair[2] === 'intro' ? '用证明项' : '用策略';
     return [group, method + detail];
   }
-  return mathWorlds[worldId] ?? ['其他世界', ''];
+  return mathWorlds[worldId] ?? [level.courseTitle || '其他世界', level.worldDescription || ''];
 }
 
 export function courseMapData({ catalog, levels, drafts, lastVisits, index }) {
@@ -60,7 +60,7 @@ export function courseMapData({ catalog, levels, drafts, lastVisits, index }) {
       current: !!current, complete: !firstOpen, passed: entries.filter(entry => entry.passed).length,
     });
   }
-  const graph = levels[index].authoredCourse?.graph || worldGraphs[game.id];
+  const graph = levels[index].worldGraph || levels[index].authoredCourse?.graph || worldGraphs[game.id];
   const citations = solutionReferences(graph, worlds, levels);
   for (const world of worlds) for (const entry of world.entries) entry.references = citations.get(entry.id);
   return {

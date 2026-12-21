@@ -152,7 +152,7 @@ body { margin:0; }
 .brick-game .goal-count { font-size:.77rem; color:var(--ink-soft); }
 .brick-game .goal-reading { margin-top:.42rem; font-size:.86rem; line-height:1.5; color:var(--ink-soft); overflow-wrap:anywhere; }
 .brick-game .goal-formula { display:flex; gap:.55rem; align-items:baseline; margin-top:.25rem; }
-.brick-game .goal-formula > span { flex:none; color:var(--leaf); font-family:ui-monospace,monospace; font-size:1.05rem; }
+.brick-game .goal-formula > [data-turnstile] { flex:none; color:var(--leaf); font-family:ui-monospace,monospace; font-size:1.05rem; }
 .brick-game [data-goals] { min-width:0; flex:1; margin:0; font-weight:600; font-size:1rem; line-height:1.55; }
 .brick-game .context-box { min-width:0; }
 .brick-game .context-box summary { color:var(--ink-soft); font-size:.85rem; font-weight:600; cursor:pointer; }
@@ -304,3 +304,142 @@ body { margin:0; }
 @media (pointer:coarse) {
   .brick-game .tactic-example summary, .brick-game .solution-book summary { min-height:44px; align-content:center; }
 }
+
+/* Reading a proof in ordinary mathematical language. */
+.brick-game .concept-start { margin:.45rem 0; padding:.55rem .9rem; border:1px solid var(--line); border-radius:9px; background:var(--panel); }
+.brick-game .concept-start strong { color:var(--leaf); margin-right:.5em; }
+.brick-game .concept-start p { margin:.12rem 0; color:var(--ink); }
+.brick-game .concept-start .concept-example { margin-top:.35rem; color:var(--ink-soft); }
+/* Keep each Lean expression and its reading in a single text flow. */
+.brick-game .goal-facts { margin:0 0 .55rem; border-bottom:1px solid var(--line); padding-bottom:.45rem; }
+.brick-game .goal-facts > div { padding:.18rem 0; line-height:1.65; overflow-wrap:anywhere; }
+.brick-game .goal-formula:has([data-goal-meaning]:not([hidden])) { display:block; line-height:1.7; overflow-wrap:anywhere; }
+.brick-game .goal-formula:has([data-goal-meaning]:not([hidden])) [data-turnstile] { margin-right:.35em; }
+.brick-game .goal-facts code,
+.brick-game .goal-formula:has([data-goal-meaning]:not([hidden])) [data-goals] {
+  display:inline; font-size:.88rem; color:var(--block-ink); white-space:normal;
+}
+.brick-game .proof-meaning { margin-inline-start:.65em; font-size:.88rem; color:var(--ink-soft); }
+.brick-game .goal-formula .proof-meaning { color:var(--ink); }
+
+/* One compact action and its name, with the same field in the workspace. */
+.brick-game .name-piece {
+  display:flex; align-items:center; gap:.2rem; max-width:100%; min-width:0;
+  padding:.18rem .32rem .18rem .06rem; background:var(--block); color:var(--block-ink);
+  border:1px solid var(--block-lip); border-radius:.5rem; box-shadow:inset 0 -1px 0 var(--block-lip);
+}
+.brick-game .name-piece:focus-within, .brick-game .name-piece:hover { border-color:var(--leaf); }
+.brick-game .name-piece .tactic-trigger { min-width:0; }
+.brick-game .name-piece button.piece { border:0; box-shadow:none; background:transparent; padding:.35rem .5rem; }
+.brick-game .name-piece button.piece:hover { text-decoration:underline; text-underline-offset:.2em; }
+.brick-game select.argument.name-choice {
+  min-width:0; width:calc(var(--name-width) + 2rem); max-width:100%;
+  border-color:var(--block-lip); color:var(--block-ink); text-align:center;
+  font:500 .88rem/1.35 ui-monospace,monospace;
+}
+
+.brick-game .lesson-head .lesson-task { white-space:pre-line; line-height:1.7; color:var(--ink); }
+.brick-game .lesson-task strong { color:var(--leaf); margin-inline-end:.35em; }
+
+/* Named intermediate results contain a composition of smaller term blocks. */
+.brick-game .have-fields {
+  display:grid; gap:.38rem; min-width:0; width:100%; font-size:.83rem;
+  color:var(--ink-soft);
+}
+.brick-game .have-fields label {
+  display:grid; grid-template-columns:4.2em minmax(0,1fr); align-items:center; gap:.4rem;
+}
+.brick-game .have-fields :is(select,input) {
+  width:100%; min-width:0; height:2.1rem; padding:.3rem .45rem;
+  border:1px solid var(--line); border-radius:.4rem; background:var(--panel); color:var(--ink);
+  font: .84rem ui-monospace,monospace;
+}
+.brick-game .have-fields small { color:var(--failure); }
+.brick-game .have-fields button { justify-self:end; }
+.brick-game .step-block:has(.have-fields) { width:100%; }
+.brick-game .step-title .have-fields { grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr)); }
+.brick-game .step-title .have-fields :is(small,button) { grid-column:1/-1; }
+.brick-game .step-title .have-fields label { grid-template-columns:auto minmax(0,1fr); }
+@media (pointer:coarse) {
+  .brick-game .have-fields :is(select,input,button) { min-height:44px; font-size:1rem; }
+}
+
+.brick-game .witness-piece { width:100%; gap:.35rem; }
+.brick-game .witness-fields { min-width:0; flex:1; display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; }
+.brick-game .witness-fields label { flex:1 1 7rem; display:flex; gap:.35rem; align-items:center; font-size:.84rem; min-width:0; }
+.brick-game .witness-fields label span { flex:none; }
+.brick-game .witness-fields input { width:100%; min-width:0; max-width:13rem; padding:.4rem .45rem; background:var(--panel); color:var(--ink); border:1px solid var(--block-lip); border-radius:.4rem; font:.9rem ui-monospace,monospace; }
+.brick-game .witness-fields small { width:100%; color:var(--failure); }
+.brick-game .step-block:has(.witness-fields) { width:100%; }
+.brick-game .palette-entry:has(.witness-fields) { grid-column:1/-1; }
+@media(pointer:coarse) {
+  .brick-game .witness-fields input { min-height:44px; font-size:1rem; }
+}
+
+/* Nested terms have rounded edges; proof steps keep the square block frame. */
+.brick-game .term-composer { grid-column:1/-1; min-width:0; display:grid; gap:.45rem; }
+.brick-game .term-tray,.brick-game .term-bar { display:flex; align-items:center; gap:.24rem; flex-wrap:wrap; }
+.brick-game .term-instruction { font-size:.76rem; color:var(--muted); line-height:1.45; }
+.brick-game .term-surface { min-width:0; overflow:auto; padding:.19rem; border-radius:.55rem; }
+.brick-game .term-slot { flex:1; min-width:4rem; border-radius:.65rem; }
+.brick-game .term-slot.term-selected { outline:2px solid var(--leaf); outline-offset:1px; }
+.brick-game .term-slot.term-over { outline:3px dashed var(--leaf); outline-offset:1px; background:var(--pale-leaf); }
+.brick-game .term-ref { --term-color:#14765e; }
+.brick-game .term-app { --term-color:#6948b6; }
+.brick-game .term-value { --term-color:#ad5a12; }
+@media (prefers-color-scheme:dark) {
+  .brick-game .term-ref { --term-color:#66d9bb; }
+  .brick-game .term-app { --term-color:#bca7fa; }
+  .brick-game .term-value { --term-color:#ffbe76; }
+}
+.brick-game .term-composer button { padding:.28rem .42rem; min-height:1.8rem; font-size:.8rem; }
+.brick-game .term-composer .term-hole {
+  width:100%; padding:.46rem .26rem; color:var(--ink-soft); border:1px dashed var(--block-lip);
+  border-radius:.65rem; background:var(--panel); font-size:.79rem; overflow-wrap:anywhere;
+}
+.brick-game .term-tray .term-tile,.brick-game .term-card {
+  border-radius:.7rem; border:1px solid color-mix(in srgb,var(--term-color) 50%,var(--panel));
+  background:color-mix(in srgb,var(--term-color) 10%,var(--panel)); color:var(--term-color);
+}
+.brick-game .term-tray .term-tile { font-weight:650; cursor:grab; }
+.brick-game .term-card { min-width:6.25rem; display:grid; gap:.32rem; padding:.28rem .36rem .4rem; }
+.brick-game .term-bar { flex-wrap:nowrap; }
+.brick-game .term-bar button,.brick-game .term-parameter button.term-minus { background:transparent; border:0; padding:.1rem .2rem; color:inherit; }
+.brick-game .term-bar .term-handle { cursor:grab; margin-inline-end:auto; font-weight:700; }
+.brick-game .term-bar .term-add,.brick-game .term-bar .term-remove,.brick-game button.term-minus { width:1.4rem; font-size:1.05rem; }
+.brick-game .term-bar button:hover,.brick-game button.term-minus:hover { background:var(--panel); }
+.brick-game .term-parameter { display:flex; gap:.28rem; align-items:center; }
+.brick-game .term-index { font:600 .76rem ui-monospace,monospace; }
+.brick-game .term-card :is(select,input) { color:var(--ink); background:var(--panel); padding:.2rem; height:1.9rem; }
+.brick-game .have-templates { grid-column:1/-1; }
+.brick-game .palette-entry:has(.term-composer) { grid-column:1/-1; }
+@media (pointer:coarse) {
+  .brick-game .term-composer :is(button,select,input) { min-height:44px; }
+  .brick-game .term-bar .term-add,.brick-game .term-bar .term-remove,.brick-game button.term-minus { min-width:2rem; }
+}
+
+/* Keep the beginner path short. An optional drawer carries the expression tree. */
+.brick-game .have-quick,.brick-game .quick-args { display:grid; gap:.35rem; grid-column:1/-1; }
+.brick-game .term-switch,.brick-game .compose-step summary {
+  border:0; color:var(--leaf); font-size:.81rem; background:transparent;
+  padding:.18rem 0; cursor:pointer; justify-self:start;
+}
+.brick-game .compose-step { min-width:0; max-width:100%; }
+.brick-game .compose-step[open] { display:grid; width:100%; gap:.45rem; }
+.brick-game .step-block:has(.compose-step[open]) { width:100%; }
+.brick-game .compose-stack,.brick-game .compose-rule { display:grid; min-width:0; gap:.38rem; }
+.brick-game .compose-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; }
+.brick-game .compose-actions:empty,.brick-game .term-status:empty,.brick-game .term-expected:empty { display:none; }
+.brick-game .compose-step button { font-size:.8rem; padding:.3rem .45rem; }
+.brick-game .compose-step > button { justify-self:start; color:var(--panel); background:var(--leaf); border-color:var(--leaf); }
+.brick-game .compose-preview { font-size:.8rem; overflow-wrap:anywhere; white-space:pre-wrap; }
+.brick-game .compose-step .term-card :is(input,select) {
+  inline-size:100%; min-width:0; border:1px solid var(--line); border-radius:.35rem; font-size:.82rem;
+}
+.brick-game .term-expected { font:.75rem/1.45 ui-monospace,monospace; color:var(--ink-soft); padding:.12rem .22rem; overflow-wrap:anywhere; }
+.brick-game .term-status { font-size:.81rem; line-height:1.5; color:var(--ink-soft); overflow-wrap:anywhere; }
+.brick-game .term-composer .term-mismatch { outline:2px solid var(--failure); }
+.brick-game .term-mismatch .term-expected { color:var(--failure); }
+.brick-game .palette-entry:has(.compose-step[open]) { grid-column:1/-1; }
+.brick-game .term-mode { grid-column:1/-1; font-size:.81rem; padding:.28rem .5rem; color:var(--leaf); }
+.brick-game[data-simple-terms="true"] .compose-step { display:none; }

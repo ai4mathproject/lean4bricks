@@ -21,7 +21,7 @@ export const english = {
   '提示':'Hint', '提示 · 请看这里':'Hint · Look here', '提示 · 示例':'Hint · Example',
   '自然数游戏':'Natural Number Game', '逻辑基础':'A Lean Intro to Logic',
   '显示方式':'Block display', '只看策略':'Labels only', '策略和 Lean':'Labels + Lean', '只看代码':'Lean only',
-  '本关参考':'Level reference',
+  '本关参考':'Level reference', '展开目标':'Unfold the goal', '逐点证明':'Prove pointwise', '整数推理':'Integer arithmetic', '代入等式':'Substitute an equality',
   '本关的匹配提示':'Match help for this level', '跟随难度':'Use default difficulty',
   '显示具体匹配':'Show concrete matches', '只显示待定参数':'Show metavariables only',
   '难度与显示方式':'Difficulty and display', '默认难度':'Default difficulty',

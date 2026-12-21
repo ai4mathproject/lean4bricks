@@ -71,6 +71,30 @@ function withoutIds(goals) {
   return goals.map(({name, context, target}) => ({name, context, target}));
 }
 
+// The course limits tactics in all three editors. Lean still checks the proof
+// itself, including alternative terms, names and orders chosen by the player.
+function practiceError(level, body) {
+  const allowed = new Set(level.blocks.map(b => b.code.split(' ')[0]));
+  // A renamed local fact can use the same approved closed computation.
+  const computation = line => line.replace(/^have\s+[\p{L}_][\p{L}\p{M}\p{N}_'₀-₉]*\s*:/u,'have :');
+  const numeric = new Set(level.fixtures.valid[0].split('\n').filter(s => s.includes('by decide')).map(computation));
+  const line = body.split(/\r?\n/u).findIndex(raw => {
+    const step = raw.trim().replace(/^·\s*/u, '');
+    if (!step || step.startsWith('--') || numeric.has(computation(step))) return false;
+    const op = step.split(/\s/u)[0];
+    if (op === 'simp' && allowed.has(op)) {
+      return step !== 'simp' && !/^simp\s+at\s+[\p{L}_][\p{L}\p{M}\p{N}_'₀-₉]*$/u.test(step);
+    }
+    return !allowed.has(op) || (op === 'decide' && step !== 'decide')
+      || /[;{}]|<\|>|\b(?:by|simp|simp_all|norm_num|ring|ring_nf|omega|grind|aesop|native_decide|run_tac|sorry|admit)\b|(?:apply|exact)\?/u.test(step);
+  });
+  if (line < 0) return null;
+  const message = msg('请使用本关的基础积木。可用策略为 ', 'Use this level’s basic tactics. Available tactics are ') + [...allowed].join(', ');
+  return {ok:false, goals:[level.statement], message, diagnostics:[
+    {severity:'error',line:line+1,sourceLine:line+1,sourceColumn:1,message},
+  ]};
+}
+
 export function makeProofChecker(compile) {
   // Only open, kernel-backed intermediate states are replayed. A full Run
   // always elaborates the entire theorem and checks its own axiom report.
@@ -83,6 +107,10 @@ export function makeProofChecker(compile) {
   return async (level, body, onProgress, { steps, preview = false } = {}) => {
     if (!body.trim()) {
       return { ok: false, goals: [level.statement], diagnostics: [], message: msg("选择策略或输入证明。", "Add a block or write the first proof step.") };
+    }
+    if (level.guidedPractice) {
+      const error = practiceError(level, body);
+      if (error) return error;
     }
     if (cachedLevel !== level) { cachedLevel = level; previews.clear(); }
     const traceable = Array.isArray(steps) && steps.length > 0

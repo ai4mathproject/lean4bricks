@@ -2,13 +2,19 @@ import {entryMeaning} from './course-library.js';
 
 // Practical summaries for the adapted tool box. Upstream TacticDoc is available separately.
 const descriptions = {
+  interval_cases:['按已有的严格上下界逐一枚举自然数，每个取值生成一个待证目标。','Use strict bounds to split a natural number into one goal per possible value.','interval_cases j'],
+  clear:['移除不再使用的假设，避免归纳时它随变量一起被推广。','Remove a spent hypothesis before induction.','clear h'],
+  change:['用按定义等价的表达式重写目标，可以借此展开核或陪集的成员条件。','Restate the goal by unfolding a definition, such as membership in a kernel or a coset.','change f x = 1'],
+  funext:['把函数相等的目标化为对每个输入证明输出相等。','Reduce equality of functions to equality of their values at each input.','funext x'],
+  omega:['用上下文中的自然数或整数等式、不等式和常数模数约束求证目标。','Prove a natural-number or integer arithmetic goal using equalities, inequalities and constant moduli in the context.','omega'],
+  subst:['用已有等式给变量代值，并在条件和目标中替换它。','Use an equality to replace a variable throughout the hypotheses and the goal.','subst n₃'],
   rfl:["等号两边本来就是同一个式子时，用 rfl 即可证明。这用的是等号的自反性。","When both sides of an equality are the same expression, rfl closes the goal by reflexivity. Compare the sides before doing any arithmetic.",'rfl'],
   rw:["若 h : A = B，rw [h] 把目标中匹配的 A 换成 B，rw [← h] 则把 B 换成 A。要改写假设 hx，用 rw [h] at hx。","Given h : A = B, rw [h] replaces matching A with B. Use rw [← h] to replace B with A, or rw [h] at hx to rewrite the hypothesis hx.",'rw [h]'],
   nth_rewrite:["同一个式子出现多次时，可以只改其中一处。匹配位置从 1 开始数，nth_rewrite 2 [h] 只改第二处。","When an expression occurs several times, count the matches starting at 1. nth_rewrite 2 [h] rewrites just the second match.",'nth_rewrite 2 [h]'],
   induction:["对自然数 n 做归纳，先证 n = 0 的情形，再证后继情形。induction n with d hd 中，d 是任意自然数，hd 是归纳假设。用 hd 证明结论对 succ d 也成立。","Induction gives a zero case and a successor case. In with d hd, d names the smaller natural number and hd is a proof of the claim for d. Use hd to prove the claim for succ d.",'induction n with d hd'],
   exact:["若假设 h 恰好就是要证的命题，用 exact h 即可。也可以给出一个已经证明的定理。","When the type of a hypothesis or theorem matches the goal, give its name or proof term to exact. Compare what follows the colon with the current goal.",'exact h'],
   apply:["若 h : P → Q，要证 Q，可用 apply h 将目标化为 P。若已有 hp : P，用 apply h at hp 可把 hp 改为 Q 的证明。","If h takes a proof of P to a proof of Q, use apply h on a goal Q to leave P to prove. If you already have hp : P, apply h at hp changes hp into evidence for Q.",'apply h'],
-  intro:["要证 P → Q，用 intro h 引入假设 h : P，接下来只需证明 Q。目标以“对任意 x”开头时，也可用 intro x 引入这个变量。","For a goal P → Q, intro h adds h : P to the assumptions and leaves Q to prove. It can also name an input of a universally quantified goal.",'intro h'],
+  intro:['同一个 intro 可以引入变量或假设。看目标的开头。若是 ∀ x，intro x 就是任取一个 x。若是 P → Q，intro h 就是假设 P 成立，给它起名 h，接着证明 Q。名字可以自己选。','Use intro for both variables and hypotheses. For ∀ x, use intro x to take an arbitrary x. For P → Q, use intro h to assume P under the name h, leaving Q to prove. You choose the name.','intro x'],
   symm:["symm 交换等式两边。比如，要证 b = a，而手里的定理写成 a = b，就可以先用 symm。","Use symm when a known fact points the other way. For instance, it changes a goal b = a into a = b.",'symm'],
   cases:["对自然数用 cases，可以分零和后继两种情况讨论。对假设 h : P ∨ Q 用 cases，则分 P 成立和 Q 成立两种情况。","Inspect how an object was constructed. A natural number gives zero and successor cases. A hypothesis h : P ∨ Q gives one case assuming P and one assuming Q.",'cases h'],
   rcases:["按指定的形式拆开假设。h₁ | h₂ 表示分两种情况讨论，⟨a, ha⟩ 表示取出一个对象 a 以及它满足条件的证明 ha。","Break a hypothesis into named pieces. The pattern h₁ | h₂ describes two alternatives. The pattern ⟨a, ha⟩ extracts a witness and its evidence.",'rcases h with ⟨a, ha⟩'],
@@ -50,10 +56,10 @@ export function tacticsFor(level, lang, all, docs = {}) {
       l.blocks.some(b => tacticName(b.code) === name));
     const demonstration = level.tacticExamples?.find(ex => tacticName(ex.command) === name);
     const sample = (level.fixtures?.valid?.[0] || '').split('\n').find(line => tacticName(line) === name);
-    const legacy = descriptions[name];
+    const legacy = level.tacticNotes?.[name] ?? descriptions[name];
     return {name, demonstration, ...(entry ? entryMeaning(entry, lang)
       : {description:legacy?.[zh ? 0 : 1] || name}),
-      example:demonstration?.command || sample || entry?.example || legacy?.[2] || name,
+      example:demonstration?.command || level.tacticSamples?.[name] || sample || entry?.example || legacy?.[2] || name,
       firstAppearance:first?.id, origin:entry?.origin || docs[name]?.intro || first?.id};
   });
 }

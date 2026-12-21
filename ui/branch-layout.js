@@ -22,7 +22,7 @@ export function branchLayout(boundaries, count) {
   function child(parent, goal, index, siblings) {
     const uniqueName = goal.name && siblings.filter(other => other.name === goal.name).length === 1;
     return {parent, key:String(++serial), depth:parent.depth + 1,
-      name:uniqueName ? goal.name : '', index, target:goal.target};
+      name:uniqueName ? goal.name : '', index, target:goal.target, context:goal.context?.join('\n')};
   }
   let paths = new Map();
   const rows = [];
@@ -56,16 +56,18 @@ export function branchLayout(boundaries, count) {
   return {rows, pending:end.map(g => paths.get(g.id))};
 }
 
-function heading(doc, path) {
+function heading(doc, path, level) {
   const title = doc.createElement('div');
   title.className = 'branch-heading';
   title.setAttribute('role','heading');
   title.setAttribute('aria-level',String(Math.min(6, path.depth + 2)));
   const name = doc.createElement('strong');
-  name.textContent = branchName(path.name, path.index);
+  const note = level.courseLocale === 'zh' && level.guide?.describe(path.target,path.context);
+  name.textContent = note && level.initialGoals ? note.label :
+    note ? '子目标 '+(path.index+1) : branchName(path.name, path.index);
   const goal = doc.createElement('code');
   goal.dir = 'ltr';
-  goal.textContent = '⊢ ' + path.target;
+  goal.textContent = note ? note.text : '⊢ ' + path.target;
   title.append(name, goal);
   return title;
 }
@@ -95,7 +97,8 @@ export function createBranchView(host) {
 
     let common = 0;
     while (common < steps.length && known?.steps[common]?.text === steps[common].text) common++;
-    const usable = known ? known.boundaries.slice(0, common + 1) : [];
+    const usable = known ? known.boundaries.slice(0, common + 1) :
+      level.initialGoals ? [level.initialGoals] : [];
     const {rows, pending} = branchLayout(usable, steps.length);
     const doc = host.ownerDocument;
     let previous;
@@ -103,7 +106,7 @@ export function createBranchView(host) {
       const path = rows[i];
       row.querySelector('.branch-heading')?.remove();
       mark(row, path);
-      if (path?.depth && path !== previous) row.prepend(heading(doc,path));
+      if (path?.depth && path !== previous) row.prepend(heading(doc,path,level));
       previous = path;
     }
     for (const placeholder of host.querySelectorAll('.pending-branch')) placeholder.remove();
@@ -116,7 +119,7 @@ export function createBranchView(host) {
       placeholder.className = 'pending-branch';
       mark(placeholder,path);
       if (i) placeholder.dataset.waiting = 'true';
-      placeholder.append(heading(doc,path));
+      placeholder.append(heading(doc,path,level));
       if (i) host.append(placeholder);
       else drop.before(placeholder);
     });

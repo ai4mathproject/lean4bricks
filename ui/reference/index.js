@@ -1,3 +1,4 @@
+import { theoremBinders } from '../theorem-binders.js';
 import { entryMeaning } from './course-library.js';
 import { originLink } from './links.js';
 import { activeLocale } from '../../i18n/ui.js';
@@ -36,34 +37,20 @@ export const chrome = {
 
 // Course context sometimes also describes global facts. Parse the theorem
 // binders for the initial context, and prefer live local declarations after a step.
-function binders(header = '') {
-  const source = header.replace(/^theorem\s+\S+\s*/u, '');
-  const rows = [];
-  let start = 0, depth = 0;
-  for (let i=0; i<source.length; i++) {
-    if (!depth && source[i] === ':') break;
-    if ('({['.includes(source[i])) {
-      if (!depth) start=i+1;
-      depth++;
-    } else if (')}]'.includes(source[i]) && depth && !--depth) rows.push(source.slice(start,i));
-  }
-  return rows;
-}
-
 export function levelReference(level, levels, goal, lang='en', resources) {
   const game = level.courseLibrary?.id || level.gameId || 'nng';
   const page = level.referencePage;
   return {
-    context: Array.isArray(goal?.context) ? goal.context : binders(level.theoremHeader),
-    theorems:page ? page.theorems.map(entry => ({...entry,...entryMeaning(entry,lang)})) : (inventory[level.id] || []).map(i=>facts[i]),
-    definitions:page ? page.definitions.map(entry => ({...entry,label:entry.label || entry.name,...entryMeaning(entry,lang)})) : (definitionsByLevel[level.id] || []).map(i=>{
+    context: Array.isArray(goal?.context) ? goal.context : theoremBinders(level.theoremHeader),
+    theorems:page ? page.theorems.map(entry => ({...entry,...entryMeaning(entry,lang)})) : level.priorTheorems ?? (inventory[level.id] || []).map(i=>facts[i]),
+    definitions:page ? page.definitions.map(entry => ({...entry,label:entry.label || entry.name,...entryMeaning(entry,lang)})) : (lang==='zh' && level.guide) ? level.guide.definitions : level.definitionsEn ?? (definitionsByLevel[level.id] || []).map(i=>{
       const {id,signature,origin}=types[i], def=definitions.get(id);
       return { id, label:def.label, signature, origin:origin || def.origins[game], doc:def.docs?.[game],
         source:def.source, example:def.example, revisit:def.revisit,
         description:lang==='zh' ? def.zh : def.en };
     }),
     tactics:tacticsFor(level,lang,levels,resources?.structure?.references?.[game]?.tactics),
-    examples:level.courseLibrary ? level.courseLibrary.examples.map(ex => ({...ex,caption:ex.title[lang] || ex.title.en || Object.values(ex.title)[0] || ex.kind})) : codeExamples,
+    examples:level.courseLibrary ? level.courseLibrary.examples.map(ex => ({...ex,caption:ex.title[lang] || ex.title.en || Object.values(ex.title)[0] || ex.kind})) : level.guidedPractice ? [] : codeExamples,
   };
 }
 
@@ -137,7 +124,6 @@ export async function showLevelReference({level, levels, goal, opener, follow}) 
       });
       input.addEventListener('input',()=>rows.forEach((row,i)=>{row.hidden=!model.theorems[i].signature.toLowerCase().includes(input.value.trim().toLowerCase());}));
     } else if (active==='definitions') {
-      if (!model.definitions.length) body.append(el('p',defLabels[1]));
       for (const def of model.definitions) {
         const row=el('article'), explanation=el('p',def.description);
         explanation.lang=zh?'zh':'en';
@@ -146,6 +132,12 @@ export async function showLevelReference({level, levels, goal, opener, follow}) 
         if(def.doc) documentFor(row,'definitions',def.doc);
         body.append(row);
       }
+      if (level.librarySource) {
+        const library = el('article');
+        library.append(el('h3', zh ? '本关的 Lean 定义与引理' : 'Lean definitions and lemmas for this level'),
+          el('pre', level.librarySource));
+        body.append(library);
+      } else if (!model.definitions.length) body.append(el('p',defLabels[1]));
     } else if (active==='tactics') {
       for(const tactic of model.tactics){
         const row=el('article');row.append(el('h3',tactic.name));
@@ -188,6 +180,7 @@ export async function showLevelReference({level, levels, goal, opener, follow}) 
   dialog.append(head,nav,body); doc.body.append(dialog);
   if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');
   close.focus();render();
+  if (level.courseText) return;
   try {
     resources=await loadCourseLocale(level.requestedCourseLocale || lang);
     if(dialog.isConnected) for(const row of body.querySelectorAll('[data-pending-rule-name]')) {
