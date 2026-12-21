@@ -1,3 +1,4 @@
+import {simpSpans} from './focused-simp.js';
 import {practiceContext} from './rewrite-scope.js';
 import { msg } from '../i18n/ui.js';
 import { stageGoal } from './stage.js';
@@ -119,7 +120,32 @@ export function describeContext(context) {
   });
 }
 
-export function renderGoalStage(root, level, result, selected = 0) {
+// Preserve the original Lean text for copying. Only the chosen occurrence
+// is marked; the action stays on the normal simp brick in the toolbox.
+function paintSubterms(host,location,focus) {
+  if (!focus) return;
+  const text=host.textContent;
+  const parts=simpSpans(focus.block,text,location);
+  if (!parts.length) return;
+  host.replaceChildren();
+  let pos=0;
+  for (const part of parts) {
+    const pick=host.ownerDocument.createElement('button');
+    pick.type='button';
+    pick.className='simp-subterm';
+    pick.textContent=part.expression;
+    pick.dataset.simpCommand=part.command;
+    pick.title=msg('选中 {expr} 进行化简','Select {expr} for simplification',{expr:part.label});
+    pick.setAttribute('aria-label',pick.title);
+    pick.setAttribute('aria-pressed',String(focus.menu.value===part.command));
+    pick.addEventListener('click',()=>focus.pick(part.command,location));
+    host.append(text.slice(pos,part.start),pick);
+    pos=part.end;
+  }
+  host.append(text.slice(pos));
+}
+
+export function renderGoalStage(root, level, result, selected = 0, focus) {
   const find = selector => root.querySelector(selector);
   if (!result && level.initialGoals) result = {goalStates:level.initialGoals};
   const current = stageGoal(level, result, selected);
@@ -180,6 +206,7 @@ export function renderGoalStage(root, level, result, selected = 0) {
       code.textContent = binding;
       row.append(code);
       const name = binding.split(/\s+:\s+/u,1)[0];
+      paintSubterms(code,name,focus);
       const explanation = rules.get(name) || guide.explainBinding(binding);
       if (explanation) {
         const text = document.createElement('span');
@@ -193,6 +220,7 @@ export function renderGoalStage(root, level, result, selected = 0) {
   find('[data-turnstile]').hidden = noOpenGoal || !!result?.ok;
   find('[data-goals]').textContent = cursorPending ? msg("正在读取这里的目标…", "Reading the goal here…") : noCursor ? msg("此处没有策略状态", "No tactic state is available here") :
     noOpenGoal ? msg("没有待证目标", "No Goals") : current.target;
+  paintSubterms(find('[data-goals]'),'⊢',focus);
   const meaning = find('[data-goal-meaning]');
   meaning.textContent = note?.text || '';
   meaning.hidden = !meaning.textContent;
@@ -204,7 +232,7 @@ export function renderGoalStage(root, level, result, selected = 0) {
   if (paired) return;
   current.context=visibleContext.join('\n');
   const context = find('[data-context]');
-  if (context.dataset.source === current.context) return;
+  if (!level.blocks?.some(b=>b.simpExpressions) && context.dataset.source === current.context) return;
   context.dataset.source = current.context;
   context.replaceChildren(...describeContext(current.context).map(({text, kind}) => {
     const row = document.createElement('li');
@@ -213,6 +241,7 @@ export function renderGoalStage(root, level, result, selected = 0) {
     type.textContent = kind;
     const code = document.createElement('code');
     code.textContent = text;
+    paintSubterms(code,text.split(/\s+:\s+/u,1)[0],focus);
     row.append(type, code);
     return row;
   }));

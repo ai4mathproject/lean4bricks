@@ -1,3 +1,4 @@
+import {parseFocusedSimp} from './focused-simp.js';
 // Keep the Lean tactic body as the interchange format for both editors.
 import {words} from './lean-words.js';
 import { canonicalRewritePreset, rewriteRules, occurrenceOf, atOccurrence } from './rewrite-direction.js';
@@ -27,8 +28,8 @@ export function builtInStep(block, argument = choices(block)[0]?.value ?? '', fr
     if (!argument.trim()) return null;
     if (free ? /[\n\r\u2028\u2029]/u.test(argument) : !options.some(option => option.value === argument)) return null;
   }
-  const source = block.argumentKind==='location' && argument==='⊢'
-    ? 'simp' : block.code.split('{arg}').join(argument);
+  const source = block.argumentKind==='location' && argument==='⊢' ? 'simp'
+    : parseFocusedSimp(block,argument) ? argument : block.code.split('{arg}').join(argument);
   const text = free ? source : canonicalRewritePreset(source);
   return { kind: 'brick', id: block.id, argument, text, ...(free ? {free: true} : {}) };
 }
@@ -101,6 +102,10 @@ export function blocksFromSource(source, blocks) {
     if (!step) {
       const end = source.indexOf('\n', offset);
       const line = source.slice(offset, end < 0 ? source.length : end);
+      if (line.startsWith('conv ')) {
+        const simp=templates.find(b=>parseFocusedSimp(b,line));
+        if (simp) step=builtInStep(simp,line,true);
+      }
       if (occurrenceOf(line)) {
         for (const block of blocks) {
           step = rewriteStep(block,line);

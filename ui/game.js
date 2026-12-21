@@ -136,6 +136,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       : liveOutcome.ok ? 'closed' : liveOutcome.incomplete ? 'ready' : 'invalid';
     return ruleFilter.update(level,draft.source,[...new Set(candidates.map(filterSource))],status);
   }
+  let simpFocus;
   const paletteMatches = [], rowMatches = [];
   const refreshMatches = [];
   const refreshAddButtons = [];
@@ -712,6 +713,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     palette.replaceChildren();
     paletteMatches.splice(0).forEach(control => control.destroy());
     refreshMatches.length = 0;
+    simpFocus=undefined;
     refreshAddButtons.length = 0;
     if (ruleFilter.state !== 'off') {
       const labels = {
@@ -834,11 +836,24 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           payload.free = !!step?.free;
           if (step) paletteValues.set(item.id, {argument:step.argument, free:!!step.free});
           else paletteValues.delete(item.id);
+          if (item.simpExpressions) for (const pick of root.querySelectorAll('.simp-subterm'))
+            pick.setAttribute('aria-pressed',String(pick.dataset.simpCommand===payload.argument));
           update();
-        });
+        },level);
         row.append(trigger,field.node);
         entry.append(row);
-        const refresh=()=>field.update(paletteContext());
+        if (item.simpExpressions) {
+          simpFocus={block:item,menu:field.menu,pick(command,location) {
+            const selected=field.menu.value===command;
+            toolTabs.show('tactics');
+            field.choose(selected ? location : command);
+            if (!selected) {
+              brick.focus({preventScroll:true});
+              brick.scrollIntoView?.({block:'nearest'});
+            }
+          }};
+        }
+        const refresh=()=>field.update(paletteContext(),paletteState().target);
         refreshMatches.push(refresh);
         refresh();
       } else if (!rewriting && item.code.includes('{arg}') && (!app || mode === 'auto')) {
@@ -1003,8 +1018,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         changed[i] = next;
         editSteps(changed);
         $('[data-steps]').children[i]?.querySelector('.rewrite-location')?.focus({preventScroll:true});
-      });
-      const refresh=()=>field.update(liveOutcome?.stepGoals?.[i]?.[0]?.context ?? (i===0 ? level.context : undefined));
+      },level);
+      const refresh=()=>{const state=rowState();field.update(state.context,state.target);};
       title.append(field.node);
       rowMatches.push({refresh,destroy:()=>{}});
       refresh();
@@ -1208,7 +1223,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     for (const refresh of refreshMatches) refresh();
     if (draft.mode === 'blocks') for (const control of rowMatches) control.refresh();
     const displayed = cursorOutcome ?? outcome;
-    renderGoalStage(root, level, displayed, selectedBranch);
+    const canPick = draft.mode==='blocks' && !stepCursor && !selectedBranch && applicationState()==='ready';
+    renderGoalStage(root, level, displayed, selectedBranch,canPick ? simpFocus : undefined);
     const problem = currentProblem();
     const state = phase === 'checking' && preparing ? 'preparing' : phase !== 'idle' ? phase : outcome?.stopped ? 'stopped' : outcome?.failed ? 'unavailable'
       : problem ? 'open' : outcome?.partial ? 'step' : outcome?.ok

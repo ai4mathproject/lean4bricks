@@ -446,3 +446,18 @@ body { margin:0; }
 .brick-game .palette-entry:has(.compose-step[open]) { grid-column:1/-1; }
 .brick-game .term-mode { grid-column:1/-1; font-size:.81rem; padding:.28rem .5rem; color:var(--leaf); }
 .brick-game[data-simple-terms="true"] .compose-step { display:none; }
+
+/* Choosing a subterm changes the simp scope, without editing the proof. */
+.brick-game button.simp-subterm {
+  padding:0 .08em; margin:0 -.08em; vertical-align:baseline;
+  color:inherit; font:inherit; white-space:pre-wrap; background:transparent;
+  border:0; border-radius:.2em; text-decoration:underline dotted var(--leaf);
+  text-underline-offset:.18em;
+}
+.brick-game button.simp-subterm:is(:hover,:focus-visible) { background:var(--pale-leaf); }
+.brick-game button.simp-subterm[aria-pressed="true"] {
+  color:var(--panel); background:var(--leaf); text-decoration:none;
+}
+.brick-game .simp-piece:has(.simp-location) { flex-wrap:wrap; }
+.brick-game .simp-piece:has(.simp-location) .rewrite-destination { flex:1 1 auto; }
+.brick-game .simp-piece select.simp-location { max-width:100%; }

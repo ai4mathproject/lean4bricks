@@ -1,3 +1,4 @@
+import {parseFocusedSimp} from './ui/focused-simp.js';
 import { msg } from './i18n/ui.js';
 import { traceImport } from './runtime/trace-import.mjs';
 
@@ -82,6 +83,9 @@ function practiceError(level, body) {
     const step = raw.trim().replace(/^·\s*/u, '');
     if (!step || step.startsWith('--') || numeric.has(computation(step))) return false;
     const op = step.split(/\s/u)[0];
+    if (op==='conv' && allowed.has('simp')) {
+      return !level.blocks.some(b=>b.argumentKind==='location' && parseFocusedSimp(b,step));
+    }
     if (op === 'simp' && allowed.has(op)) {
       return step !== 'simp' && !/^simp\s+at\s+[\p{L}_][\p{L}\p{M}\p{N}_'₀-₉]*$/u.test(step);
     }
