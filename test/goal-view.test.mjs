@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { branchName, describeContext, goalReading, renderGoalStage } from '../ui/goal-view.js';
+import { branchName, describeContext, goalReading, renderGoalStage, canIntroduceAll } from '../ui/goal-view.js';
 
 test('reads the outer connective rather than operators inside other subgoals', () => {
   const ctx = 'P Q R : Prop';
@@ -47,4 +47,11 @@ test('finishing practice clears the task, its reading and any old branches',()=>
   assert.ok(fields.get('[data-goal-meaning]').hidden);
   assert.ok(fields.get('[data-branch-wrap]').hidden);
   assert.ok(fields.get('[data-turnstile]').hidden);
+});
+
+test('bare intros is available for leading binders but not under negation',()=>{
+  for(const goal of ['∀ (x y : G), P x y','(∀ x, P x) → False','0 < n → n < 3 → P n'])
+    assert.equal(canIntroduceAll(goal),true,goal);
+  for(const goal of ['z ≠ 0','¬unit z','False','∃ x, P x → Q','P ∧ (Q → R)'])
+    assert.equal(canIntroduceAll(goal),false,goal);
 });

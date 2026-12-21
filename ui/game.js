@@ -4,7 +4,7 @@ import { availableCustom, blocksFromSource, builtInStep, choices, customParts, r
 import { attachDrag, attachDrop, button, element, paintHints, shell } from './view.js';
 import { errorHint, goalHint, observedGoal } from './stage.js';
 import { createBranchView } from './branch-layout.js';
-import { renderGoalStage } from './goal-view.js';
+import { canIntroduceAll, renderGoalStage } from './goal-view.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { renderLessonReading } from '../i18n/courses/notes.js';
 import { revealReference } from './reference/links.js';
@@ -776,13 +776,17 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       const rewriting = isRewriteBlock(item);
       const baseStep = () => builtInStep(item,payload.argument,payload.free);
       let rewriteSelection, matched, refreshApplication;
-      const selectedStep = () => rewriting ? rewriteSelection : baseStep();
+      const bulkIntro=item.argumentKind==='intros';
+      const selectedStep = () => {
+        if (bulkIntro && !canIntroduceAll(paletteState().target)) return null;
+        return rewriting ? rewriteSelection : baseStep();
+      };
       attachDrag(brick, payload);
       const setAvailable = bindAddButton(brick, trigger, label);
       const paintButton = () => {
         const step = selectedStep();
         code.hidden = have && !step;
-        code.textContent = step?.text ?? (witness || item.argumentKind==='interval' ? item.code.split(' {arg}')[0] : have ? 'have' : app && mode === 'hard' ? applicationTemplate(item, level)
+        code.textContent = step?.text ?? (bulkIntro ? 'intros' : witness || item.argumentKind==='interval' ? item.code.split(' {arg}')[0] : have ? 'have' : app && mode === 'hard' ? applicationTemplate(item, level)
           : easy && (app || baseStep()) ? msg('请选择一种匹配结果','Choose a verified instance') : uiText('先填写参数'));
         inlineCode.textContent = code.textContent;
         setAvailable(!!step);
@@ -922,6 +926,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         entry.append(panel.node);
         refresh();
       }
+      if (bulkIntro) refreshMatches.push(paintButton);
       bindBrickFace(trigger, brick, selectedStep);
       appendTacticHelp(entry, guides.get(tacticName(item.code)), activeLocale(), level);
       palette.append(entry);

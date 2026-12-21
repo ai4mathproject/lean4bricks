@@ -33,6 +33,12 @@ function outerForm(source) {
   return {};
 }
 
+// Bare intros doesn't unfold a negation or an inequality like intro h does.
+export function canIntroduceAll(target) {
+  const {op}=outerForm(target);
+  return op==='∀' || op==='→';
+}
+
 function contextRows(context) {
   const rows = [];
   for (const line of context.split('\n').filter(Boolean)) {
