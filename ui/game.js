@@ -113,6 +113,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
   }
   modeButton.addEventListener('click',()=>{
     advancedTerms=!advancedTerms;
+    if(highlighted) dismissHints();
     paintTermMode();
     renderStage();
   });
@@ -234,11 +235,91 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     if (history.length > 60) history.shift();
   }
 
-  function displayHints(hints) {
-    if (hints.length === lastPaintedHints.length && hints.every((hint, i) => ['text','kind','anchor','lang'].every(key => hint[key] === lastPaintedHints[i][key]))) return;
-    lastPaintedHints = hints;
+  // A walkthrough is a view of the live goal. It never supplies arguments,
+  // edits the proof, or changes the student's choice of tactic.
+  let highlighted;
+  function operationTarget(op) {
+    if(op==='branch') return $('[data-branch]');
+    if(op==='undo') return $('[data-undo]:enabled') ??
+      [...root.querySelectorAll('[data-steps] [data-row-action="移除"]')].at(-1);
+    return [...root.querySelectorAll('[data-palette] .palette-entry')]
+      .find(entry=>!entry.hidden && entry.dataset.proofOp===op);
+  }
+  function highlightOperation(operation,locate=false) {
+    highlighted?.classList.remove('operation-target');
+    highlighted=operation && operationTarget(operation.op);
+    if(!highlighted) return;
+    const inPalette=highlighted.classList.contains('palette-entry');
+    if(inPalette) toolTabs.show('tactics');
+    highlighted.classList.add('operation-target');
+    if(locate) {
+      const field=[...highlighted.querySelectorAll('input:enabled,select:not(.theorem-native):enabled,button:enabled')]
+        .find(control=>!control.closest('[hidden]'));
+      (field ?? highlighted).focus({preventScroll:true});
+      highlighted.scrollIntoView?.({block:'center'});
+    } else if(inPalette) {
+      // Scroll the toolbox only. Keep the written instructions in view.
+      const box=$('#tool-contents');
+      const rect=highlighted.getBoundingClientRect(), bounds=box.getBoundingClientRect();
+      if(rect.top<bounds.top || rect.bottom>bounds.bottom)
+        box.scrollTop+=rect.top-bounds.top-10;
+    }
+  }
+  function operationGuide(operation) {
+    const {op,command}=operation;
+    let steps=operation.steps;
+    if(op==='branch') steps=[msg('当前是分支预览。在目标选择框中选第一项，先完成当前分支。','This is a preview. Select the first goal to work on the active branch.')];
+    if(op==='undo') steps=[$('[data-undo]').disabled
+      ? msg('在工作区找到要修改的那一步，改好输入后点「应用修改」，或点行末的 × 移除它。','Edit the step and apply the change, or remove it with ×.')
+      : msg('点工作区的「撤销」退回上一步。改好输入后，再点一次积木。','Use Undo in the workspace. Correct the input, then click the block again.')];
+    const guide=element('div','operation-guide');
+    const heading=element('div','operation-heading');
+    const title=op==='undo' ? msg('修改证明','Edit the proof') : op==='branch' ? msg('分支预览','Previewing a branch') :
+      highlighted?.querySelector('.piece-caption')?.textContent;
+    heading.append(element('strong','',title || msg('操作指南','How to play')));
+    if(highlighted) {
+      const link=button(msg('定位','Locate'),msg('定位到操作控件','Locate this control'),'locate-operation');
+      link.addEventListener('click',()=>highlightOperation(operation,true));
+      heading.append(link);
+    }
+    const list=element('ol');
+    const advanced=advancedTerms && op==='have';
+    if(advanced) list.append(element('li','',msg('先在工具箱顶部点「返回简版」。','First choose Simple mode at the top of the toolbox.')));
+    for(const text of steps) list.append(element('li','',text));
+    guide.append(heading,list);
+    if(command) guide.append(element('code','operation-command',command));
+    return guide;
+  }
+
+  function attachOperation(card,operation) {
+    card.classList.add('guided-hint');
+    card.querySelector('strong').textContent=msg('数学思路','Mathematical idea');
+    const toggle=button(msg('操作指南','How to play'),undefined,'operation-toggle');
+    toggle.setAttribute('aria-expanded','false');
+    card.append(toggle);
+    toggle.addEventListener('click',()=>{
+      const open=toggle.getAttribute('aria-expanded')!=='true';
+      toggle.setAttribute('aria-expanded',String(open));
+      highlightOperation(open ? operation : null);
+      if(open) {
+        card.append(operationGuide(operation));
+        card.scrollIntoView?.({block:'nearest'});
+      } else card.querySelector('.operation-guide')?.remove();
+    });
+  }
+
+  function displayHints(hints,operation) {
+    const same=hints.length===lastPaintedHints.length && hints.every((hint, i) =>
+      ['text','kind','anchor','lang'].every(key => hint[key] === lastPaintedHints[i][key]));
+    if(same && JSON.stringify(operation)===JSON.stringify(lastPaintedHints[0]?.operation)) {
+      if(highlighted && !root.contains(highlighted)) highlightOperation(operation);
+      return;
+    }
+    highlightOperation(null);
+    lastPaintedHints=hints;
     paintHints(root, hints);
     layout.toolHint(hints.some(hint => hint.anchor === 'toolbox'));
+    if(operation) attachOperation($('[data-hint="stage"] .hint-card'),operation);
   }
 
   function dismissHints() {
@@ -297,6 +378,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     cursorOutcome = cursorPosition = requestedOffset = null;
     const interruptedComposition = composing;
     composing = false;
+    if(level.guidedPractice && draft.helpCount) dismissHints();
     draft.mode = mode;
     updateAddress();
     codeEditGroup = false;
@@ -1314,6 +1396,17 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     $('[data-cancel-check]').hidden = !canStop;
     const help = helpForDraft();
     const helpButton = $('[data-help]');
+    const guided=draft.mode==='blocks' && help.find(h=>h.operation);
+    if(guided && !displayed?.ok) {
+      helpButton.hidden=false;
+      helpButton.disabled=false;
+      helpButton.textContent=draft.helpCount?msg('收起提示','Hide hint'):uiText('获取提示');
+      helpButton.setAttribute('aria-expanded',String(!!draft.helpCount));
+      if(draft.helpCount) displayHints([guided],guided.operation);
+      else displayHints([]);
+      return;
+    }
+    helpButton.removeAttribute('aria-expanded');
     helpButton.hidden = !help.length || !!displayed?.ok;
     helpButton.disabled = draft.helpCount >= help.length;
     helpButton.textContent = uiText(!draft.helpCount ? '获取提示' : helpButton.disabled ? '已查看全部提示' : '下一条提示');
@@ -1595,7 +1688,14 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     changed(300);
   });
   $('[data-help]').addEventListener('click', () => {
-    const hint = helpForDraft()[draft.helpCount];
+    const help=helpForDraft();
+    if(draft.mode==='blocks' && help.some(h=>h.operation)) {
+      draft.helpCount=draft.helpCount?0:1;
+      renderStage();
+      if(draft.helpCount) $('[data-hint="stage"] .guided-hint')?.scrollIntoView?.({block:'nearest'});
+      return;
+    }
+    const hint = help[draft.helpCount];
     if (!hint) return;
     draft.helpCount++;
     persist();

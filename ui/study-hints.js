@@ -46,6 +46,10 @@ function practiceHints(level,source,result,branch,language,authored) {
   const start=initial && !branch && authored.find(h=>h.kind==='text')?.text;
   const reason=help?.reason || start || reading?.hint || reading?.text || inspectGoal(state);
   const hints=[{...note(reason),plain:true,lang:language}];
+  // Courses can pair a mathematical observation with an optional walkthrough
+  // of the controls. The editor decides when to show it, not the proof engine.
+  if (help?.operation) hints[0].operation=branch ? {op:'branch'} :
+    result?.beforeError ? {op:'undo'} : help.operation;
   if (branch!==0) {
     hints.push(note(msg('这里是分支预览。先完成排在前面的目标，再为这个分支添加积木。',
       'This is a branch preview. Finish the earlier goals before adding blocks to this branch.')));

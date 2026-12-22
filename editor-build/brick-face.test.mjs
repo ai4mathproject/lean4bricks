@@ -4,7 +4,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {JSDOM} from 'jsdom';
 import {mountGame} from '../ui/game.js';
 
-test('the entire palette brick adds once, without stealing controls or a drag',async t=>{
+function studio(t) {
   const dom=new JSDOM('<main></main>',{url:'https://example.test/',pretendToBeVisual:true});
   const w=dom.window;
   for (const name of ['window','document','localStorage','location','history','navigator','HTMLElement',
@@ -14,7 +14,49 @@ test('the entire palette brick adds once, without stealing controls or a drag',a
     t.after(()=>old ? Object.defineProperty(globalThis,name,old) : delete globalThis[name]);
   }
   t.after(()=>w.close());
-  const root=document.querySelector('main');
+  return {root:document.querySelector('main'),w};
+}
+
+test('block walkthroughs need two clicks, never edit the proof and reset on a move',async t=>{
+  const {root}=studio(t);
+  const $=s=>root.querySelector(s);
+  const level={id:'test-1',gameId:'test',gameTitle:'Test',title:'Test',world:'Test',
+    guidedPractice:true,statement:'∀ n : Nat, n = n',context:[],blocks:[
+      {id:'intro',code:'intro {arg}',argumentKind:'name',label:'Introduce',args:['n','k']},
+      {id:'rfl',code:'rfl',label:'Reflexivity'},
+    ],
+    stepHelp:()=>({reason:'Consider arbitrary n.',example:'intro n',
+      operation:{op:'intro',steps:['Choose a variable.','Click Introduce.'],command:'intro n'}})};
+  let checks=0;
+  mountGame(root,{siteId:'test',levels:[level],checkProof:async()=>{
+    checks++;
+    return {ok:false,incomplete:true,diagnostics:[],goalStates:[{target:'n = n',context:['n : Nat']}]};
+  }});
+  assert.equal($('.hint-card'),null);
+  $('[data-help]').click();
+  assert.equal($('.hint-body').textContent,'Consider arbitrary n.');
+  assert.equal($('.operation-guide,.operation-target'),null);
+  assert.doesNotMatch($('.hint-card').textContent,/Choose a variable|intro n/);
+  $('.operation-toggle').click();
+  assert.equal($('.operation-target').dataset.proofOp,'intro');
+  assert.match($('.operation-guide').textContent,/Choose a variable.*Click Introduce.*intro n/);
+  $('.locate-operation').click();
+  $('.operation-toggle').click();
+  assert.ok($('.hint-body') && !$('.operation-target,.operation-guide'));
+  $('[data-help]').click();
+  assert.equal($('.hint-card'),null);
+  $('[data-help]').click();
+  $('.operation-toggle').click();
+  assert.equal(checks,0);
+  assert.equal($('.step-row'),null);
+  $('.operation-target .palette-piece').click();
+  assert.equal($('.hint-card,.operation-target'),null);
+  for(let i=0;i<100&&!checks;i++) await delay(10);
+  assert.equal(checks,1);
+});
+
+test('the entire palette brick adds once, without stealing controls or a drag',async t=>{
+  const {root,w}=studio(t);
   const get=selector=>root.querySelector(selector);
   const level={id:'test-1',gameId:'test',gameTitle:'Test',title:'Test',world:'Test',
     statement:'∀ n : Nat, n = n',context:[],blocks:[

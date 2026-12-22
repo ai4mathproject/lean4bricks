@@ -473,3 +473,25 @@ body { margin:0; }
 @media (pointer:coarse) {
   .brick-game .apply-controls select { min-height:44px; }
 }
+
+/* Optional course walkthroughs. Only the requested action is highlighted. */
+.brick-game .guided-hint { margin:0; }
+.brick-game .guided-hint .hint-body { margin-top:.16rem; }
+.brick-game .guided-hint button.operation-toggle {
+  display:flex; align-items:center; gap:.45rem; width:100%; border:0; border-top:1px solid var(--hint-line);
+  border-radius:0; color:inherit; margin-top:.6rem; background:transparent; padding:.5rem 0 .05rem; font-weight:600;
+}
+.brick-game .operation-toggle::before {
+  content:''; width:.4rem; height:.4rem; border:solid currentColor; border-width:0 1.5px 1.5px 0;
+  transform:rotate(-45deg); margin-inline:.14rem;
+}
+.brick-game .operation-toggle[aria-expanded=true]::before { transform:rotate(45deg); }
+.brick-game .operation-guide { margin-top:.4rem; }
+.brick-game .operation-heading { display:flex; align-items:center; justify-content:space-between; gap:.4rem; }
+.brick-game .operation-heading button.locate-operation { font-size:.81rem; padding:.15rem .52rem; background:var(--panel); color:var(--leaf); }
+.brick-game .operation-guide ol { margin:.24rem 0 0; padding-inline-start:1.4rem; }
+.brick-game .operation-guide li + li { margin-block-start:.24rem; }
+.brick-game .operation-command { display:block; color:var(--ink-soft); font-size:.8rem; margin-top:.45rem; }
+.brick-game .operation-target { outline:2px solid var(--hint-line); outline-offset:4px; border-radius:.4rem; }
+.brick-game .palette-entry.operation-target { background:var(--hint-bg); box-shadow:0 0 0 4px var(--hint-bg); }
+@media (pointer:coarse) { .brick-game .guided-hint button.operation-toggle, .brick-game .operation-heading button.locate-operation { min-height:44px; } }
