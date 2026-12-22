@@ -1,3 +1,4 @@
+import {witnessField} from './witness-types.js';
 import {brickLabel,brickOperand} from './tactic-labels.js';
 import {installTheoremPicker} from './theorem-picker.js';
 import {levelReference} from './reference/index.js';
@@ -682,6 +683,20 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     input.select();
   }
 
+  function witnessSelect(field,block,getTarget,refreshers) {
+    const label=element('label','witness-select');
+    const name=element('span','witness-type');
+    label.append(name,field);
+    const refresh=()=>{
+      const {caption}=witnessField(getTarget(),block);
+      name.textContent=caption;
+      field.setAttribute('aria-label',caption);
+    };
+    refreshers(refresh);
+    refresh();
+    return label;
+  }
+
   function argSelect(block, selected, free, onChange, label, fixedMenu, palette=false) {
     const select = element('select', 'argument');
     const naming = block.argumentKind==='name';
@@ -989,6 +1004,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           const row = element('div','name-piece');
           row.append(trigger,field);
           entry.append(row);
+        } else if(item.code==='use {arg}') {
+          entry.append(witnessSelect(field,item,()=>paletteState().target,refresh=>refreshMatches.push(refresh)));
         } else entry.append(field);
       }
       if (app) {
@@ -1163,13 +1180,16 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       rowMatches.push({refresh,destroy:()=>{}});
       refresh();
     } else if (!isRewriteBlock(def) && def?.code.includes('{arg}') && (!app || appMode === 'auto')) {
-      title.append(argSelect(def, step.argument, step.free === true, (arg, manual) => {
+      const field=argSelect(def, step.argument, step.free === true, (arg, manual) => {
         const changed = draft.steps.slice();
         changed[i] = builtInStep(def, arg, manual);
         editSteps(changed);
       }, def.argumentKind==='name'
         ? msg('第 {n} 步的变量名或假设名','Variable or hypothesis name for step {n}',{n:i+1})
-        : msg('第 {n} 步的参数', 'Argument for step {n}', {n:i+1}), undefined));
+        : msg('第 {n} 步的参数', 'Argument for step {n}', {n:i+1}), undefined);
+      if(def.code==='use {arg}') {
+        title.append(witnessSelect(field,def,()=>rowState().target,refresh=>rowMatches.push({refresh,destroy:()=>{}})));
+      } else title.append(field);
     }
     const source = element('pre', '', step.text);
     if (step.kind === 'code') {

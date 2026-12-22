@@ -152,3 +152,26 @@ test('apply destination respects live hypotheses, assisted modes and editable sa
   row.update([]);
   assert.equal(row.node.querySelector('.apply-location').value,'hp');
 });
+
+test('standard captions and changing witness types agree in the palette and the placed step',async t=>{
+  const {root}=studio(t);
+  const {configureUI}=await import('../i18n/ui.js');
+  configureUI('zh');
+  const $=s=>root.querySelector(s);
+  const initial={target:'∃ k : Nat, ∃ m : Int, k = 1',context:[]};
+  const next={target:'∃ m : Int, 1 = 1',context:[]};
+  const level={id:'two',gameId:'math',gameTitle:'Math',title:'Two',world:'Test',statement:initial.target,context:[],
+    blocks:[{id:'u',code:'use {arg}',label:'给出周期',labels:{zh:'给出分子'},args:['1']},
+      {id:'s',code:'simp',label:'化简坐标式'}]};
+  mountGame(root,{levels:[level],siteId:'test',checkProof:async()=>({
+    ok:false,incomplete:true,diagnostics:[],goalStates:[next],stepGoals:[[initial],[next]]})});
+  assert.equal($('.palette-entry .piece-caption').textContent,'给出');
+  assert.equal($('.palette-entry .witness-type').textContent,'自然数 k');
+  assert.equal($('[data-proof-op=simp] .piece-caption').textContent,'化简');
+  $('.palette-piece').click();
+  for(let i=0;i<100 && $('.palette-entry .witness-type').textContent!=='整数 m';i++) await delay(10);
+  assert.equal($('.palette-entry .witness-type').textContent,'整数 m');
+  assert.equal($('.step-title strong').textContent,'给出');
+  assert.equal($('.step-row .witness-type').textContent,'自然数 k');
+  assert.equal($('.step-row pre').textContent,'use 1');
+});

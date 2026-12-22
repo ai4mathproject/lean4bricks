@@ -499,3 +499,9 @@ body { margin:0; }
 /* Keep a fixed argument visible when the Lean preview is hidden. */
 .brick-game .piece-operand { display:none; }
 .brick-game[data-brick-display="blocks"] .piece-operand { display:inline; margin-inline-start:.4rem; font-size:.82rem; font-weight:400; }
+
+.brick-game .witness-select { display:flex; gap:.4rem; align-items:center; min-width:0; max-width:100%; font-size:.84rem; }
+.brick-game .witness-select select { min-width:0; }
+.brick-game .witness-type { flex:none; }
+.brick-game .witness-fields label:has(input) { flex-wrap:wrap; }
+.brick-game .witness-fields label input { flex:1 1 5rem; }

@@ -32,3 +32,22 @@ test('built-in labels have priority on raw inline levels and leave operands and 
   assert.equal(brickLabel(raw),'Supply');
   assert.equal(brickLabel({code:'choosePoint'}),'choosePoint');
 });
+
+test('witness captions follow the requested type and keep predicates out of the field',async()=>{
+  const {witnessField,witnessCaption}=await import('../ui/witness-types.js');
+  configureUI('zh');
+  assert.equal(witnessField('∃ k : Nat, 0 < k').caption,'自然数 k');
+  assert.equal(witnessField('∃ m : ℤ, m > 0').caption,'整数 m');
+  assert.equal(witnessField('∃ (k : Nat) (z : Int), P k z').caption,'自然数 k');
+  assert.equal(witnessField('∃ x y : Int × Int, x ≠ y').caption,'数对 x');
+  assert.equal(witnessField('∃ x y : R, x ≠ y',{witnessType:'Prod'}).caption,'数对 x');
+  assert.equal(witnessField('∃ a b, xy = f a b',{witnessType:['Int','Int']}).caption,'两个整数');
+  assert.equal(witnessField('∃ s, P s',{witnessType:({name})=>name==='s'?'Int':'Nat'}).caption,'整数 s');
+  assert.equal(witnessField('∃ z, P z').caption,'元素 z');
+  assert.equal(witnessCaption('Rat','b'),'有理数 b');
+  assert.equal(witnessCaption('Polynomial','q'),'多项式 q');
+  assert.equal(witnessCaption('FieldElement','z'),'域元素 z');
+  configureUI('en');
+  assert.equal(witnessField('∃ k : ℕ, k < 5').caption,'Natural number k');
+  assert.equal(witnessField('∃ x : ℤ × ℤ, P x').caption,'Pair x');
+});

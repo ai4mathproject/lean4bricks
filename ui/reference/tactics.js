@@ -21,7 +21,7 @@ const descriptions = {
   cases:["对自然数用 cases，可以分零和后继两种情况讨论。对假设 h : P ∨ Q 用 cases，则分 P 成立和 Q 成立两种情况。","Inspect how an object was constructed. A natural number gives zero and successor cases. A hypothesis h : P ∨ Q gives one case assuming P and one assuming Q.",'cases h'],
   rcases:["按指定的形式拆开假设。h₁ | h₂ 表示分两种情况讨论，⟨a, ha⟩ 表示取出一个对象 a 以及它满足条件的证明 ha。","Break a hypothesis into named pieces. The pattern h₁ | h₂ describes two alternatives. The pattern ⟨a, ha⟩ extracts a witness and its evidence.",'rcases h with ⟨a, ha⟩'],
   obtain:["若 h 说明存在满足条件的对象，obtain ⟨d, hd⟩ := h 就给这个对象取名 d，给它满足条件的证明取名 hd。","Given h asserting existence, obtain ⟨d, hd⟩ := h names the witness d and its evidence hd for use in later steps.",'obtain ⟨x, hx⟩ := h'],
-  use:['目标是 ∃ x, P x 时，用 use w 给出一个候选对象 w。接着证明 P w。连续两个存在量词可以分两次给出，也可以写 use a, b。','For ∃ x, P x, choose a witness with use w. Then prove P w. For two successive witnesses, use two steps or write use a, b.','use w'],
+  use:['要证明某个对象存在，可以先给出一个候选对象，再证明它满足所要求的条件。','To prove existence, supply a candidate and then prove it satisfies the required conditions.','use w'],
   have:["用 have 给中间结论取名。已有证明 t 时可写 have hp := t；要先证一个命题 P，可写 have hp : P，然后给出证明。","Name an intermediate fact for later steps. Write have hp := t to save existing evidence, or have hp : P and supply a proof of P.",'have hp := h.left'],
   replace:['用新结论替换同名假设。例如，replace h := h.symm 会将等式 h 换成反向的等式。','Replace a local hypothesis with a new result.','replace h := h.symm'],
   rename_i:['给 Lean 自动引入的变量或假设取名，方便在后面引用。','Choose names for inaccessible variables in the local context.','rename_i d hd'],
