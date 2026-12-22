@@ -265,7 +265,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     }
   }
   function operationGuide(operation) {
-    const {op,command}=operation;
+    const {op}=operation;
     let steps=operation.steps;
     if(op==='branch') steps=[msg('当前是分支预览。在目标选择框中选第一项，先完成当前分支。','This is a preview. Select the first goal to work on the active branch.')];
     if(op==='undo') steps=[$('[data-undo]').disabled
@@ -276,7 +276,6 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     const title=op==='undo' ? msg('修改证明','Edit the proof') : op==='branch' ? msg('分支预览','Previewing a branch') :
       highlighted?.querySelector('.piece-caption')?.textContent;
     heading.append(element('strong','',title || msg('操作指南','How to play')));
-    if(title && !command && !['branch','undo'].includes(op)) heading.append(element('code','',op));
     if(highlighted) {
       const link=button(msg('定位','Locate'),msg('定位到操作控件','Locate this control'),'locate-operation');
       link.addEventListener('click',()=>highlightOperation(operation,true));
@@ -286,7 +285,6 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     if(op==='have' && level.simpleByDefault) list.append(element('li','advanced-help',msg('先在工具箱顶部点「返回简版」。','First choose Simple mode at the top of the toolbox.')));
     for(const text of steps) list.append(element('li','',text));
     guide.append(heading,list);
-    if(command) guide.append(element('code','operation-command',command));
     return guide;
   }
 
@@ -1395,7 +1393,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     $('[data-cancel-check]').hidden = !canStop;
     const help = helpForDraft();
     const helpButton = $('[data-help]');
-    const guided=draft.mode==='blocks' && help.find(h=>h.operation);
+    const guided=help.find(h=>h.operation);
     if(guided && !displayed?.ok) {
       helpButton.hidden=false;
       helpButton.disabled=false;
@@ -1688,7 +1686,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
   });
   $('[data-help]').addEventListener('click', () => {
     const help=helpForDraft();
-    if(draft.mode==='blocks' && help.some(h=>h.operation)) {
+    if(help.some(h=>h.operation)) {
       draft.helpCount=draft.helpCount?0:1;
       renderStage();
       if(draft.helpCount) $('[data-hint="stage"] .guided-hint')?.scrollIntoView?.({block:'nearest'});

@@ -39,7 +39,8 @@ test('block walkthroughs need two clicks, never edit the proof and reset on a mo
   assert.doesNotMatch($('.hint-card').textContent,/Choose a variable|intro n/);
   $('.operation-toggle').click();
   assert.equal($('.operation-target').dataset.proofOp,'intro');
-  assert.match($('.operation-guide').textContent,/Choose a variable.*Click Introduce.*intro n/);
+  assert.match($('.operation-guide').textContent,/Choose a variable.*Click Introduce/);
+  assert.doesNotMatch($('.hint-card').textContent,/intro n/);
   $('.locate-operation').click();
   $('.operation-toggle').click();
   assert.ok($('.hint-body') && !$('.operation-target,.operation-guide'));

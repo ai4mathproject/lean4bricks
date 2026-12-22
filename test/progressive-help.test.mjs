@@ -32,3 +32,19 @@ test('practice help orders the reasoning, controls, example and alternative',()=
   assert.deepEqual(studyHints(level,'x',result,0,'en').map(h=>h.text),['why','where','exact h','alternative']);
   assert.equal(studyHints(level,'x',result,1,'en').length,2);
 });
+
+test('interactive guidance replaces generated example snippets without deleting custom instructions',()=>{
+  const base={kind:'text',text:'Choose an arbitrary integer',trigger:'help'};
+  const old={kind:'example',text:'intro n',trigger:'help'};
+  const level={guidedPractice:true,statement:'∀ n, P n',context:[],defaultHints:[base],
+    stepHelp:()=>({reason:base.text,example:'intro n',operation:{op:'intro',steps:['Choose n and click Introduce.']}}),
+    isLegacyHint:hint=>hint.text===old.text || hint.text===base.text};
+  for (const hints of [level.defaultHints,[old],[base,old]]) {
+    const result=studyHints({...level,hints},'',null,0,'en');
+    assert.equal(result.length,1);
+    assert.equal(result[0].kind,'text');
+    assert.equal(result[0].operation.op,'intro');
+  }
+  const custom={...base,text:'Teacher note'};
+  assert.deepEqual(studyHints({...level,hints:[custom,old]},'',null,0,'en'),[custom]);
+});

@@ -48,8 +48,13 @@ function practiceHints(level,source,result,branch,language,authored) {
   const hints=[{...note(reason),plain:true,lang:language}];
   // Courses can pair a mathematical observation with an optional walkthrough
   // of the controls. The editor decides when to show it, not the proof engine.
-  if (help?.operation) hints[0].operation=branch ? {op:'branch'} :
-    result?.beforeError ? {op:'undo'} : help.operation;
+  if (help?.operation) {
+    // A walkthrough already explains the next step. Appending the raw tactic
+    // would create a second, unrelated example card in the workspace.
+    hints[0].operation=branch ? {op:'branch'} :
+      result?.beforeError ? {op:'undo'} : help.operation;
+    return hints;
+  }
   if (branch!==0) {
     hints.push(note(msg('这里是分支预览。先完成排在前面的目标，再为这个分支添加积木。',
       'This is a branch preview. Finish the earlier goals before adding blocks to this branch.')));
@@ -66,7 +71,13 @@ function practiceHints(level,source,result,branch,language,authored) {
 
 export function studyHints(level, source, result, branch, language, applies = appliesCourseHint) {
   const authored = hintRules(level).filter(rule => rule.trigger === 'help' && applies(rule, source));
-  if (level.defaultHints && level.hints !== level.defaultHints) return authored;
+  if (level.defaultHints && level.hints !== level.defaultHints) {
+    // A course may recognize snapshots of its superseded built-in examples.
+    // Preserve user-authored rules and leave saved settings untouched.
+    if (!level.isLegacyHint) return authored;
+    const edited=authored.filter(h=>!level.isLegacyHint(h));
+    if(edited.length) return edited;
+  }
   if (level.guidedPractice) return practiceHints(level,source,result,branch,language,authored);
   if (!level.studyQuestion) return authored;
   if (result?.ok || result?.failed || result?.stopped) return [];
