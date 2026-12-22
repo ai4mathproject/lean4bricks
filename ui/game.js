@@ -113,7 +113,6 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
   }
   modeButton.addEventListener('click',()=>{
     advancedTerms=!advancedTerms;
-    if(highlighted) dismissHints();
     paintTermMode();
     renderStage();
   });
@@ -247,7 +246,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
   }
   function highlightOperation(operation,locate=false) {
     highlighted?.classList.remove('operation-target');
-    highlighted=operation && operationTarget(operation.op);
+    highlighted=operation ? operationTarget(operation.op) : null;
     if(!highlighted) return;
     const inPalette=highlighted.classList.contains('palette-entry');
     if(inPalette) toolTabs.show('tactics');
@@ -277,14 +276,14 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     const title=op==='undo' ? msg('修改证明','Edit the proof') : op==='branch' ? msg('分支预览','Previewing a branch') :
       highlighted?.querySelector('.piece-caption')?.textContent;
     heading.append(element('strong','',title || msg('操作指南','How to play')));
+    if(title && !command && !['branch','undo'].includes(op)) heading.append(element('code','',op));
     if(highlighted) {
       const link=button(msg('定位','Locate'),msg('定位到操作控件','Locate this control'),'locate-operation');
       link.addEventListener('click',()=>highlightOperation(operation,true));
       heading.append(link);
     }
     const list=element('ol');
-    const advanced=advancedTerms && op==='have';
-    if(advanced) list.append(element('li','',msg('先在工具箱顶部点「返回简版」。','First choose Simple mode at the top of the toolbox.')));
+    if(op==='have' && level.simpleByDefault) list.append(element('li','advanced-help',msg('先在工具箱顶部点「返回简版」。','First choose Simple mode at the top of the toolbox.')));
     for(const text of steps) list.append(element('li','',text));
     guide.append(heading,list);
     if(command) guide.append(element('code','operation-command',command));
@@ -378,7 +377,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     cursorOutcome = cursorPosition = requestedOffset = null;
     const interruptedComposition = composing;
     composing = false;
-    if(level.guidedPractice && draft.helpCount) dismissHints();
+    if(lastPaintedHints.some(h=>h.operation)) dismissHints();
     draft.mode = mode;
     updateAddress();
     codeEditGroup = false;

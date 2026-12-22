@@ -488,7 +488,8 @@ body { margin:0; }
 .brick-game .operation-toggle[aria-expanded=true]::before { transform:rotate(45deg); }
 .brick-game .operation-guide { margin-top:.4rem; }
 .brick-game .operation-heading { display:flex; align-items:center; justify-content:space-between; gap:.4rem; }
-.brick-game .operation-heading button.locate-operation { font-size:.81rem; padding:.15rem .52rem; background:var(--panel); color:var(--leaf); }
+.brick-game[data-simple-terms="true"] .operation-guide .advanced-help { display:none; }
+.brick-game .operation-heading button.locate-operation { margin-inline-start:auto; font-size:.81rem; padding:.15rem .52rem; background:var(--panel); color:var(--leaf); }
 .brick-game .operation-guide ol { margin:.24rem 0 0; padding-inline-start:1.4rem; }
 .brick-game .operation-guide li + li { margin-block-start:.24rem; }
 .brick-game .operation-command { display:block; color:var(--ink-soft); font-size:.8rem; margin-top:.45rem; }
