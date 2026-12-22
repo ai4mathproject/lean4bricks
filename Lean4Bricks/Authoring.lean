@@ -65,7 +65,7 @@ structure Choice where
 
 structure Brick where
   id : String
-  label : String
+  label : String := ""
   code : String
   args : Option (Array Choice) := none
   labels : List (String × String) := []

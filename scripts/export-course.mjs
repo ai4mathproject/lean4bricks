@@ -1,3 +1,4 @@
+import {withTacticLabels} from '../ui/tactic-labels.js';
 // Build the typed Lean course and emit a small, self-contained browser module.
 import {attachCourseLibrary} from '../ui/reference/course-library.js';
 import {execFile} from 'node:child_process';
@@ -80,7 +81,7 @@ export function browserModule(raw) {
           return chunks.get(part);
         }));
       }
-      levels.push({...level,prelude:envs.get(level.prelude),world:worldIndex});
+      levels.push({...withTacticLabels(level),prelude:envs.get(level.prelude),world:worldIndex});
     }
   }
   return [

@@ -48,3 +48,18 @@ test('an author gets a level-specific error for an unlabeled or unverified worke
   solution.note = {};
   assert.throws(() => browserModule(raw), /explanation.*angles/);
 });
+
+test('the exporter supplies shared captions for built-ins, even on old authored courses',async()=>{
+  const raw=sample();
+  raw.worlds[0].levels[0].blocks=[
+    {id:'u',code:'use {arg}',label:'Give coordinates',args:[{label:'x',value:'x'}]},
+    {id:'s',code:'simp',label:''},
+    {id:'other',code:'customTool',label:'Custom tool'},
+  ];
+  const compiled=await import('data:text/javascript;base64,'+Buffer.from(browserModule(raw)).toString('base64'));
+  const [use,simp,other]=compiled.levels[0].blocks;
+  assert.deepEqual(use.labels,{zh:'给出',en:'Supply'});
+  assert.deepEqual(simp.labels,{zh:'化简',en:'Simplify'});
+  assert.equal(other.label,'Custom tool');
+  assert.deepEqual(use.args,raw.worlds[0].levels[0].blocks[0].args);
+});

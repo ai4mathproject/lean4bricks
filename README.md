@@ -50,7 +50,7 @@ npm start
 | 等式与改写 | `rfl`、`rw`、`nth_rewrite`、`symm` |
 | 化简、判定与重复 | `simp`、`simp_add`、`tauto`、`trivial`、`decide`、`repeat` |
 
-积木共享 `id`、`label`、`code` 和可选参数 `args` 的描述，编辑模型按模板生成 Lean 源码，统一交给 Wasm 检查。课程作者配置工具箱、标签和参数，改写匹配等交互另有专门实现。代码模式可以直接写 `calc` 推导和 `grind`；这两者没有默认积木。`trivial` 在自然数游戏的算法第 6 关出现。
+积木使用 `id`、`code` 和可选参数 `args`。内置策略的显示名由 `ui/tactic-labels.js` 统一提供，自定义策略可指定 `label`。编辑模型按模板生成 Lean 源码，统一交给 Wasm 检查。课程作者配置工具箱、标签和参数，改写匹配等交互另有专门实现。代码模式可以直接写 `calc` 推导和 `grind`；这两者没有默认积木。`trivial` 在自然数游戏的算法第 6 关出现。
 
 ## 运行和发布
 
@@ -107,7 +107,7 @@ def reflexivityLevel : Level where
   title := "A number equals itself"
   challenge := challenge% (n : Nat) : n = n := by
     rfl
-  blocks := #[{id := "rfl", label := "Reflexivity", code := "rfl"}]
+  blocks := #[{id := "rfl", code := "rfl"}]
   hints := #[{text := "Compare the two sides of the equation.", trigger := some "help"}]
 ```
 
@@ -136,6 +136,10 @@ Lean4Bricks runtime. It does not need a locale export, source links or demo cour
 - Set `level.guidedPractice` to restrict proofs to the level palette and show hints on request. Set `level.teachTactics` for introductory lessons with tactic cards.
 - Set `level.composable` to enable typed term inputs. A course can provide `level.createWitnessEditor` to collect its own mathematical objects with blank inputs.
 - For small intervals import `intervalCases` from `runtime/interval-cases.js` and prepend it to the Lean prelude. Give a block `code: 'interval_cases {arg}'`, `argumentKind: 'interval'` and `args: []`. The menu follows the actual Nat variable and its two strict numerical bounds, in lower-then-upper order. The macro splits up to 25 cases. It leaves the predicate at each value to the player.
+
+### Tactic names
+
+The exporter, toolbox and proof canvas use the built-in names in `ui/tactic-labels.js`. Use `tacticLabel(code, language)` when referring to a brick in a guide. Existing course labels are accepted for compatibility. Only custom commands need to supply their own labels. A fixed operand such as `or_inl` is shown separately when the Lean preview is hidden.
 
 ### Giving an existential witness
 

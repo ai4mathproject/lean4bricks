@@ -1,3 +1,4 @@
+import {tacticHead as tacticName} from '../tactic-labels.js';
 import {entryMeaning} from './course-library.js';
 
 // Practical summaries for the adapted tool box. Upstream TacticDoc is available separately.
@@ -42,9 +43,7 @@ const descriptions = {
   xyzzy:['完成费马大定理这一关的剧情彩蛋。这里记录的是剧情进度。','Trigger the Fermat epilogue. This action records story completion.','xyzzy'],
 };
 
-export function tacticName(source) {
-  return source.trimStart().split(/\s+/u, 1)[0];
-}
+export {tacticName};
 
 export function tacticsFor(level, lang, all, docs = {}) {
   const zh = lang === 'zh';

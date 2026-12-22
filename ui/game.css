@@ -495,3 +495,7 @@ body { margin:0; }
 .brick-game .operation-target { outline:2px solid var(--hint-line); outline-offset:4px; border-radius:.4rem; }
 .brick-game .palette-entry.operation-target { background:var(--hint-bg); box-shadow:0 0 0 4px var(--hint-bg); }
 @media (pointer:coarse) { .brick-game .guided-hint button.operation-toggle, .brick-game .operation-heading button.locate-operation { min-height:44px; } }
+
+/* Keep a fixed argument visible when the Lean preview is hidden. */
+.brick-game .piece-operand { display:none; }
+.brick-game[data-brick-display="blocks"] .piece-operand { display:inline; margin-inline-start:.4rem; font-size:.82rem; font-weight:400; }
