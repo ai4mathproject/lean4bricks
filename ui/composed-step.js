@@ -1,3 +1,4 @@
+import {tacticLabel} from './tactic-labels.js';
 import {applyStep,splitApplication} from './apply-location.js';
 // Adapters for term-consuming proof steps. The existing quick editors stay
 // available. No Lean request is made until the expression drawer is opened.
@@ -166,7 +167,7 @@ export function createComposedStep(doc,{level,block,initial,onCommit,probe,schem
   }
   if (mode==='apply' && !level.initialGoals && !level.blocks?.some(b=>b.code==='use {arg}')) {
     // Start an existential introduction from a blank witness, never a solution.
-    const supply=btn(msg('给出元素','Give a witness'),()=>{
+    const supply=btn(tacticLabel('use'),()=>{
       fields[0].composer.setTerm(application(ref('Exists.intro'),[null,null]));
     });
     supply.className='compose-exists';

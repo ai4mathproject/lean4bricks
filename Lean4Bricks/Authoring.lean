@@ -69,7 +69,6 @@ structure Brick where
   code : String
   args : Option (Array Choice) := none
   labels : List (String × String) := []
-  witnessType : Option String := none
 
 structure Hint where
   text : String
@@ -181,7 +180,7 @@ instance : ToJson Reading where
 instance : ToJson Brick where
   toJson b := Json.mkObj <|
     [("id", toJson b.id), ("label", toJson b.label), ("code", toJson b.code)] ++
-    optional "args" b.args ++ dictionary "labels" b.labels ++ optional "witnessType" b.witnessType
+    optional "args" b.args ++ dictionary "labels" b.labels
 
 instance : ToJson Hint where
   toJson h := Json.mkObj <| [("text", toJson h.text)] ++

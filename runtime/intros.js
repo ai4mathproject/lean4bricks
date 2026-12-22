@@ -1,3 +1,4 @@
+import {tacticNames} from '../ui/tactic-labels.js';
 // Lean's bare intros normally creates inaccessible identifiers. Only opt
 // into this setting for lessons where the next brick must reuse those names.
 export function enableIntros(level) {
@@ -6,7 +7,7 @@ export function enableIntros(level) {
     level.blocks.splice(i+1,0,{id:'lean-intros',code:'intros'});
   }
   const block=level.blocks.find(b=>b.code==='intros');
-  Object.assign(block,{argumentKind:'intros',label:'全部引入',labels:{zh:'全部引入',en:'Introduce all'}});
+  Object.assign(block,{argumentKind:'intros',label:tacticNames.intros.zh,labels:tacticNames.intros});
   level.prelude+='\nset_option tactic.hygienic false';
   return level;
 }

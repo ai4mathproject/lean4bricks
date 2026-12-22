@@ -1,4 +1,4 @@
-import {witnessField} from './witness-types.js';
+import {trackWitnessType} from './witness-types.js';
 import {brickLabel,brickOperand} from './tactic-labels.js';
 import {installTheoremPicker} from './theorem-picker.js';
 import {levelReference} from './reference/index.js';
@@ -683,17 +683,19 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     input.select();
   }
 
-  function witnessSelect(field,block,getTarget,refreshers) {
+  function witnessSelect(field,block,getState,palette=false) {
     const label=element('label','witness-select');
     const name=element('span','witness-type');
     label.append(name,field);
-    const refresh=()=>{
-      const {caption}=witnessField(getTarget(),block);
+    const tracker=trackWitnessType(level,block,getState,checkTerm,caption=>{
       name.textContent=caption;
       field.setAttribute('aria-label',caption);
-    };
-    refreshers(refresh);
-    refresh();
+    });
+    if(palette) {
+      refreshMatches.push(tracker.refresh);
+      paletteMatches.push(tracker);
+    } else rowMatches.push(tracker);
+    tracker.refresh();
     return label;
   }
 
@@ -1005,7 +1007,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           row.append(trigger,field);
           entry.append(row);
         } else if(item.code==='use {arg}') {
-          entry.append(witnessSelect(field,item,()=>paletteState().target,refresh=>refreshMatches.push(refresh)));
+          entry.append(witnessSelect(field,item,paletteState,true));
         } else entry.append(field);
       }
       if (app) {
@@ -1188,7 +1190,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         ? msg('第 {n} 步的变量名或假设名','Variable or hypothesis name for step {n}',{n:i+1})
         : msg('第 {n} 步的参数', 'Argument for step {n}', {n:i+1}), undefined);
       if(def.code==='use {arg}') {
-        title.append(witnessSelect(field,def,()=>rowState().target,refresh=>rowMatches.push({refresh,destroy:()=>{}})));
+        title.append(witnessSelect(field,def,rowState));
       } else title.append(field);
     }
     const source = element('pre', '', step.text);

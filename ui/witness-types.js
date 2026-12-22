@@ -23,7 +23,7 @@ function typeKey(type) {
   if(typeof type!=='string') return null;
   if(Object.hasOwn(aliases,type)) return aliases[type];
   if(Object.hasOwn(types,type)) return type;
-  if(/^Prod\s/u.test(type)||type.includes('×')) return 'Prod';
+  if(!type.includes('→') && (/^Prod\s/u.test(type)||type.includes('×'))) return 'Prod';
   if(/^Polynomial\s/u.test(type)) return 'Polynomial';
   return null;
 }
@@ -43,4 +43,36 @@ export function witnessField(target,block={},translate=msg) {
     block.witnessType({target:target??'',...binder}):block.witnessType;
   const type=Array.isArray(supplied)?supplied:typeKey(binder.type) || supplied || binder.type;
   return {name:binder.name,type,caption:witnessCaption(type,binder.name,translate)};
+}
+
+// Lean may leave the binder type out of its pretty-printed goal. Reuse the
+// term editor's type probe only in that case. An older response must not
+// relabel the next witness when a student adds or undoes a step.
+export function trackWitnessType(level,block,getState,probe,display) {
+  let key,request;
+  function cancel() {
+    request?.abort();
+    request=null;
+  }
+  function refresh() {
+    const {target,prefix,ready}=getState();
+    const next=JSON.stringify([target,prefix,ready]);
+    if(next===key) return;
+    key=next;
+    cancel();
+    const {name,type,caption}=witnessField(target,block);
+    display(caption);
+    if(!ready || !probe || type || !/^∃\s/u.test(target??'')) return;
+    request=new AbortController();
+    const {signal}=request;
+    const query={text:'?brickSlot0',mode:'witness',partial:true};
+    Promise.resolve(probe(level,prefix,query,signal)).then(info=>{
+      if(signal.aborted) return;
+      const expected=info?.outer?.get('root') || info?.expected?.get('brickSlot0');
+      if(expected) display(witnessCaption(expected,name));
+    }).catch(error=>{
+      if(!signal.aborted) console.warn('Could not infer the witness type',error);
+    });
+  }
+  return {refresh,destroy:cancel};
 }

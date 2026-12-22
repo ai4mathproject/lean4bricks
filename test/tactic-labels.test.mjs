@@ -51,3 +51,30 @@ test('witness captions follow the requested type and keep predicates out of the 
   assert.equal(witnessField('∃ k : ℕ, k < 5').caption,'Natural number k');
   assert.equal(witnessField('∃ x : ℤ × ℤ, P x').caption,'Pair x');
 });
+
+test('elided binder types come from Lean and a superseded response cannot change the label', async()=>{
+  const {trackWitnessType}=await import('../ui/witness-types.js');
+  configureUI('zh');
+  const pending=[];
+  let state={target:'∃ k, P k',prefix:'',ready:true};
+  const captions=[];
+  const tracker=trackWitnessType({}, {}, ()=>state,
+    (l,p,q,signal)=>new Promise(resolve=>pending.push({p,q,signal,resolve})),
+    text=>captions.push(text));
+  tracker.refresh();
+  tracker.refresh();
+  assert.equal(pending.length,1);
+  assert.equal(pending[0].q.mode,'witness');
+  state={target:'∃ z, Q z',prefix:'use 2',ready:true};
+  tracker.refresh();
+  assert.ok(pending[0].signal.aborted);
+  pending[1].resolve({outer:new Map([['root','Int']])});
+  pending[0].resolve({outer:new Map([['root','Nat']])});
+  await Promise.resolve();
+  assert.equal(captions.at(-1),'整数 z');
+  state={target:'∃ i : ℕ, R i',prefix:'use 2\nuse 1',ready:true};
+  tracker.refresh();
+  assert.equal(captions.at(-1),'自然数 i');
+  assert.equal(pending.length,2);
+  tracker.destroy();
+});
