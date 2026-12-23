@@ -36,6 +36,11 @@
   grid-template-rows:auto minmax(0,1fr); padding:.8rem .7rem .6rem;
   background:var(--canvas); border-inline-end:1px solid var(--line);
 }
+.theorem-menu:has(.theorem-checks) { grid-template-rows:auto auto minmax(0,1fr); }
+.theorem-checks { display:flex; align-items:center; gap:.45rem; min-width:0; }
+.brick-game .theorem-checks .theorem-check { flex:none; padding:.35rem .6rem; font-size:.82rem; }
+.theorem-check-status { color:var(--ink-soft); overflow-wrap:anywhere; }
+.theorem-match-label { display:inline-block; margin-inline-start:.5em; padding:.08rem .32rem; background:var(--pale-leaf); color:var(--leaf); border-radius:.25rem; font-size:.8em; font-weight:650; }
 .brick-game input.theorem-search {
   width:100%; min-width:0; border:1px solid var(--line); border-radius:.5rem;
   padding:.48rem .6rem; background:var(--panel); font-size:.85rem;

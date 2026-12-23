@@ -463,6 +463,9 @@ body { margin:0; }
 .brick-game .simp-piece:has(.simp-location) .rewrite-destination { flex:1 1 auto; }
 .brick-game .simp-piece select.simp-location { max-width:100%; }
 
+/* Keep the selected proof on the brick at narrow palette widths. */
+.brick-game .name-piece.fact-piece { flex-wrap:wrap; gap:.32rem; }
+.brick-game .fact-piece .theorem-trigger { flex:1 1 auto; }
 /* An application has one rule and a separate, live destination. */
 .brick-game .name-piece.apply-piece { flex-wrap:wrap; width:100%; gap:.32rem; }
 .brick-game .apply-controls { display:flex; flex:1 1 11rem; min-width:0; max-width:100%; gap:.35rem; align-items:center; flex-wrap:wrap; }

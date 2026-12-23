@@ -250,3 +250,139 @@ test('a restored exact row uses the facts at that step without changing the proo
   assert.equal($('.step-row select[data-theorem=exact] option:checked').title,'P');
   assert.equal(JSON.parse(localStorage.getItem(key)).drafts.restored.source,source);
 });
+
+for (const difficulty of ['easy','hard']) test(difficulty+' keeps editable fact pickers, with matches only on request in Easy',async t=>{
+  const {root}=studio(t);
+  const {configureUI}=await import('../i18n/ui.js');
+  configureUI('zh');
+  const $=s=>root.querySelector(s);
+  const initial={target:'Q',context:['P Q : Prop','hp : P','imp : P → Q']};
+  const next={target:'P',context:initial.context};
+  const level={id:'logic',gameId:'test',gameTitle:'Test',title:'Test',world:'Test',
+    statement:initial.target,context:initial.context,blocks:[
+      {id:'a',code:'apply {arg}',args:['imp','hp'],applyAt:true},
+      {id:'e',code:'exact {arg}',args:[],liveFacts:true},
+      {id:'s',code:'simp at {arg}',args:['⊢'],argumentKind:'location'},
+    ]};
+  const probes=[], checks=[];
+  const storage='lean4bricks.test.v1';
+  localStorage.setItem(storage,JSON.stringify({difficulties:{logic:difficulty}}));
+  mountGame(root,{siteId:'test',levels:[level],checkProof:async(_,source)=>{
+    checks.push(source);
+    return {ok:false,incomplete:true,diagnostics:[],goalStates:[next],stepGoals:[[initial],[next]]};
+  },checkApplicationMatches:async(_l,prefix,term,options)=>{
+    probes.push({prefix,term,options});
+    return {available:true,matches:[]};
+  },checkApplicableRules:async(_l,prefix,rules)=>{
+    probes.push({prefix,rules});
+    return {available:true,applicable:rules.filter(r=>r==='apply imp' || r==='exact hp' || r==='apply imp at hp')};
+  }});
+  const entry=op=>$('.palette-entry[data-proof-op='+op+']');
+  const open=op=>{
+    const btn=entry(op).querySelector('.theorem-trigger:not([hidden])');
+    assert.ok(btn && !btn.disabled,op+' picker');
+    btn.click();
+    assert.ok($('[data-value=hp]'));
+    assert.ok($('[data-value=imp]'));
+    assert.equal(!!$('.theorem-check'),difficulty==='easy');
+  };
+  const wait=async predicate=>{
+    for(let i=0;i<100&&!predicate();i++) await delay(10);
+    assert.ok(predicate());
+  };
+  await delay(0);
+  for(const op of ['exact','apply']){
+    assert.ok(entry(op).querySelector('.palette-piece').disabled);
+    assert.equal(entry(op).querySelector('.palette-code').textContent,op);
+    assert.equal(entry(op).querySelectorAll('.theorem-trigger:not([hidden])').length,1);
+  }
+  open('apply');
+  assert.deepEqual(probes,[]);
+  if(difficulty==='easy') {
+    $('.theorem-check').click();
+    await wait(()=>$('[data-value=imp].theorem-match'));
+    assert.equal($('[data-value=hp]').textContent,'hp');
+    assert.ok(entry('apply').querySelector('.palette-piece').disabled);
+    assert.deepEqual(checks,[]);
+  }
+  $('[data-value=imp]').click();
+  const at=entry('apply').querySelector('.apply-location');
+  const choose=val=>{at.value=val;at.dispatchEvent(new Event('change',{bubbles:true}));};
+  choose('hp');
+  assert.equal(entry('apply').querySelector('.palette-code').textContent,'apply imp at hp');
+  if(difficulty==='easy'){
+    open('apply');
+    $('.theorem-check').click();
+    await wait(()=>$('[data-value=imp].theorem-match'));
+    assert.ok(probes.at(-1).rules.includes('apply imp at hp'));
+    $('.theorem-close').click();
+  }
+  choose('⊢');
+  assert.equal(entry('apply').querySelector('.palette-code').textContent,'apply imp');
+  entry('apply').querySelector('.brick-face').click();
+  await wait(()=>checks.length);
+  assert.equal($('.step-row .theorem-trigger:not([hidden])').textContent,'imp');
+  open('exact');
+  if(difficulty==='easy') {
+    $('.theorem-check').click();
+    await wait(()=>$('[data-value=hp].theorem-match'));
+    assert.equal(probes.at(-1).prefix,'apply imp');
+  }
+  $('[data-value=hp]').click();
+  assert.equal(entry('exact').querySelector('.palette-code').textContent,'exact hp');
+  if(difficulty==='hard') assert.deepEqual(probes,[]);
+  const simp=entry('simp').querySelector('.simp-location');
+  simp.value='hp';simp.dispatchEvent(new Event('change',{bubbles:true}));
+  $('input[data-difficulty][value='+(difficulty==='easy'?'hard':'easy')+']').click();
+  assert.equal(entry('simp').querySelector('.palette-code').textContent,'simp at hp');
+  assert.equal($('.step-row .theorem-trigger:not([hidden])').textContent,'imp');
+  assert.deepEqual(checks,['apply imp']);
+});
+
+for(const difficulty of ['easy','hard']) test(difficulty+' respects explicit reverse operands and never chooses the first rewrite',async t=>{
+  const {root}=studio(t);
+  const {configureUI}=await import('../i18n/ui.js');
+  configureUI('zh');
+  const $=s=>root.querySelector(s);
+  const level={id:'cancel',gameId:'test',gameTitle:'Test',title:'Test',world:'Test',
+    statement:'a = b',context:['a b n : Nat','h : n + a = n + b'],
+    prelude:'theorem undoAdd (n x : Nat) : n + x - n = x := Nat.add_sub_cancel_left n x',
+    priorTheorems:[{name:'undoAdd',label:'先加再减',declaration:'undoAdd (n x : Nat) : n + x - n = x'}],
+    blocks:[{id:'rw',code:'rw {arg}',args:['[← undoAdd n a]','[undoAdd]'],selectLocation:true}]};
+  localStorage.setItem('lean4bricks.test.v1',JSON.stringify({difficulties:{cancel:difficulty}}));
+  const checked=[], matches=[];
+  mountGame(root,{siteId:'test',levels:[level],checkProof:async()=>{},
+    checkRewriteMatches:async(...args)=>{matches.push(args);return {available:true,matches:[]};},
+    checkApplicableRules:async(_l,_p,rules)=>{
+      checked.push(rules);
+      return {available:true,applicable:['rw [← undoAdd n a] at h']};
+    }});
+  const rule=$('.rewrite-rule-select');
+  const at=$('.rewrite-location');
+  const code=()=>$('.palette-code').textContent;
+  assert.ok($('.palette-piece').disabled);
+  assert.equal(code(),'rw');
+  at.value='h';at.dispatchEvent(new Event('change',{bubbles:true}));
+  assert.ok($('.palette-piece').disabled);
+  rule.nextElementSibling.click();
+  const item='[data-value="rw [← undoAdd n a]"]';
+  assert.ok($(item));
+  assert.ok($('[data-value="rw [h]"]'));
+  await delay(0);
+  assert.deepEqual(matches,[]);
+  assert.deepEqual(checked,[]);
+  if(difficulty==='easy'){
+    $('.theorem-check').click();
+    await delay(0);
+    assert.ok(checked[0].includes('rw [← undoAdd n a] at h'));
+    assert.ok($(item).classList.contains('theorem-match'));
+    assert.ok($('.palette-piece').disabled);
+  } else assert.equal($('.theorem-check'),null);
+  $(item).click();
+  assert.equal(code(),'rw [← undoAdd n a] at h');
+  at.value='⊢';at.dispatchEvent(new Event('change',{bubbles:true}));
+  assert.equal(code(),'rw [← undoAdd n a]');
+  assert.equal($('.palette-piece').disabled,false);
+  await delay(0);
+  assert.deepEqual(matches,[]);
+});

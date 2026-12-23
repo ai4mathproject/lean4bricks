@@ -57,8 +57,11 @@ function locationsFor(local,heads=[]) {
   const predicates=new Set([...local].filter(([,type])=>/→\s*Prop$/u.test(type)).map(([name])=>name));
   const locations=new Map();
   for (const [name,type] of local) {
-    const head=type.split(/\s+/u)[0];
-    if (props.has(type) || predicates.has(head) || heads.includes(head) || /[=↔∧∨≠≤≥<>∣∈¬∀∃]|^(?:True|False)$/u.test(type)) {
+    // An implication ending in a proposition is a fact too. Functions
+    // returning data (such as Nat → Nat) must not become destinations.
+    const conclusion=type.split(/\s*→\s*/u).at(-1);
+    const head=conclusion.split(/\s+/u)[0];
+    if (props.has(conclusion) || predicates.has(head) || heads.includes(head) || /[=↔∧∨≠≤≥<>∣∈¬∀∃]|^(?:True|False)$/u.test(type)) {
       locations.set(name,type);
     }
   }

@@ -47,16 +47,21 @@ test('rw displays the rule once, never offers an occurrence, and expands the aut
   f.editor.destroy();
 });
 
-test('easy deduplicates checked ordinary instances and discards a stale result after an edit',async()=>{
+test('easy preserves the chosen rule and discards stale previews without auto-selecting inferred operands',async()=>{
   const calls=[];
   const f=fixture({...rw,args:['lemma']},{palette:true,difficulty:'easy',lookup:(_l,prefix,_r,active)=>new Promise(resolve=>calls.push({prefix,active,resolve}))});
-  f.update('a');f.update('b');
+  f.update('a');
+  const [rule,toggle]=f.editor.header.children;
+  assert.equal(calls.length,0);
+  toggle.dispatchEvent(new Event('click'));
+  f.update('b');
   assert.equal(calls[0].active(),false);
   calls[1].resolve({available:true,matches:[m(1,'lemma b'),m(2,'lemma b'),{...m(3),instance:null}],next:null});
   await tick();
   calls[0].resolve({available:true,matches:[m(1,'lemma a')],next:null});await tick();
-  assert.equal(f.current.text,'rw [lemma b]');
-  assert.deepEqual(f.editor.header.children[0].children.map(o=>o.value),['rw [lemma b]']);
+  assert.equal(f.current.text,'rw [lemma]');
+  assert.deepEqual(rule.children.map(o=>o.value),['rw [lemma]']);
+  assert.equal(f.editor.below.children.at(-1).children[0].textContent,'lemma b');
   f.editor.destroy();
 });
 

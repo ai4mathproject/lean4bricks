@@ -55,8 +55,12 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
   let destination = rewriteRules(initial?.text || '')?.location || '⊢';
   let bases = authored;
   let contextKey;
-  const easy = difficulty === 'easy', hard = difficulty === 'hard';
+  const hard = difficulty === 'hard';
   const indexed = /^(?:nth_rw|nth_rewrite)\b/u.test(block.code) || !!occurrenceOf(initial?.text || bases[0]?.text || '');
+  // Ordinary Easy and Hard rewrites share the full menu. A match preview
+  // must neither select a rule nor silently substitute its inferred operands.
+  const chooseRule=!indexed && block.code.includes('{arg}') && (hard || difficulty==='easy');
+  const easy=difficulty==='easy' && !chooseRule;
   header.append(rule);
   if (indexed && hard) {
     const label=el('label','rewrite-number-field');
@@ -73,7 +77,7 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
   }
   header.append(toggle);
   const legacy = indexed && !/^(?:nth_rw|nth_rewrite)\b/u.test(block.code) && !occurrenceOf(bases[0]?.text || '');
-  let selected = initial || (scoped ? null : bases[0]), spec, generation=0, dead=false, asked=false;
+  let selected = initial || (scoped || chooseRule ? null : bases[0]), spec, generation=0, dead=false, asked=false;
   let current, currentMatch;
   const pages = new Map(), inFlight = new Set(), failed = new Map(), checkedPositions = new Set();
   const labels = new Map();
@@ -132,7 +136,7 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
         const m = indexed ? matches.find(m=>m.occurrence === occurrenceOf(source)) : matches.find(m=>m.auto);
         put(source,hard ? null : m);
       }
-      if (!indexed && !hard) for (const m of matches) {
+      if (!indexed && !hard && !chooseRule) for (const m of matches) {
         if (!m.instance) continue;
         const command=withTerm(source,m.instance.term);
         if (rewriteStep(block,command)) put(command,m);
@@ -147,7 +151,7 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
       }
     }
     let command = selected?.text;
-    if (palette && !choices.has(command)) command=choices.keys().next().value;
+    if (palette && !choices.has(command)) command=chooseRule ? null : choices.keys().next().value;
     current = command ? rewriteStep(block,command) || (command===selected?.text ? selected : null) : null;
 
     const anchor=command || selected?.text || '';
@@ -163,7 +167,7 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
     if (currentMatch && command && !hard) put(command,currentMatch);
     const menu=scoped ? [...choices].map(([cmd,label])=>[atLocation(cmd),label]) : [...choices];
     if (manual && !filter && block.code.includes('{arg}')) menu.push([':manual',msg('手动输入…','Enter manually…')]);
-    if (!choices.size) menu.unshift(['',msg('选择规则…','Select a rule…')]);
+    if (!choices.size || (chooseRule && !command)) menu.unshift(['',msg('选择规则…','Select a rule…')]);
     options(rule,menu,scoped && command ? atLocation(command) : command);
     rule.title = choices.get(command) || '';
     rule.disabled=!choices.size && (!manual || !!filter);
@@ -261,7 +265,7 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
     void fetchPage(base,n,true);
   }
   function request() {
-    if (!spec || spec.state!=='ready' || dead || (hard && !expanded)) return;
+    if (!spec || spec.state!=='ready' || dead || ((hard || chooseRule) && !expanded)) return;
     asked=true;
     const sources=easy ? bases.map(b=>b.text) : [];
     if (selected) sources.push(selected.text);

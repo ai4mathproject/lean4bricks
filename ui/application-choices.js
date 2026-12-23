@@ -149,10 +149,10 @@ export function createApplicationControl(doc, probe, onChoice, onManual) {
     const hard = isHard();
     const ready = spec.state === 'ready';
     const term = chosenTerm();
-    schemaText.hidden = !hard;
+    schemaText.hidden = !hard || !!spec.picker;
     schemaText.textContent = !hard ? '' : (spec.explicit && spec.selected) || applicationTemplate(spec.block,spec.level);
-    query.hidden = hard ? !term : !problem;
-    manual.hidden = !onManual || !hard;
+    query.hidden = hard ? !term || spec.state!=='ready' : !problem;
+    manual.hidden = !onManual || !hard || !!spec.picker;
     query.disabled = pending || (!hard && !ready) || (hard && !knownSchema(term, spec.level) && !ready);
     query.setAttribute('aria-expanded',String(opened));
     query.textContent = problem ? msg('重试','Retry') : opened ? msg('收起','Collapse') : msg('参数','Parameters');
