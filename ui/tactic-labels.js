@@ -4,7 +4,7 @@ import {activeLocale,msg,uiText} from '../i18n/ui.js';
 // availability, help text and proof syntax remain course data.
 const names={
   intro:['引入','Introduce'], intros:['全部引入','Introduce all'],
-  apply:['应用定理','Apply a theorem'], exact:['直接引用','Specify proof'],
+  apply:['应用定理','Apply a theorem'], exact:['恰好是','Specify proof'],
   assumption:['自动匹配假设','Match assumption'], have:['建立中间结论','Establish a fact'],
   use:['给出','Supply'], obtain:['提取见证','Obtain witnesses'],
   simp:['化简','Simplify'], decide:['核对计算','Check computation'],

@@ -192,7 +192,7 @@ test('exact keeps the selected hypothesis and both choices on the placed brick',
     return {ok:true,diagnostics:[],goalStates:[],stepGoals:[[initial],[]]};
   }});
   const trigger='.theorem-trigger';
-  assert.equal($('.palette-entry .piece-caption').textContent,'直接引用');
+  assert.equal($('.palette-entry .piece-caption').textContent,'恰好是');
   assert.equal($('.palette-entry '+trigger).textContent,'选择假设或定理…');
   $('.palette-entry '+trigger).click();
   assert.ok($('[data-value="输入 Lean 表达式…"]'));
@@ -202,7 +202,7 @@ test('exact keeps the selected hypothesis and both choices on the placed brick',
   $('.palette-piece').click();
   for(let i=0;i<100&&!submissions.length;i++) await delay(10);
   assert.deepEqual(submissions,['exact h2']);
-  assert.equal($('.step-title strong').textContent,'直接引用');
+  assert.equal($('.step-title strong').textContent,'恰好是');
   assert.equal($('.step-row '+trigger).textContent,'h2');
   assert.equal($('.step-row pre').textContent,'exact h2');
   $('.step-row '+trigger).click();
