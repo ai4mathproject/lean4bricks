@@ -11,7 +11,7 @@ test('published courses agree on the name of each tactic regardless of the origi
     assert.equal(block.label,tacticLabel(op,'zh'));
     assert.equal(block.labels.en,tacticLabel(op,'en'));
   }
-  for(const [op,zh] of Object.entries({use:'给出',simp:'化简',unfold:'展开定义',rfl:'自反',decide:'核对计算',exact:'指定依据'})){
+  for(const [op,zh] of Object.entries({use:'给出',simp:'化简',unfold:'展开定义',rfl:'自反',decide:'核对计算',exact:'直接引用'})){
     assert.equal(tacticLabel(op,'zh'),zh);
   }
 });
