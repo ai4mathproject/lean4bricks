@@ -17,7 +17,7 @@ export function applyStep(block,term,location='⊢') {
 
 // The rule and destination are edited independently. Persist the generated
 // command as one ordinary apply brick, including when it came from code mode.
-export function createApplyLocation(doc,{block,level,initial,ruleSelect,palette,assisted,onChange}) {
+export function createApplyLocation(doc,{block,level,initial,ruleSelect,palette,onChange}) {
   const node=doc.createElement('div');
   node.className='apply-controls';
   const label=doc.createElement('label');
@@ -38,7 +38,6 @@ export function createApplyLocation(doc,{block,level,initial,ruleSelect,palette,
   rule.classList.add('apply-rule');
   node.append(rule,label);
   function sync(){
-    rule.hidden=assisted && !forward();
     at.value=location;
     at.title=at.selectedOptions[0]?.title || '';
   }
@@ -48,11 +47,6 @@ export function createApplyLocation(doc,{block,level,initial,ruleSelect,palette,
   }
   at.addEventListener('change',()=>{
     location=at.value;
-    if(assisted && palette && !forward()) {
-      // A choice made for a hypothesis has not been verified for the goal.
-      term='';
-      rule.selectedIndex=-1;
-    }
     publish();
   });
   return {node,forward,update(context) {
@@ -72,7 +66,6 @@ export function createApplyLocation(doc,{block,level,initial,ruleSelect,palette,
     }));
     if (stale && palette && context) {
       location='⊢';
-      if(assisted){term='';rule.selectedIndex=-1;}
       publish();
     } else sync();
   }};

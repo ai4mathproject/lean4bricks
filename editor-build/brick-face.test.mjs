@@ -114,7 +114,7 @@ test('the entire palette brick adds once, without stealing controls or a drag',a
   assert.equal(calls.length,4);
 });
 
-test('apply destination respects live hypotheses, assisted modes and editable saved rows',async t=>{
+test('changing an apply destination preserves the selected theorem and editable saved rows',async t=>{
   const {createApplyLocation}=await import('../ui/apply-location.js');
   const dom=new JSDOM('<main></main>'); t.after(()=>dom.window.close());
   const doc=dom.window.document;
@@ -129,25 +129,23 @@ test('apply destination respects live hypotheses, assisted modes and editable sa
     s.addEventListener('change',()=>choose(s.value));
     return s;
   };
-  for(const assisted of [false,true]){
-    let next;
-    const field=createApplyLocation(doc,{block,level,initial:'primeFactors',palette:true,assisted,ruleSelect,onChange:s=>{next=s;}});
-    field.update(context);
-    const at=field.node.querySelector('.apply-location'),rule=field.node.querySelector('.apply-rule');
-    assert.deepEqual([...at.options].map(o=>o.value),['⊢','hp','fq']);
-    set(at,'hp');
-    assert.equal(rule.hidden,false);
-    assert.equal(next.text,'apply primeFactors at hp');
-    set(rule,'Eq.symm');
-    set(at,'fq');
-    assert.equal(next.text,'apply Eq.symm at fq');
-    field.update(undefined);
-    assert.equal(at.value,'fq');
-    field.update(['new : x = 2']);
-    assert.equal(at.value,'⊢');
-    assert.equal(rule.hidden,assisted);
-    assert.equal(next?.text,assisted?undefined:'apply Eq.symm');
-  }
+  let next;
+  const field=createApplyLocation(doc,{block,level,initial:'primeFactors',palette:true,ruleSelect,onChange:s=>{next=s;}});
+  field.update(context);
+  const at=field.node.querySelector('.apply-location'),rule=field.node.querySelector('.apply-rule');
+  assert.deepEqual([...at.options].map(o=>o.value),['⊢','hp','fq']);
+  set(at,'hp');
+  assert.equal(rule.hidden,false);
+  assert.equal(next.text,'apply primeFactors at hp');
+  set(rule,'Eq.symm');
+  set(at,'fq');
+  assert.equal(next.text,'apply Eq.symm at fq');
+  field.update(undefined);
+  assert.equal(at.value,'fq');
+  field.update(['new : x = 2']);
+  assert.equal(at.value,'⊢');
+  assert.equal(rule.hidden,false);
+  assert.equal(next.text,'apply Eq.symm');
   const row=createApplyLocation(doc,{block,level,initial:'primeFactors at hp',palette:false,ruleSelect,onChange:()=>assert.fail('unexpected change')});
   row.update([]);
   assert.equal(row.node.querySelector('.apply-location').value,'hp');
@@ -423,4 +421,65 @@ test('Easy checks simplification locations without changing them, and a switch t
   assert.equal($('.theorem-check-status'),null);
   assert.equal($('.palette-code').textContent,'conv at h in (0 + n) => simp');
   assert.equal($('.step-row'),null);
+});
+
+test('Hard preserves named arguments and does not call the candidate search',async t=>{
+  const {root}=studio(t);
+  const $=s=>root.querySelector(s);
+  const level={id:'args',gameId:'test',gameTitle:'Test',title:'Test',world:'Test',
+    statement:'a = c',context:['a b c : Nat'],priorTheorems:[
+      {name:'trans',label:'等式传递',declaration:'trans (middle : Nat) : a = middle → middle = c → a = c'}],
+    blocks:[{id:'app',code:'apply {arg}',args:['trans'],applyAt:true}]};
+  const probes=[];
+  mountGame(root,{siteId:'test',levels:[level],checkProof:async()=>assert.fail('selecting is not submitting'),
+    checkApplicationMatches:async(...args)=>{probes.push(args);return null;}});
+  $('input[data-difficulty][value=hard]').click();
+  $('.theorem-trigger').click();
+  $('[data-value=trans]').click();
+  assert.equal($('.palette-code').textContent,'apply trans');
+  assert.equal($('.application-manual').hidden,true);
+  $('.application-query').click();
+  const value=$('.application-value');
+  assert.equal(value.value,'');
+  assert.equal($('.application-binder').value,'middle');
+  value.value='b';
+  value.dispatchEvent(new Event('input'));
+  $('.application-set').click();
+  assert.equal($('.palette-code').textContent,'apply trans (middle := b)');
+  assert.equal($('.apply-rule').value,'trans (middle := b)');
+  assert.deepEqual(probes,[]);
+  assert.equal($('.step-row'),null);
+});
+
+test('a late Easy check cannot mark a reopened menu or affect a Hard step',async t=>{
+  const {root}=studio(t);
+  const $=s=>root.querySelector(s);
+  const level={id:'facts',gameId:'test',gameTitle:'Test',title:'Test',world:'Test',
+    statement:'P',context:['P : Prop','hp : P'],blocks:[{id:'e',code:'exact {arg}',args:[],liveFacts:true}]};
+  const pending=[];
+  mountGame(root,{siteId:'test',levels:[level],checkApplicableRules:(_l,prefix,rules,{signal})=>
+    new Promise(resolve=>pending.push({resolve,signal})),checkProof:async()=>assert.fail('unexpected edit')});
+  $('input[data-difficulty][value=easy]').click();
+  $('.theorem-trigger').click();
+  $('.theorem-check').click();
+  $('.theorem-close').click();
+  assert.equal(pending[0].signal.aborted,true);
+  $('.theorem-trigger').click();
+  pending[0].resolve({available:true,applicable:['exact hp']});
+  await delay(0);
+  assert.equal($('.theorem-match'),null);
+  $('.theorem-check').click();
+  pending[1].resolve({available:false});
+  await delay(0);
+  assert.equal($('.theorem-check').disabled,false);
+  assert.ok($('[data-value=hp]'));
+  $('.theorem-check').click();
+  $('input[data-difficulty][value=hard]').click();
+  assert.equal(pending[2].signal.aborted,true);
+  pending[2].resolve({available:true,applicable:['exact hp']});
+  await delay(0);
+  $('.theorem-trigger').click();
+  assert.equal($('.theorem-check'),null);
+  assert.equal($('.theorem-match'),null);
+  assert.equal($('.palette-piece').disabled,true);
 });
