@@ -1,6 +1,6 @@
 import {trackWitnessType} from './witness-types.js';
 import {brickLabel,brickOperand} from './tactic-labels.js';
-import {installTheoremPicker} from './theorem-picker.js';
+import {createMatchCheck,installTheoremPicker} from './theorem-picker.js';
 import {levelReference} from './reference/index.js';
 import { createSolutionBook } from './solution-book.js';
 import { tacticName } from './reference/tactics.js';
@@ -1011,7 +1011,33 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
             }
           }};
         }
-        const refresh=()=>field.update(paletteContext(),paletteState().target);
+        const help=easy && item.argumentKind==='location' && checkApplicableRules &&
+          createMatchCheck(root.ownerDocument,'simp-check',result=>{
+            const labels=result.matches.join('、');
+            if(labels) return msg('可以化简 {labels}','Can simplify {labels}',{labels});
+            return result.partial ? msg('部分选项未能检查','Some choices could not be checked')
+              : msg('没有可化简的位置','No simplifications found');
+          });
+        if(help) {
+          entry.append(help.node);
+          paletteMatches.push(help);
+        }
+        let lastCheck;
+        const refresh=()=>{
+          const state=paletteState();
+          field.update(state.context,state.target);
+          if(!help) return;
+          const key=JSON.stringify([state.ready,state.prefix,state.context,state.target]);
+          if(key===lastCheck) return;
+          lastCheck=key;
+          help.update(!state.ready || field.menu.options.length<2 ? null : async signal=>{
+            const rows=Array.from(field.menu.options,o=>[builtInStep(item,o.value,true).text,o.textContent]);
+            const result=await checkApplicableRules(level,state.prefix,rows.map(([command])=>command),{signal});
+            if(!result?.available) return null;
+            return {matches:rows.filter(([command])=>result.applicable.includes(command)).map(([,label])=>label),
+              partial:!!result.uncertain?.length};
+          });
+        };
         refreshMatches.push(refresh);
         refresh();
       } else if (item.applyAt) {

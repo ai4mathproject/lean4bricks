@@ -38,7 +38,9 @@
 }
 .theorem-menu:has(.theorem-checks) { grid-template-rows:auto auto minmax(0,1fr); }
 .theorem-checks { display:flex; align-items:center; gap:.45rem; min-width:0; }
-.brick-game .theorem-checks .theorem-check { flex:none; padding:.35rem .6rem; font-size:.82rem; }
+.theorem-checks[hidden] { display:none; }
+.brick-game .theorem-checks button { flex:none; padding:.35rem .6rem; font-size:.82rem; }
+.brick-game .theorem-checks button.simp-check { border:0; color:var(--leaf); background:transparent; text-decoration:underline; text-underline-offset:.18em; }
 .theorem-check-status { color:var(--ink-soft); overflow-wrap:anywhere; }
 .theorem-match-label { display:inline-block; margin-inline-start:.5em; padding:.08rem .32rem; background:var(--pale-leaf); color:var(--leaf); border-radius:.25rem; font-size:.8em; font-weight:650; }
 .brick-game input.theorem-search {

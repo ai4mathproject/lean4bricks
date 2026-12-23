@@ -386,3 +386,41 @@ for(const difficulty of ['easy','hard']) test(difficulty+' respects explicit rev
   await delay(0);
   assert.deepEqual(matches,[]);
 });
+
+test('Easy checks simplification locations without changing them, and a switch to Hard cancels late hints',async t=>{
+  const {root}=studio(t);
+  const {configureUI}=await import('../i18n/ui.js');
+  configureUI('zh');
+  const $=s=>root.querySelector(s);
+  const level={id:'focus',gameId:'test',gameTitle:'Test',title:'Test',world:'Test',
+    statement:'m = n',context:['n m : Nat','h : 0 + n = m'],
+    blocks:[{id:'s',code:'simp at {arg}',args:['⊢'],argumentKind:'location',simpExpressions:['0 + n']}]};
+  const pending=[];
+  mountGame(root,{siteId:'test',levels:[level],checkProof:async()=>assert.fail('preview changed the proof'),
+    checkApplicableRules:(_l,prefix,rules,{signal})=>new Promise(resolve=>pending.push({rules,prefix,signal,resolve}))});
+  const mode=value=>$('input[data-difficulty][value='+value+']').click();
+  mode('easy');
+  assert.equal(pending.length,0);
+  $('.simp-check').click();
+  assert.deepEqual(pending[0].rules,['simp','simp at h','conv at h in (0 + n) => simp']);
+  pending[0].resolve({available:true,applicable:['simp at h']});
+  await delay(0);
+  assert.match($('.theorem-check-status').textContent,/可以化简 h/);
+  assert.equal($('.simp-location').value,'⊢');
+  assert.equal($('.palette-code').textContent,'simp');
+  mode('hard');
+  assert.equal($('.simp-check'),null);
+  assert.equal($('.theorem-check-status'),null);
+  mode('easy');
+  $('.simp-check').click();
+  const location=$('.simp-location');
+  location.value=pending[1].rules.at(-1);
+  location.dispatchEvent(new Event('change',{bubbles:true}));
+  mode('hard');
+  assert.ok(pending[1].signal.aborted);
+  pending[1].resolve({available:true,applicable:['simp']});
+  await delay(0);
+  assert.equal($('.theorem-check-status'),null);
+  assert.equal($('.palette-code').textContent,'conv at h in (0 + n) => simp');
+  assert.equal($('.step-row'),null);
+});

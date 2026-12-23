@@ -38,6 +38,45 @@ function choice(select,option,book,local,level) {
   return {value,label,group,signature,theorem,rule,manual,selected:option.selected};
 }
 
+// A read-only check belongs to one proof prefix. Retiring a palette or
+// changing the choices must also retire a pending result.
+export function createMatchCheck(doc,buttonClass,describe) {
+  const node=doc.createElement('div');
+  node.className='theorem-checks';
+  const button=doc.createElement('button');
+  button.type='button';
+  button.className=buttonClass;
+  button.textContent=msg('查看匹配','Check matches');
+  const status=doc.createElement('small');
+  status.className='theorem-check-status';
+  status.setAttribute('role','status');
+  node.append(button,status);
+  let request,controller;
+  function update(next) {
+    controller?.abort();
+    request=next;
+    node.hidden=!next;
+    button.disabled=false;
+    status.textContent='';
+  }
+  button.addEventListener('click',async()=>{
+    if(!request || button.disabled) return;
+    const task=new AbortController();
+    controller=task;
+    button.disabled=true;
+    status.textContent=msg('检查中…','Checking…');
+    let result;
+    try { result=await request(task.signal); }
+    catch { result=null; }
+    if(task.signal.aborted || !node.isConnected) return;
+    if(!result) {
+      button.disabled=false;
+      status.textContent=msg('暂时无法检查，可重试。','Unable to check. Try again.');
+    } else status.textContent=describe(result);
+  });
+  return {node,update,destroy:()=>update(null)};
+}
+
 export function installTheoremPicker(root,{getLevel,getTheorems,getContext,getMatchRequest,hideTooltip}) {
   const doc=root.ownerDocument, view=doc.defaultView;
   function el(tag,cls,text) {
@@ -91,45 +130,13 @@ export function installTheoremPicker(root,{getLevel,getTheorems,getContext,getMa
     root.append(dialog);
     trigger.setAttribute('aria-expanded','true');
     let items=[],current,previous;
-    // Easy checks the actual choices at this exact proof prefix, on request.
-    // The same list and selection remain usable while Lean is checking.
-    const check=el('button','theorem-check',msg('查看匹配','Check matches'));
-    const status=el('small','theorem-check-status');
-    status.setAttribute('role','status');
-    const help=el('div','theorem-checks');
-    help.append(check,status);
-    let request, controller, matches;
-    function resetMatches(next) {
-      controller?.abort();
-      request=next;
-      matches=null;
-      check.disabled=false;
-      status.textContent='';
-      if(request) menu.insertBefore(help,list);
-      else help.remove();
-    }
-    check.addEventListener('click',async()=>{
-      if(!request || check.disabled) return;
-      const values=rows.filter(row=>!row.manual && row.value).map(row=>row.value);
-      if(!values.length) return;
-      const task=new AbortController();
-      controller=task;
-      check.disabled=true;
-      status.textContent=msg('检查中…','Checking…');
-      let result;
-      try { result=await request.check(values,task.signal); }
-      catch { result=null; }
-      if(task.signal.aborted || active?.select!==select || !root.contains(select)) return;
-      if(!result) {
-        check.disabled=false;
-        status.textContent=msg('暂时无法检查，可重试。','Unable to check. Try again.');
-        return;
-      }
+    let matches;
+    const help=createMatchCheck(doc,'theorem-check',result=>{
       matches=new Set(result.matches);
-      status.textContent=result.partial ? msg('部分选项未能检查','Some choices could not be checked')
+      for(const item of items) markMatch(item.button,item.value);
+      return result.partial ? msg('部分选项未能检查','Some choices could not be checked')
         : matches.size ? msg('有 {n} 项可用','{n} applicable',{n:matches.size})
         : msg('没有直接匹配的选项','No direct matches');
-      for(const item of items) markMatch(item.button,item.value);
     });
     function markMatch(button,value) {
       if(!matches?.has(value)) return;
@@ -140,7 +147,7 @@ export function installTheoremPicker(root,{getLevel,getTheorems,getContext,getMa
     function close() {
       if(active?.select!==select) return;
       active=null;
-      controller?.abort();
+      help.destroy();
       if(dialog.open) dialog.close?.();
       dialog.remove();
       trigger.setAttribute('aria-expanded','false');
@@ -230,7 +237,10 @@ export function installTheoremPicker(root,{getLevel,getTheorems,getContext,getMa
       const key=JSON.stringify([context,next?.prefix,next?.destination,options.map(o=>[o.value,o.textContent,o.title,o.selected])]);
       if(previous===key) return;
       previous=key;
-      resetMatches(next);
+      matches=null;
+      help.update(next ? signal=>next.check(rows.filter(row=>!row.manual && row.value).map(row=>row.value),signal) : null);
+      if(next) menu.insertBefore(help.node,list);
+      else help.node.remove();
       const local=bindings(practiceContext(level,context));
       rows=options.map(o=>choice(select,o,catalog(),local,level));
       if(rows[0]?.value==='') rows.push({...rows.shift(),label:msg('清空依据','Clear fact')});

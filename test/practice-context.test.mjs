@@ -18,3 +18,8 @@ test('practice panels separate book rules from variables and live hypotheses',()
   assert.equal(rewriteOptionLabel('rw [transform]',level,rows),'映射保持乘法');
   assert.equal(rewriteOptionLabel('rw [← transform]',level,rows),'← 映射保持乘法');
 });
+
+test('implications can be picked as facts without treating ordinary functions as proofs',()=>{
+  const context=['P Q : Prop','n : Nat','pred : Nat → Prop','f : Nat → Nat','imp : P → Q','ok : P → pred n'];
+  assert.deepEqual([...hypothesisLocations(context).keys()],['imp','ok']);
+});

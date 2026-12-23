@@ -1,8 +1,12 @@
+import {parseFocusedSimp} from './focused-simp.js';
+
 // Probe the active goal using the same Lean environment as the actual brick.
 // The UI supplies its course inventory; Lean decides which rules apply.
-function probeTactic(source) {
+function probeTactic(source,level) {
   if (/[\r\n;]/u.test(source)) return null;
   if (/^(?:apply|exact|refine|rw|rewrite|nth_rewrite|nth_rw)\b/u.test(source)) return {code:source};
+  if (/^simp(?: at [\p{L}_][\p{L}\p{N}\p{M}_'₀-₉]*)?$/u.test(source) ||
+      level.blocks?.some(block=>parseFocusedSimp(block,source))) return {code:source};
   if (/^repeat rw\b/u.test(source)) return {code:source.slice(7)};
   const simp = /^simp\s+(?:only\s+)?(\[[^\n]+\])(?:\s+(at\s+[\p{L}\p{N}_'.]+))?$/u.exec(source);
   if (simp) {
@@ -28,7 +32,7 @@ export function makeApplicableRulesChecker(compile) {
       const lines = level.prelude.split('\n');
       const jobs = [];
       for (const rule of pending.slice(i, i + 8)) {
-        const probe = probeTactic(rule);
+        const probe = probeTactic(rule,level);
         if (!probe) { results.set(rule, null); continue; }
         const header = lines.length + 2;
         lines.push('', ...level.theoremHeader.replace(/^theorem brickChallenge\b/u, 'example').split('\n'));
