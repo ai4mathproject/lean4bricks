@@ -175,3 +175,76 @@ test('standard captions and changing witness types agree in the palette and the 
   assert.equal($('.step-row .witness-type').textContent,'自然数 k');
   assert.equal($('.step-row pre').textContent,'use 1');
 });
+
+test('exact keeps the selected hypothesis and both choices on the placed brick',async t=>{
+  const {root}=studio(t);
+  const {configureUI}=await import('../i18n/ui.js');
+  configureUI('zh');
+  const $=s=>root.querySelector(s);
+  const initial={target:'P',context:['P Q : Prop','h1 : Q','h2 : P']};
+  const level={id:'cite',gameId:'test',gameTitle:'Test',title:'Test',world:'Test',
+    statement:initial.target,context:initial.context,blocks:[
+      {id:'e',code:'exact {arg}',args:[],liveFacts:true},
+    ]};
+  const submissions=[];
+  mountGame(root,{siteId:'test',levels:[level],checkProof:async(_,source)=>{
+    submissions.push(source);
+    return {ok:true,diagnostics:[],goalStates:[],stepGoals:[[initial],[]]};
+  }});
+  const trigger='.theorem-trigger';
+  assert.equal($('.palette-entry '+trigger).textContent,'选择假设或定理…');
+  $('.palette-entry '+trigger).click();
+  assert.ok($('[data-value="输入 Lean 表达式…"]'));
+  $('[data-value=h2]').click();
+  assert.equal($('.palette-entry '+trigger).textContent,'h2');
+  assert.equal($('.palette-code').textContent,'exact h2');
+  $('.palette-piece').click();
+  for(let i=0;i<100&&!submissions.length;i++) await delay(10);
+  assert.deepEqual(submissions,['exact h2']);
+  assert.equal($('.step-row '+trigger).textContent,'h2');
+  assert.equal($('.step-row pre').textContent,'exact h2');
+  $('.step-row '+trigger).click();
+  assert.ok($('[data-value=h1]'));
+  assert.ok($('[data-value=h2]'));
+  assert.match($('.theorem-preview').textContent,/h2 : P/);
+  assert.equal(document.querySelector('.argument-dialog'),null);
+  $('[data-value=h1]').click();
+  assert.equal($('.step-row '+trigger).textContent,'h1');
+  assert.equal($('.step-row pre').textContent,'exact h1');
+  $('.step-row '+trigger).click();
+  $('[data-value="输入 Lean 表达式…"]').click();
+  const dialog=document.querySelector('.argument-dialog');
+  assert.ok(dialog);
+  const input=dialog.querySelector('input');
+  input.value='id h2';
+  input.dispatchEvent(new Event('input'));
+  dialog.querySelector('.argument-actions button:last-child').click();
+  assert.equal($('.step-row '+trigger).textContent,'id h2');
+  assert.equal($('.step-row pre').textContent,'exact id h2');
+});
+
+test('a restored exact row uses the facts at that step without changing the proof',async t=>{
+  const {root}=studio(t);
+  const $=s=>root.querySelector(s);
+  const initial={target:'P → P',context:['P : Prop']};
+  const next={target:'P',context:['P : Prop','givenP : P']};
+  const level={id:'restored',gameId:'test',gameTitle:'Test',title:'Test',world:'Test',
+    statement:initial.target,context:initial.context,blocks:[
+      {id:'i',code:'intro {arg}',argumentKind:'name',args:['givenP']},
+      {id:'e',code:'exact {arg}',args:[],liveFacts:true},
+    ]};
+  const source='intro givenP\nexact givenP';
+  const key='lean4bricks.test.v1';
+  localStorage.setItem(key,JSON.stringify({drafts:{restored:{source}}}));
+  const submissions=[];
+  mountGame(root,{siteId:'test',levels:[level],checkProof:async(_,body)=>{
+    submissions.push(body);
+    return {ok:true,diagnostics:[],goalStates:[],stepGoals:[[initial],[next],[]]};
+  }});
+  for(let i=0;i<100&&!submissions.length;i++) await delay(10);
+  assert.deepEqual(submissions,[source]);
+  assert.equal($('.step-row[data-proof-op=exact] .theorem-trigger').textContent,'givenP');
+  assert.equal($('.step-row select[data-theorem=exact]').value,'givenP');
+  assert.equal($('.step-row select[data-theorem=exact] option:checked').title,'P');
+  assert.equal(JSON.parse(localStorage.getItem(key)).drafts.restored.source,source);
+});

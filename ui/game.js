@@ -699,7 +699,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     return label;
   }
 
-  function argSelect(block, selected, free, onChange, label, fixedMenu, palette=false) {
+  function argSelect(block, selected, free, onChange, label, {fixedMenu,palette=false,rowState}={}) {
     const select = element('select', 'argument');
     const naming = block.argumentKind==='name';
     if(['apply {arg}','exact {arg}'].includes(block.code)) select.dataset.theorem=block.code.split(' ')[0];
@@ -717,12 +717,16 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       select.append(option);
     }
     const current = element('option');
-    const custom = element('option', '', naming ? msg('自定名称…','Other name…') : uiText('手动输入参数…'));
+    const exact=select.dataset.theorem==='exact';
+    const custom = element('option', '', naming ? msg('自定名称…','Other name…')
+      : exact ? msg('输入 Lean 表达式…','Enter a Lean expression…') : uiText('手动输入参数…'));
     custom.dataset.manual = 'true';
     select.append(current, custom);
     if (fixedMenu) custom.remove();
     const sync = () => {
-      current.textContent = naming ? selected : msg('手动输入 · {value}', 'Custom · {value}', {value:selected});
+      // A term outside the presets may have come from a local hypothesis.
+      // Keep the term visible even while Lean is rebuilding the row context.
+      current.textContent = naming || exact ? selected : msg('手动输入 · {value}', 'Custom · {value}', {value:selected});
       if (naming) select.style.setProperty('--name-width',Math.max(3,Array.from(selected).length)+'ch');
       const fallback = !!selected && !menu.some(opt => opt.value === selected) &&
         select.querySelector('[data-group-names]')?.value!==selected;
@@ -740,15 +744,17 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       onChange(value, manual);
     };
     sync();
-    if (palette && block.liveFacts) {
-      const prompt=element('option','',msg('选择依据…','Choose a fact…'));
-      prompt.value='';
-      prompt.disabled=true;
-      select.prepend(prompt);
+    if (block.liveFacts && (palette || rowState)) {
+      if (palette) {
+        const prompt=element('option','',exact ? msg('选择假设或定理…','Choose a hypothesis or theorem…') : msg('选择依据…','Choose a fact…'));
+        prompt.value='';
+        prompt.disabled=true;
+        select.prepend(prompt);
+      }
       const fixed=menu.length;
       let last;
       const refresh=()=>{
-        const context=paletteContext();
+        const context=palette ? paletteContext() : rowState().context;
         if (!context) return;
         const names=hypothesisLocations(context,level);
         const key=JSON.stringify([...names]);
@@ -764,11 +770,13 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           select.insertBefore(node,current);
           menu.push({value:name,free:true,node});
         }
-        if (dynamic.some(o=>o.value===selected) && !names.has(selected)) commit('',false);
+        // Updating a previous step's options must never rewrite the proof.
+        if (palette && dynamic.some(o=>o.value===selected) && !names.has(selected)) commit('',false);
         else sync();
-        if (!selected) select.value='';
+        if (palette && !selected) select.value='';
       };
-      refreshMatches.push(refresh);
+      if (palette) refreshMatches.push(refresh);
+      else rowMatches.push({refresh,destroy:()=>{}});
       refresh();
     }
     let usedNames;
@@ -1001,7 +1009,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           payload.free = manual;
           matched = null;
           update();
-        }, fieldLabel, filtered ? args : undefined, true);
+        }, fieldLabel, {fixedMenu:filtered ? args : undefined,palette:true});
         if (naming) {
           const row = element('div','name-piece');
           row.append(trigger,field);
@@ -1188,7 +1196,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         editSteps(changed);
       }, def.argumentKind==='name'
         ? msg('第 {n} 步的变量名或假设名','Variable or hypothesis name for step {n}',{n:i+1})
-        : msg('第 {n} 步的参数', 'Argument for step {n}', {n:i+1}), undefined);
+        : msg('第 {n} 步的参数', 'Argument for step {n}', {n:i+1}), {rowState});
       if(def.code==='use {arg}') {
         title.append(witnessSelect(field,def,rowState));
       } else title.append(field);
