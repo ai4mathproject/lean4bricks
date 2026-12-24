@@ -45,6 +45,8 @@ test('witness captions follow the requested type and keep predicates out of the 
   assert.equal(witnessField('∃ s, P s',{witnessType:({name})=>name==='s'?'Int':'Nat'}).caption,'整数 s');
   assert.equal(witnessField('∃ z, P z').caption,'元素 z');
   assert.equal(witnessCaption('Rat','b'),'有理数 b');
+  assert.equal(witnessCaption('RingElement','x'),'环元素 x');
+  assert.equal(witnessCaption('ModuleElement','v'),'模元素 v');
   assert.equal(witnessCaption('Polynomial','q'),'多项式 q');
   assert.equal(witnessCaption('FieldElement','z'),'域元素 z');
   configureUI('en');
