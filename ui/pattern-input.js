@@ -21,6 +21,19 @@ export function readPattern(op,arg) {
   return {source,kind:tuple?'tuple':'or',names};
 }
 
+// Course walkthroughs and palette inputs must agree even after the learner
+// has named a different hypothesis with the suggested identifier.
+export function freshPatternNames(suggestions,used) {
+  const taken=new Set(used.keys());
+  return suggestions.map(base=>{
+    let next=base;
+    const [,stem,digits]=/^(.*?)([0-9]*)$/u.exec(base);
+    for(let n=BigInt(digits||0)+1n;taken.has(next);n++)next=stem+n;
+    taken.add(next);
+    return next;
+  });
+}
+
 export function patternStep(block,option,fields,used=new Map()) {
   if(!option || !option.source.trim() || /[\r\n;]/u.test(option.source)) return null;
   const names=fields.map(x=>x.trim());
@@ -74,15 +87,11 @@ export function createPatternInput(doc,{block,level,initial,onPreview,onCommit})
   function render(preserve) {
     const choice=option();
     typed.hidden=select.value!==':custom';
-    const taken=new Set(used.keys());
-    fields=(choice?.names??[]).map((suggestion,i)=>{
+    fields=freshPatternNames(choice?.names??[],used).map((suggestion,i)=>{
       const input=el('input','pattern-name');
       input.autocomplete='off';input.spellcheck=false;
       input.setAttribute('aria-label',msg('新名字 {n}','New name {n}',{n:i+1}));
-      let fresh=suggestion;
-      for(let j=1;taken.has(fresh);j++) fresh=suggestion+j;
-      taken.add(fresh);
-      input.value=preserve?.[i]??fresh;
+      input.value=preserve?.[i]??suggestion;
       input.addEventListener('input',preview);
       return input;
     });

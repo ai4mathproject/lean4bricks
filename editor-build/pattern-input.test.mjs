@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import {createPatternInput,patternStep,readPattern} from '../ui/pattern-input.js';
+import {createPatternInput,patternStep,readPattern,freshPatternNames} from '../ui/pattern-input.js';
 import {blocksFromSource} from '../ui/model.js';
 
 const blockFor=op=>({id:op,code:op+' {arg}',args:[],argumentKind:'pattern'});
@@ -54,4 +54,11 @@ test('the palette drops a missing fact and a saved row is only changed on confir
   assert.equal(saved,undefined);
   row.node.querySelector('button').click();
   assert.equal(saved.text,'obtain ⟨j, hx⟩ := myFact');
+});
+
+test('courses and the palette share collision-free suggestions, including numbered hypotheses',()=>{
+  const existing=new Map([['x','Nat'],['h1','P'],['h3','R']]);
+  assert.deepEqual(freshPatternNames(['x','h1','h2','x1'],existing),['x1','h2','h4','x2']);
+  assert.deepEqual(freshPatternNames(['n','h','h1'],new Map()),['n','h','h1']);
+  assert.equal(existing.size,3);
 });
