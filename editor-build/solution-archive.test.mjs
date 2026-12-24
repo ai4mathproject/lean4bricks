@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {JSDOM} from 'jsdom';
+import {createSolutionBook} from '../ui/solution-book.js';
+
+test('only the learner’s own archived attempts are visible before passing a revised lesson',t=>{
+  const {window}=new JSDOM('<div></div>');
+  t.after(()=>window.close());
+  const root=window.document.querySelector('div');
+  const display=createSolutionBook(root,()=>assert.fail());
+  const plain={solutions:[{title:{en:'Answer'},note:{en:'Solution'},proof:'secret'}]};
+  const archived={...plain,archivedProofs:['intro x\n-- <b>old</b>','apply h']};
+  display(plain,{},'en',false);
+  assert.equal(root.hidden,true);
+  display(archived,{},'en',false);
+  assert.equal(root.hidden,false);
+  assert.equal(root.querySelector('button').hidden,true);
+  assert.equal(root.querySelector('b'),null);
+  assert.doesNotMatch(root.textContent,/secret/);
+  assert.deepEqual([...root.querySelectorAll('pre')].map(node=>node.textContent),archived.archivedProofs);
+  const archive=root.querySelector('details:not([hidden])');
+  archive.open=true;
+  display(archived,{passed:true},'en',true);
+  assert.equal(archive.open,true);
+  assert.match(root.textContent,/secret/);
+  assert.equal(root.querySelector('button').hidden,false);
+  display(plain,{},'en',false);
+  assert.equal(root.hidden,true);
+  assert.equal(archive.open,false);
+  assert.equal(root.querySelector('pre'),null);
+});

@@ -21,7 +21,12 @@ export function createSolutionBook(host, startAttempt) {
   const again = el('button', msg('另试一解', 'Try another proof'));
   again.type = 'button';
   again.addEventListener('click', startAttempt);
-  host.append(list, again);
+  // A course may retain the learner's own text when a new statement needs
+  // a clean editor. Archived attempts never become executable proof steps.
+  const archive=el('details');
+  archive.hidden=true;
+  host.append(list, again, archive);
+  let archiveLevel;
   let lastLevel, lastAttempts;
   function code(source) {
     const node = el('pre');
@@ -31,8 +36,21 @@ export function createSolutionBook(host, startAttempt) {
   }
   return (level, draft, locale, canStart) => {
     const unlocked = !!(draft.passed && !draft.story && level.solutions?.length);
-    host.hidden = !unlocked;
-    again.hidden = !canStart;
+    if (level !== archiveLevel) {
+      archiveLevel=level;
+      archive.open=false;
+      const attempts=level.archivedProofs;
+      archive.hidden=!attempts?.length;
+      archive.replaceChildren();
+      if (!archive.hidden) {
+        archive.append(el('summary',msg('改版前的证明记录','My earlier attempts')),
+          el('p',msg('下方是本机保留的旧版草稿。新版题目的条件或步骤有调整，可以对照查看。','Your earlier drafts are kept on this device for reference. The premises or steps have changed.')));
+        for (const source of attempts) archive.append(code(source));
+      }
+    }
+    host.hidden = !unlocked && archive.hidden;
+    list.hidden = !unlocked;
+    again.hidden = !unlocked || !canStart;
     if (level !== lastLevel) list.open = false;
     if (!unlocked) {
       body.replaceChildren();
