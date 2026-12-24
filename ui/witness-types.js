@@ -16,6 +16,7 @@ const types={
   Nat:['自然数','Natural number'], Int:['整数','Integer'], Rat:['有理数','Rational number'],
   Real:['实数','Real number'], Complex:['复数','Complex number'],
   Prod:['数对','Pair'], FieldElement:['域元素','Field element'], Polynomial:['多项式','Polynomial'],
+  Triple:['三元组','Triple'],
   RingElement:['环元素','Ring element'], ModuleElement:['模元素','Module element'],
   Element:['元素','Element'],
 };
