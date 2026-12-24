@@ -114,11 +114,11 @@ export function createHaveEditor(doc,{block,initial,onPreview,onCommit,level,pro
   }
   quick.append(line(msg('依据','Fact'),basis),args);
   function showQuick() {
-    const facts=hypothesisLocations(latest,{propositionHeads:level?.propositionHeads});
+    const facts=hypothesisLocations(latest,level);
     // A course may also offer proved book results. They are sources for
     // have, not local assumptions until the student binds one.
     for (const key of block.bookFacts ?? []) {
-      if (locals.has(key)) continue;
+      if (facts.has(key)) continue;
       const type=typeEnvironment(level,latest).get(key);
       if (type) facts.set(key,type);
     }

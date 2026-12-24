@@ -16,6 +16,23 @@ export function parseSignature(term,type) {
   while (rest) {
     if (rest.startsWith('∀ ')) {
       rest = rest.slice(2).trimStart();
+      // A textbook declaration can contain an unparenthesized typed
+      // binder even in the codomain of a function (P → ∀ x : R, Q x).
+      if (!close[rest[0]]) {
+        const bare=/^([\p{L}\p{M}\p{N}_'₀-₉ ]+?)\s*:\s*/u.exec(rest);
+        if (!bare) return {...base,conclusion:rest,parsed:false};
+        const names=bare[1].trim().split(/\s+/u);
+        let i=bare[0].length;
+        while(i<rest.length && rest[i]!==',') {
+          i=close[rest[i]]?groupEnd(rest,i):i+1;
+          if(i<0) return {...base,conclusion:rest,parsed:false};
+        }
+        const domain=rest.slice(bare[0].length,i).trim();
+        if(!domain || i===rest.length || names.some(n=>!id.test(n))) return {...base,conclusion:rest,parsed:false};
+        parameters.push(...names.map(name=>({name,type:domain,implicit:false,anonymous:name==='_'})));
+        rest=rest.slice(i+1).trimStart();
+        continue;
+      }
       while (rest[0] !== ',') {
         if (!close[rest[0]]) return {...base,conclusion:rest,parsed:false};
         const end = groupEnd(rest,0);
