@@ -1,3 +1,4 @@
+import {createPatternInput,readPattern} from './pattern-input.js';
 import {trackWitnessType} from './witness-types.js';
 import {brickLabel,brickOperand} from './tactic-labels.js';
 import {createMatchCheck,installTheoremPicker} from './theorem-picker.js';
@@ -946,7 +947,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       const paintButton = () => {
         const step = selectedStep();
         code.hidden = have && !step;
-        const emptyLabel=witness || item.argumentKind==='interval' || have || bulkIntro || picker || (rewriting && mode!=='auto');
+        const emptyLabel=witness || item.argumentKind==='pattern' || item.argumentKind==='interval' || have || bulkIntro || picker || (rewriting && mode!=='auto');
         code.textContent=step?.text ?? (emptyLabel ? entry.dataset.proofOp : uiText('先填写参数'));
         inlineCode.textContent = code.textContent;
         setAvailable(!!step);
@@ -974,6 +975,18 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           const target=liveOutcome?.goalStates?.[0]?.target ?? (!draft.source.trim() ? level.initialGoals?.[0]?.target ?? level.statement : null);
           entry.hidden=!field.update(target);
         };
+        refreshMatches.push(refresh);
+        refresh();
+      } else if (item.argumentKind==='pattern') {
+        const field=createPatternInput(root.ownerDocument,{block:item,level,onPreview:step=>{
+          payload.argument=step?.argument ?? '';
+          payload.free=!!step;
+          update();
+        }});
+        const row=element('div','name-piece pattern-piece');
+        row.append(trigger,field.node);
+        entry.append(row);
+        const refresh=()=>field.update(paletteState());
         refreshMatches.push(refresh);
         refresh();
       } else if (have) {
@@ -1189,6 +1202,16 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         stackCanvas.children[i]?.querySelector('.witness-fields input')?.focus({preventScroll:true});
       }});
       const refresh=()=>field.update(liveOutcome?.stepGoals?.[i]?.[0]?.target);
+      title.append(field.node);
+      rowMatches.push({refresh,destroy:()=>{}});
+      refresh();
+    } else if (def?.argumentKind==='pattern' && readPattern(step.text.split(' ')[0],step.argument)) {
+      const field=createPatternInput(root.ownerDocument,{block:def,level,initial:step,onCommit:next=>{
+        const changed=draft.steps.slice();
+        changed[i]=next;
+        editSteps(changed);
+      }});
+      const refresh=()=>field.update(rowState());
       title.append(field.node);
       rowMatches.push({refresh,destroy:()=>{}});
       refresh();

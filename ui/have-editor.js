@@ -157,7 +157,7 @@ export function createHaveEditor(doc,{block,initial,onPreview,onCommit,level,pro
         const types=parameterTypes(slots,tree.args);
         fields.forEach((field,i)=>{
           const type=types[i]?.type || '';
-          field.placeholder=type==='R'?msg('数对 (a,b)','Pair (a,b)'):type;
+          field.placeholder=block.pairInput && type==='R'?msg('数对 (a,b)','Pair (a,b)'):type;
           field.title=type;
         });
       }

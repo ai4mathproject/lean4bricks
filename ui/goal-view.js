@@ -156,7 +156,7 @@ export function renderGoalStage(root, level, result, selected = 0, focus) {
   const branches = find('[data-branch]');
   const guide = level.courseLocale === 'zh' && level.guide;
   const options = states.map((state, i) => {
-    const text = guide && guide.describe(state.target,state.context.join('\n'))?.label;
+    const text = guide && guide.describe(state.target,state.context.join('\n'),state.name)?.label;
     if (text && level.initialGoals) return text;
     return text ? (i+1)+' · '+text : branchName(state.name,i);
   });
@@ -193,7 +193,7 @@ export function renderGoalStage(root, level, result, selected = 0, focus) {
   // A cleared practice stack should not fall back to the original problem.
   const complete = level.guidedPractice && result?.ok && !active && !cursor && result.completion!=='story';
   const noOpenGoal = complete || prefixClosed || cursorClosed || noCursor || cursorPending;
-  const note = guide && !noOpenGoal && guide.describe(current.target,current.context);
+  const note = guide && !noOpenGoal && guide.describe(current.target,current.context,active?.name);
   const facts = find('[data-facts]');
   const paired = guide && !noOpenGoal;
   facts.hidden = !paired || !visibleContext.length;

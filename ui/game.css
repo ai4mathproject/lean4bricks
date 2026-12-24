@@ -508,3 +508,22 @@ body { margin:0; }
 .brick-game .witness-type { flex:none; }
 .brick-game .witness-fields label:has(input) { flex-wrap:wrap; }
 .brick-game .witness-fields label input { flex:1 1 5rem; }
+
+/* Editable names for cases, conjunctions and existential hypotheses. */
+.brick-game .pattern-piece { width:100%; gap:.35rem; flex-wrap:wrap; }
+.brick-game .pattern-input { min-width:0; flex:1 1 10rem; display:grid; gap:.32rem; font-size:.84rem; }
+.brick-game .pattern-input :is(label,.pattern-names) { display:flex; flex-wrap:wrap; align-items:center; gap:.32rem; min-width:0; }
+.brick-game .pattern-input :is(select,input) {
+  min-width:0; max-width:100%; padding:.33rem .4rem; background:var(--panel); color:var(--ink);
+  border:1px solid var(--block-lip); border-radius:.4rem; font:.86rem ui-monospace,monospace;
+}
+.brick-game .pattern-input :is(select,.pattern-test) { flex:1 1 6rem; text-overflow:ellipsis; }
+.brick-game .pattern-input .pattern-name { width:4.2em; flex:1 1 4.2em; }
+.brick-game .pattern-input .pattern-error { color:var(--failure); }
+.brick-game .pattern-input [hidden] { display:none; }
+.brick-game .pattern-input button { justify-self:end; }
+.brick-game .palette-entry:has(.pattern-input) { grid-column:1/-1; }
+.brick-game .step-block:has(.pattern-input) { width:100%; }
+@media (pointer:coarse) {
+  .brick-game .pattern-input :is(select,input,button) { min-height:44px; font-size:1rem; }
+}

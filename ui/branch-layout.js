@@ -62,7 +62,7 @@ function heading(doc, path, level) {
   title.setAttribute('role','heading');
   title.setAttribute('aria-level',String(Math.min(6, path.depth + 2)));
   const name = doc.createElement('strong');
-  const note = level.courseLocale === 'zh' && level.guide?.describe(path.target,path.context);
+  const note = level.courseLocale === 'zh' && level.guide?.describe(path.target,path.context,path.name);
   name.textContent = note && level.initialGoals ? note.label :
     note ? '子目标 '+(path.index+1) : branchName(path.name, path.index);
   const goal = doc.createElement('code');
