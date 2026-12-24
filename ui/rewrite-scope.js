@@ -46,7 +46,10 @@ function relation(type) {
 export function practiceContext(level,context=[]) {
   if (!level?.referenceBindings) return context;
   const setup=new Set(level.referenceBindings);
-  return context.filter(row=>{
+  // Lean wraps long binder types after the colon. Filter complete
+  // declarations, not physical lines that might leak parts of a theorem.
+  const declarations=context.join('\n').replace(/\n[ \t]+/gu,' ').split('\n').filter(Boolean);
+  return declarations.filter(row=>{
     const name=row.split(/\s+:\s+/u,1)[0].trim();
     return !setup.has(name) && !/^inst✝/u.test(name);
   });
@@ -61,7 +64,7 @@ function locationsFor(local,heads=[]) {
     // returning data (such as Nat → Nat) must not become destinations.
     const conclusion=type.split(/\s*→\s*/u).at(-1);
     const head=conclusion.split(/\s+/u)[0];
-    if (props.has(conclusion) || predicates.has(head) || heads.includes(head) || /[=↔∧∨≠≤≥<>∣∈¬∀∃]|^(?:True|False)$/u.test(type)) {
+    if (props.has(conclusion) || predicates.has(head) || heads.includes(head) || /[=↔∧∨≠≤≥<>∣∈∉⊆⊊¬∀∃]|^(?:True|False)$/u.test(type)) {
       locations.set(name,type);
     }
   }

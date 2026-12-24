@@ -23,3 +23,11 @@ test('implications can be picked as facts without treating ordinary functions as
   const context=['P Q : Prop','n : Nat','pred : Nat → Prop','f : Nat → Nat','imp : P → Q','ok : P → pred n'];
   assert.deepEqual([...hypothesisLocations(context).keys()],['imp','ok']);
 });
+
+test('wrapped book assumptions stay in the reference and a wrapped local fact is still selectable',()=>{
+  const reference={referenceBindings:['iso']};
+  const rows=['I J : Ideal R','iso :','  ∀ (g : P),','    RingHom ev → IsField g','hj : I ⊊ J','h :','  a ∉ I'];
+  assert.deepEqual(practiceContext(reference,rows),['I J : Ideal R','hj : I ⊊ J','h : a ∉ I']);
+  assert.deepEqual([...hypothesisLocations(rows,reference).keys()],['hj','h']);
+  assert.deepEqual(practiceContext(reference,[]),[]);
+});
