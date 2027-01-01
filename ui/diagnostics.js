@@ -76,7 +76,7 @@ export function diagnosticItems(result) {
 
 const rendered = new WeakMap();
 
-export function renderDiagnostics(host, result, {mode = 'code', stepForLine, onLocate} = {}) {
+export function renderDiagnostics(host, result, {mode = 'code', stepForLine, onLocate, expandLean=false} = {}) {
   const cached = rendered.get(host);
   // A branch change or a hint can repaint the stage while the reader has the
   // compiler output open. Preserve native disclosure and keyboard focus.
@@ -129,6 +129,7 @@ export function renderDiagnostics(host, result, {mode = 'code', stepForLine, onL
     }
     if (item.raw && item.raw !== item.title) {
       const raw = node('details', 'diagnostic-raw');
+      raw.open=expandLean && !item.system;
       raw.append(node('summary', '', item.system ? msg("技术详情", "Technical details") : msg("Lean 原文", "Original Lean message")), node('pre', '', item.raw));
       el.append(raw);
     }

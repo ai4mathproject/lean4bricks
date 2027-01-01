@@ -2,7 +2,7 @@
 // enclosing tactic becomes a proof step, so incomplete slots never reach Lean.
 import {close,groupEnd,words} from './lean-words.js';
 
-const ident=/^[\p{L}_][\p{L}\p{M}\p{N}_'₀-₉]*(?:\.[\p{L}_][\p{L}\p{M}\p{N}_'₀-₉]*)*$/u;
+const ident=/^[\p{L}_][\p{L}\p{M}\p{N}_'₀-₉]*(?:\.(?:[\p{L}_][\p{L}\p{M}\p{N}_'₀-₉]*|[1-9]\d*))*$/u;
 const grouped=s=>!!close[s[0]] && groupEnd(s,0)===s.length;
 const atom=s=>ident.test(s) || /^\d+$/u.test(s) || grouped(s);
 

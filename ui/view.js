@@ -49,6 +49,8 @@ export function shell(root) {
           <div class="concept-start" data-concepts hidden></div>
           <p data-intro></p>
           <div data-lesson-reading></div>
+          <details data-lean-declaration hidden><summary>${msg('Lean 声明','Lean declaration')}</summary><pre dir="ltr"></pre></details>
+          <details data-review hidden><summary>${msg('回顾相关关卡','Review earlier levels')}</summary><div></div></details>
           <div class="runtime-prep" data-runtime-prep hidden><strong data-prep-title role="status"></strong>
             <progress data-prep-bar aria-label="${msg('Lean 准备进度','Lean preparation progress')}"></progress>
             <span data-prep-detail></span></div></div>
@@ -95,6 +97,7 @@ export function shell(root) {
           <div class="panel-title"><span class="panel-icon icon-goal" aria-hidden="true">⊢</span><h2>证明状态</h2>
             <div class="stage-actions"><button type="button" class="help" data-help>获取提示</button><button type="button" class="next" data-next hidden>下一关 →</button></div></div>
           <div class="stage-contents" tabindex="0" role="region" aria-label="目标与条件"><label class="branch-select" data-branch-wrap hidden>目标<select data-branch></select></label>
+          <button type="button" data-resume-goal hidden>${msg('仅预览，点此回到当前目标继续','Preview only. Return to the active goal to continue.')}</button>
           <div class="goal-box"><div class="goal-facts" data-facts hidden></div><div class="goal-heading"><h3 data-goal-label>本关要证明</h3><span class="goal-count" data-goal-count hidden></span></div>
 
             <div class="goal-formula"><span aria-hidden="true" data-turnstile>⊢</span><pre data-goals></pre><span class="proof-meaning" data-goal-meaning hidden></span></div>
@@ -102,6 +105,11 @@ export function shell(root) {
           <details class="context-box" data-context-wrap open><summary data-context-label>当前变量与假设</summary><ul class="context-list" data-context></ul></details>
           <div class="feedback" data-feedback data-state="idle" role="status"><span class="story-seal" aria-hidden="true">★</span><strong data-feedback-title></strong><div data-diagnostics></div>
             <button type="button" data-retry hidden>重试检查</button><button type="button" data-cancel-check hidden>停止检查</button></div>
+          <details data-proof-output hidden>
+            <summary>${msg('Lean 项与公理依赖','Lean term and axiom dependencies')}</summary>
+            <code>#print brickChallenge</code><pre data-lean-term dir="ltr"></pre>
+            <code>#print axioms brickChallenge</code><pre data-lean-axioms dir="ltr"></pre>
+          </details>
           <div class="solution-book" data-solutions hidden></div>
           <div data-hint="stage"></div>
           </div>

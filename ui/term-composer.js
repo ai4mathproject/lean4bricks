@@ -209,7 +209,10 @@ export function createTermComposer(doc,{initial,pairInput,onEdit,level,mode='hav
       } else insert(slot,structuredClone(drag.part));
     });
   }
-  const labels={
+  const lean=level?.showTacticNames==='lean';
+  const labels=lean ? {
+    ref:msg('标识符','Identifier'),app:msg('函数应用','Application'),value:msg('Lean 项','Lean term')
+  } : {
     ref:msg('依据','Fact'),app:msg('代入','Apply'),value:msg('值','Value')
   };
   for (const [kind,make] of [['ref',ref],['app',application],['value',value]]) {
@@ -222,9 +225,9 @@ export function createTermComposer(doc,{initial,pairInput,onEdit,level,mode='hav
   node.append(tray,instruction,surface,status);
   function sourceField(part,slot) {
     const select=el('select','have-source');
-    select.setAttribute('aria-label',msg('选择依据','Select a fact'));
+    select.setAttribute('aria-label',lean?msg('选择标识符','Select an identifier'):msg('选择依据','Select a fact'));
     const option=(key,title)=>{
-      const opt=el('option','',key||msg('选择依据','Choose fact'));
+      const opt=el('option','',key||(lean?msg('选择标识符','Select an identifier'):msg('选择依据','Choose fact')));
       opt.value=key;opt.title=title;
       return opt;
     };
@@ -264,7 +267,7 @@ export function createTermComposer(doc,{initial,pairInput,onEdit,level,mode='hav
       const hole=button(label,()=>choose(slot),msg('选中插槽：{name}','Select socket: {name}',{name:label}));
       hole.className='term-hole';
       host.append(hole);
-      if (level?.tactics?.length && names.size) {
+      if ((level?.tactics?.length || level?.learnerSupport) && names.size) {
         // Keep the drop target and expose the same choices directly on empty sockets.
         const part=ref();
         host.append(sourceField(part,slot));
@@ -328,7 +331,7 @@ export function createTermComposer(doc,{initial,pairInput,onEdit,level,mode='hav
     slots.length=0;
     const prompt=mode==='witness'?msg('放入元素','Insert a witness') :
       mode==='rw'?msg('放入等式','Insert an equality') :
-      mode==='apply'?msg('放入定理','Insert a rule') : msg('放入结论','Insert expression');
+      lean?msg('构造 Lean 项','Build a Lean term'):mode==='apply'?msg('放入定理','Insert a rule') : msg('放入结论','Insert expression');
     surface.replaceChildren(render(root,'term',prompt));
     const slot=inserted && slots.find(s=>get(s)===inserted);
     const hole=slots.find(s=>!get(s));

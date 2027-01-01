@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {slotParams} from '../ui/term-types.js';
+import {slotParams,menuParams} from '../ui/term-types.js';
 import {parseSignature} from '../ui/lean-signature.js';
 test('a proof followed by a typed bare forall supplies two independent argument fields',()=>{
   const type='∀ {J : Ideal R} {a : R}, a ∈ J → ∀ b : R, a * b ∈ J';
@@ -12,4 +12,10 @@ test('a proof followed by a typed bare forall supplies two independent argument 
   assert.deepEqual(decl.parameters.map(p=>p.name),['a','b','c']);
   assert.equal(decl.conclusion,'a c = b c');
   assert.equal(parseSignature('broken','∀ f : Nat → Nat').parsed,false);
+});
+
+test('negation accepts evidence for the negated proposition',()=>{
+  assert.deepEqual(menuParams('np','¬P').map(p=>p.type),['P']);
+  assert.deepEqual(menuParams('nnp','¬¬P').map(p=>p.type),['¬P']);
+  assert.deepEqual(menuParams('disjunction','¬P ∨ Q'),[]);
 });

@@ -33,7 +33,15 @@ export function proofDocument(level, body, steps) {
     + '\n    done\n  } "brick done"' + anchors + '\n#print axioms brickChallenge\n';
   const firstBodyLine = prefix.split('\n').length;
   const lastBodyLine = firstBodyLine + lines.length - 1;
-  return {source, firstBodyLine, lastBodyLine, witnessLine:source.split('\n').length - 1,
+  const witnessLine = source.split('\n').length - 1;
+  // The Init-only worker cannot run arbitrary Lean metaprograms. On lessons
+  // that ask for a derivation, inspect Lean's fully qualified proof term.
+  const inspect = level.disabledTheorems?.length || level.showProofTerm
+    ? (level.disabledTheorems?.length ? 'set_option pp.raw true in\n' : '') +
+      'set_option pp.fullNames true in\nset_option pp.proofs true in\n#print brickChallenge\n'
+    : '';
+  return {source:source+inspect, firstBodyLine, lastBodyLine, witnessLine,
+    termLine:inspect ? witnessLine + inspect.split('\n').length - 1 : null,
     firstTraceLine:trace ? lastBodyLine + 3 : null, stepLines:trace?.startLines};
 }
 
@@ -99,6 +107,21 @@ function practiceError(level, body) {
   ]};
 }
 
+// Reject using the theorem under study as the solution, including aliases
+// such as h.symm. A reverse rewrite generates Eq.symm internally. The
+// learner did not cite the theorem in that case, so allow this derivation.
+function disabledDependency(level, printed, body) {
+  const constants=new Set(printed.match(/[\p{L}_][\p{L}\p{M}\p{N}_']*(?:\.[\p{L}_][\p{L}\p{M}\p{N}_']*)*/gu));
+  for (const name of level.disabledTheorems) {
+    if (!constants.has(name)) continue;
+    if (name==='Eq.symm') {
+      const commands=body.replace(/\/-[\s\S]*?-\/|--[^\n]*/gu,' ');
+      if (!/(?:^|[^\p{L}\p{M}\p{N}_'])symm(?![\p{L}\p{M}\p{N}_'])/u.test(commands)) continue;
+    }
+    return name;
+  }
+}
+
 export function makeProofChecker(compile) {
   // Only open, kernel-backed intermediate states are replayed. A full Run
   // always elaborates the entire theorem and checks its own axiom report.
@@ -129,6 +152,8 @@ export function makeProofChecker(compile) {
     const evidence = /['‘](?:[\w.]+\.)?brickChallenge['’] (?:does not depend on any axioms|depends on axioms:\s*\[[^\]]*\])/;
     const witness = messages.find(d =>
       d.line === doc.witnessLine && d.severity === 'info' && evidence.test(d.message));
+    const printed = doc.termLine && messages.find(d=>d.line===doc.termLine &&
+      d.severity==='info' && d.message.includes('brickChallenge'));
     const errors = messages.filter(d => d.severity === 'error');
     const axioms = witness?.message.match(/depends on axioms:\s*\[([^\]]*)\]/)?.[1]
       .split(',').map(name => name.trim()) || [];
@@ -143,7 +168,7 @@ export function makeProofChecker(compile) {
     const editorColumn = (line, column) => 1 + Array.from(playerLines[line - 1] || '')
       .slice(0, Math.max(0, column - 4)).join('').length;
     const diagnostics = messages.filter(d => {
-      if (d === witness) return false;
+      if (d === witness || d === printed) return false;
       if (boundaries && d.severity === 'info' &&
           d.line >= doc.firstTraceLine && d.line < doc.firstTraceLine + boundaries.length) return false;
       if (isOpen(d)) {
@@ -179,10 +204,17 @@ export function makeProofChecker(compile) {
        (extraAxioms[0].startsWith('_private.') && extraAxioms[0].endsWith('.' + level.storyAxiom)));
     // Check transitive dependencies, including indirect use through a lemma.
     const usesChoice = level.withoutChoice && axioms.some(a=>a==='Classical.choice' || a==='choice');
-    const ok = Boolean(!usesChoice && result.ok && witness && !placeholder && (!extraAxioms.length || story) && !errors.length);
+    const blocked = level.disabledTheorems?.length && printed && !placeholder && result.ok && !errors.length
+      ? disabledDependency(level,printed.message,body) : null;
+    const missingTerm = doc.termLine && !printed;
+    const ok = Boolean(!blocked && !missingTerm && !usesChoice && result.ok && witness && !placeholder && (!extraAxioms.length || story) && !errors.length);
     const completion = ok ? (story ? 'story' : 'proof') : null;
     let message;
     if (placeholder) message = msg("证明中还有占位符，请补全相应的步骤。", "The proof contains a placeholder. Complete the missing steps.");
+    else if (blocked) message = msg(
+      '这一步引用了本关要推导的定理 {name}。请从已有条件出发，再试一种证明。回到后面的关卡就能使用这条定理。',
+      'This proof invokes {name}, the very theorem to derive here. Start from the given assumptions instead. You can use the theorem in later exercises.', {name:blocked});
+    else if (missingTerm && result.ok) message=msg('未能核对证明所用的定理，请重试。','Could not verify the proof dependencies. Try again.');
     else if (usesChoice && !errors.length) message = msg(
       '这份证明依赖经典选择公理。本关请只用题目给出的假设完成推理。',
       'This proof relies on classical choice. For this exercise use the given assumptions instead.');
@@ -192,6 +224,11 @@ export function makeProofChecker(compile) {
     else if (!errors.length && extraAxioms.length) message = msg("证明使用了本课程以外的公理：{axioms}", "This proof uses axioms outside the course: {axioms}", {axioms:extraAxioms.join(', ')});
     else if (!witness && result.ok) message = msg("Lean 未能确认本关的证明结果。", "Lean did not return a verification result for this level’s theorem.");
     const response = { ok, completion, incomplete, beforeError, placeholder, goals: goalStates.map(goal => goal.target), goalStates, diagnostics, message };
+    if (blocked) response.blockedTheorem=blocked;
+    if (ok && printed && level.showProofTerm) {
+      response.leanTerm=printed.message;
+      response.axiomReport=witness.message;
+    }
     if (boundaries && witness && !placeholder && (!extraAxioms.length || story)) {
       const through = ok || incomplete ? steps.length : errorStep;
       const stepGoals = boundaries.map((goals, i) =>

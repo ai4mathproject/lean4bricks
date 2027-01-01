@@ -641,3 +641,16 @@ test('apply keeps Lean syntax and distinct operand selections after keyboard nav
   pick('hq').click();
   assert.equal(apply(),'apply g hq');
 });
+
+test('a two-input rule can be partially applied without opening the code editor',async t=>{
+  const {$,pick,trigger,code,panels}=await cascade(t);
+  trigger.click();
+  pick('pair').nextElementSibling.click();
+  assert.equal($('.term-partial'),null);
+  pick('hp').click();
+  assert.equal(code(),'exact');
+  assert.ok($('.term-partial').textContent.includes('pair hp'));
+  $('.term-partial').click();
+  assert.equal(panels().length,0);
+  assert.equal(code(),'exact pair hp');
+});

@@ -78,6 +78,10 @@ export function studyHints(level, source, result, branch, language, applies = ap
     const edited=authored.filter(h=>!level.isLegacyHint(h));
     if(edited.length) return edited;
   }
+  if (level.learnerSupport?.hints && source.trim()) {
+    const help=level.learnerSupport.hints({level,source,result,branch,language});
+    if (help) return help;
+  }
   if (level.guidedPractice) return practiceHints(level,source,result,branch,language,authored);
   if (!level.studyQuestion) return authored;
   if (result?.ok || result?.failed || result?.stopped) return [];

@@ -1,5 +1,5 @@
 import {anonymousHeader} from './theorem-binders.js';
-import {localTerms} from './tactic-toolbox.js';
+import {anonymousCount,localTerms} from './tactic-toolbox.js';
 import {createPatternInput,readPattern} from './pattern-input.js';
 import {trackWitnessType} from './witness-types.js';
 import {brickLabel,brickOperand} from './tactic-labels.js';
@@ -23,7 +23,7 @@ import { createAutoCheck } from './auto-check.js';
 import { createPreparationNotice } from './preparation-notice.js';
 import { setupLineEditor } from './line-editor.js';
 import { setupWholeEditor } from './whole-editor.js';
-import { buildCatalog, courseId, resumeIndex } from './catalog.js';
+import { buildCatalog, courseId, resumeIndex, levelURL } from './catalog.js';
 import { showWorldMap } from './world-map.js';
 import { arrangeStudio, revealStep, setupToolTabs } from './layout.js';
 import { canonicalRewritePreset, isRewriteBlock, occurrenceOf, rewriteProbeRule, rewriteMenu } from './rewrite-direction.js';
@@ -161,7 +161,12 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     if (name === 'tactics') for (const refresh of refreshMatches) refresh();
   });
 
+  function previewingBranch() {
+    return selectedBranch>0 && draft.mode==='blocks';
+  }
+
   function applicationState() {
+    if (previewingBranch()) return 'waiting';
     if (!draft.source.trim()) return 'ready';
     if (!liveOutcome) return 'waiting';
     if (liveOutcome.ok) return 'closed';
@@ -231,6 +236,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     draft.source = '';
     codeEditGroup = false;
     changed();
+    resetLearnerPalette();
     if (draft.mode === 'code') wholeEditor.focus();
     else if (draft.mode === 'lines') lineEditor.focusLine(1);
     else $('.workspace-area').focus();
@@ -402,9 +408,22 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     draft.source = previous.source;
     codeEditGroup = false;
     changed();
+    resetLearnerPalette();
+  }
+
+  function resetLearnerPalette() {
+    // Undo can remove the binder of a previously composed argument. Never
+    // leave a free term from the abandoned state armed for the next click.
+    if (level.learnerSupport && draft.mode==='blocks') {
+      paletteValues.clear();
+      renderPalette();
+      renderStage();
+    }
   }
 
   function canAddBrick() {
+    if (previewingBranch()) return false;
+    if (level.learnerSupport && liveOutcome && !liveOutcome.incomplete && !liveOutcome.ok) return false;
     // The next block needs the result for the whole draft. A cursor or replay
     // can be looking at an earlier goal even after the proof has finished.
     if (liveOutcome?.ok || (!liveOutcome?.incomplete && liveOutcome?.stepGoals?.some(goals => goals?.length === 0))) return false;
@@ -600,6 +619,36 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       : mixed ? msg('部分内容为英文', 'Some text is in English') : '';
     $('[data-title]').lang = fallback.includes('title') ? 'en' : level.courseLocale || activeLocale();
     $('[data-intro]').lang = fallback.includes('intro') ? 'en' : level.courseLocale || activeLocale();
+    const syntax=level.showTacticNames==='lean';
+    const declaration=$('[data-lean-declaration]');
+    declaration.hidden=!syntax;
+    if(declaration.dataset.lesson!==level.id) {
+      declaration.dataset.lesson=level.id;
+      if(!declaration.dataset.initialized && syntax) {
+        declaration.open=true;
+        declaration.dataset.initialized='yes';
+      }
+      declaration.querySelector('pre').textContent=syntax ? level.theoremHeader : '';
+      if(syntax) $('[data-context-wrap]').open=true;
+    }
+    const review=$('[data-review]');
+    if(review.dataset.lesson!==level.id) {
+      review.dataset.lesson=level.id;
+      review.open=false;
+      const links=[];
+      for(const id of level.reviewIds??[]) {
+        const target=levels.find(item=>item.id===id);
+        if(!target || target===level) continue;
+        const url=levelURL(root.ownerDocument.URL,id);
+        url.searchParams.delete('map');
+        url.searchParams.delete('world');
+        const link=element('a','',target.worldTitle+' · '+target.title);
+        link.href=url.href;
+        links.push(link);
+      }
+      review.querySelector('div').replaceChildren(...links);
+      review.hidden=!links.length;
+    }
     const origin=$('[data-original]');
     const courseSource=level.authoredCourse?.graph?.source;
     const url=level.originalUrl || courseSource;
@@ -796,7 +845,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     const live=block.liveFacts || (picker && block.code===op+' {arg}');
     if (live && (palette || rowState)) {
       if (palette) {
-        const prompt=element('option','',exact ? msg('选择假设或定理…','Choose a hypothesis or theorem…') : msg('选择依据…','Choose a fact…'));
+        const prompt=element('option','',block.prompt?.[activeLocale()] || block.prompt?.en ||
+          (exact ? msg('选择假设或定理…','Choose a hypothesis or theorem…') : msg('选择依据…','Choose a fact…')));
         prompt.value='';
         prompt.disabled=true;
         select.prepend(prompt);
@@ -911,7 +961,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     for (const item of level.blocks) {
       const entry = element('div', 'palette-entry');
       entry.dataset.proofOp=item.code.split(' ')[0];
-      if (level.showBlock && item.argumentKind!=='witness') {
+      if (item.whenAnonymous) {
+        const refresh=()=>{entry.hidden=!anonymousCount(paletteContext());};
+        refreshMatches.push(refresh);
+        refresh();
+      } else if (level.showBlock && item.argumentKind!=='witness') {
         const visible=()=>{
           const state=liveOutcome?.goalStates?.[0] ?? (!draft.source.trim() && level.initialGoals?.[0]);
           if (state) entry.hidden=!level.showBlock(item,state);
@@ -1482,8 +1536,10 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     if (draft.mode === 'blocks') for (const control of rowMatches) control.refresh();
     theoremPicker.refresh();
     const displayed = cursorOutcome ?? outcome;
+    $('[data-resume-goal]').hidden=!previewingBranch();
     const canPick = draft.mode==='blocks' && !stepCursor && !selectedBranch && applicationState()==='ready';
     renderGoalStage(root, level, displayed, selectedBranch,canPick ? simpFocus : undefined);
+    $('[data-palette]').inert=previewingBranch();
     const problem = currentProblem();
     const state = phase === 'checking' && preparing ? 'preparing' : phase !== 'idle' ? phase : outcome?.stopped ? 'stopped' : outcome?.failed ? 'unavailable'
       : problem ? 'open' : outcome?.partial ? 'step' : outcome?.ok
@@ -1497,6 +1553,13 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       incomplete:'', unavailable:'', open:'' };
     $('[data-feedback]').hidden = state === 'incomplete';
     const canSave = !!liveOutcome?.ok && liveOutcome.completion !== 'story';
+    const proofOutput=$('[data-proof-output]');
+    proofOutput.hidden=!canSave || state!=='passed' || !liveOutcome.leanTerm;
+    if(proofOutput.hidden) proofOutput.open=false;
+    for (const [selector,key] of [['[data-lean-term]','leanTerm'],['[data-lean-axioms]','axiomReport']]) {
+      const value=proofOutput.hidden?'':liveOutcome[key];
+      if($(selector).textContent!==value) $(selector).textContent=value;
+    }
     paintSolutions(level, draft, activeLocale(), canSave && state === 'passed');
     $('[data-make]').hidden = !canSave;
     $('.custom-head').hidden = !canSave && !$('[data-custom]').childElementCount;
@@ -1505,7 +1568,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     if (feedbackTitle.textContent !== title) feedbackTitle.textContent = title;
     const diagnostics = $('[data-diagnostics]');
     if (problem && phase === 'idle') {
-      renderDiagnostics(diagnostics, problem, {mode:draft.mode, stepForLine, onLocate:locate});
+      renderDiagnostics(diagnostics, problem, {mode:draft.mode, stepForLine, onLocate:locate, expandLean:level.showTacticNames==='lean'});
     } else {
       const text = state === 'passed' ? (outcome.completion === 'story' ? outcome.message : (level.genericConclusion ? '' : level.conclusion))
         : state === 'checking' ? progressMessage : '';
@@ -1597,8 +1660,8 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           failedRuns = 0;
           lastFailureSource = null;
           if (firstPass) renderNav();
-        } else if (!result.incomplete && !result.failed && lastFailureSource !== source) {
-          const hint = errorHint(level, result, failedRuns++);
+        } else if (!result.incomplete && !result.failed && (lastFailureSource !== source || level.learnerSupport)) {
+          const hint = errorHint(level, result, failedRuns++, source);
           errorNotice = hint;
           lastFailureSource = source;
         }
@@ -1775,6 +1838,12 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     layout.closePicker();
   });
   $('[data-next]').addEventListener('click', () => goTo(index + 1));
+  $('[data-resume-goal]').addEventListener('click',()=>{
+    selectedBranch=0;
+    dismissHints();
+    renderStage();
+    $('[data-branch]').focus({preventScroll:true});
+  });
   $('[data-branch]').addEventListener('change', event => {
     selectedBranch = Number(event.target.value);
     dismissHints();

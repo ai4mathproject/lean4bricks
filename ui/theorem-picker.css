@@ -121,3 +121,6 @@
   .brick-game .term-menu button,.brick-game button.term-part-pick { min-height:44px; }
   .brick-game .term-menu .term-expand { min-width:44px; }
 }
+.brick-game .term-menu button.term-partial {
+  width:100%; font-weight:600; color:var(--leaf); background:var(--pale-leaf);
+}

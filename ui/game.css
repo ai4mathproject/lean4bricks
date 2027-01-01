@@ -527,3 +527,19 @@ body { margin:0; }
 @media (pointer:coarse) {
   .brick-game .pattern-input :is(select,input,button) { min-height:44px; font-size:1rem; }
 }
+
+.brick-game :is([data-lean-declaration],[data-review]) { margin-top:.45rem; color:var(--leaf); font-size:.85rem; }
+.brick-game :is([data-lean-declaration],[data-review]) summary { cursor:pointer; width:fit-content; }
+.brick-game [data-review] div { display:flex; flex-wrap:wrap; gap:.35rem 1rem; margin-top:.3rem; }
+.brick-game [data-review] a { color:inherit; line-height:1.65; text-underline-offset:.2rem; }
+.brick-game button[data-resume-goal] {
+  grid-column:1/-1; color:var(--leaf); background:var(--pale-leaf); border-color:var(--block-lip);
+  text-align:start; font-weight:600; line-height:1.45;
+}
+
+.brick-game [data-lean-declaration] pre { color:var(--ink); padding:.5rem; background:var(--canvas); }
+.brick-game [data-palette][inert] { opacity:.6; }
+.brick-game [data-proof-output] { min-width:0; font-size:.86rem; }
+.brick-game [data-proof-output] summary { color:var(--leaf); cursor:pointer; }
+.brick-game [data-proof-output] code { display:block; color:var(--leaf); margin:.55rem 0 .2rem; }
+.brick-game [data-proof-output] pre { background:var(--canvas); font-size:.8rem; padding:.5rem; }

@@ -1,5 +1,6 @@
+import {resolveChoice} from './scoped-terms.js';
 import {msg} from '../i18n/ui.js';
-import {atLocation, rewriteScope} from './rewrite-scope.js';
+import {atLocation, bindings, rewriteScope} from './rewrite-scope.js';
 import {createRuleFilter} from './rule-filter.js';
 import {builtInStep, rewriteStep} from './model.js';
 import {atOccurrence, occurrenceOf, rewriteOptionLabel, rewriteProbeRule, rewriteRules} from './rewrite-direction.js';
@@ -102,7 +103,15 @@ export function createRewriteEditor(doc, {level, block, presets, initial, diffic
   }
   function updateScope() {
     const context = spec.context ?? spec.before?.[0]?.context ?? [];
-    const {locations,rules} = rewriteScope(level,context,authored.map(step=>step.text));
+    const presets=authored.map(step=>step.text);
+    if (block.scopedChoices?.length) {
+      const locals=bindings(context);
+      for(const choice of block.scopedChoices) {
+        const value=resolveChoice(choice,locals);
+        if(value) presets.push(block.code.replace('{arg}',()=>value));
+      }
+    }
+    const {locations,rules} = rewriteScope(level,context,presets);
     // Preserve a saved row even while Lean is loading its preceding context.
     // A new palette selection, however, must never refer to a vanished name.
     if (destination!=='⊢' && !locations.has(destination)) {

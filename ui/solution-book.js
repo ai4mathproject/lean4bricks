@@ -20,7 +20,7 @@ export function createSolutionBook(host, startAttempt) {
   list.append(summary, body);
   const again = el('button', msg('另试一解', 'Try another proof'));
   again.type = 'button';
-  again.addEventListener('click', startAttempt);
+  again.addEventListener('click', () => { list.open=false; startAttempt(); });
   // A course may retain the learner's own text when a new statement needs
   // a clean editor. Archived attempts never become executable proof steps.
   const archive=el('details');

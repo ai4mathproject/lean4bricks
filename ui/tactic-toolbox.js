@@ -1,3 +1,4 @@
+import {projections,resolveChoice} from './scoped-terms.js';
 import {useTactic} from '../runtime/use.js';
 import {bindings,practiceContext} from './rewrite-scope.js';
 
@@ -33,19 +34,39 @@ export function tacticToolbox(level,page=level.referencePage) {
   return {...level,prelude,priorTheorems:theorems,composable:true,blocks:[...level.blocks,...blocks]};
 }
 
+// A plain cases/induction can leave Lean-generated names containing ✝.
+// These cannot be used as ordinary terms until the learner names them.
+export function anonymousCount(context=[]) {
+  return context.flatMap(row=>row.split(' : ')[0].split(/\s+/u)).filter(name=>name.includes('✝')).length;
+}
+
 // Include data as well as proofs. For example, exact n can solve a Nat goal.
 // Suggestions are deliberately not a type checker. Lean decides validity.
 export function localTerms(level,context,block) {
-  const entries = bindings(practiceContext(level,context));
-  const available=new Set(entries.keys());
-  for (const [name,type] of entries) {
-    if (/^(?:Prop|Type|Sort)(?:\s|$)/u.test(type)) entries.delete(name);
+  const locals=bindings(practiceContext(level,context));
+  const entries=new Map();
+  const count=block?.whenAnonymous ? anonymousCount(context) : 0;
+  if(count){
+    const names=[];
+    let n=0;
+    while(names.length<count) {
+      const next=n<2 ? ['u','v'][n] : 'u'+n;
+      if(!locals.has(next)) names.push(next);
+      n++;
+    }
+    entries.set(names.join(' '),'');
   }
-  // Optional projection and pattern choices may refer to names introduced
-  // inside one branch. Never offer them after their binders go out of scope.
-  if (block?.expressionsOnly) entries.clear();
-  for (const {value,requires} of block?.scopedChoices ?? []) {
-    if (!entries.has(value) && requires.every(name=>available.has(name))) entries.set(value,'');
+  if (!block?.expressionsOnly) {
+    for (const [name,type] of locals) {
+      if (!/^(?:Prop|Type|Sort)(?:\s|$)/u.test(type)) entries.set(name,type);
+    }
+    if (level?.projectPairs && /^(?:exact|apply) /.test(block?.code)) {
+      for (const [name,type] of projections(locals)) entries.set(name,type);
+    }
+  }
+  for (const choice of block?.scopedChoices ?? []) {
+    const value=resolveChoice(choice,locals);
+    if (value && !entries.has(value)) entries.set(value,'');
   }
   return entries;
 }

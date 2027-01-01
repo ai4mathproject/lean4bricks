@@ -1,3 +1,4 @@
+import {localType,projections} from './scoped-terms.js';
 import {parseSignature} from './lean-signature.js';
 import {termText} from './term-bricks.js';
 import {bindings} from './rewrite-scope.js';
@@ -11,6 +12,20 @@ export function slotParams(name,type='') {
   return result.parameters.filter(p=>!p.implicit);
 }
 
+// The menu can offer to expand a negation without obliging a have editor
+// to supply that argument when the learner needs the negation itself.
+export function menuParams(name,type='') {
+  const parameters=slotParams(name,type);
+  if(parameters.length) return parameters;
+  // In Lean, Not P is definitionally P → False. An unparenthesized
+  // conjunction/disjunction is not itself a negative hypothesis.
+  const tail=type.trim();
+  if (/^¬+\s*(?:[\p{L}_][\p{L}\p{N}_'₀-₉]*|\([^()]+\))$/u.test(tail)) {
+    parameters.push({name:'arg'+(parameters.length+1),type:tail.slice(1).trim(),anonymous:true,implicit:false});
+  }
+  return parameters;
+}
+
 export function typeEnvironment(level,context) {
   const types=new Map((level?.terms ?? []).map(name=>[name,'']));
   for(const item of level?.referencePage?.theorems ?? level?.priorTheorems ?? []) {
@@ -19,7 +34,9 @@ export function typeEnvironment(level,context) {
     const suffix=decl.slice(item.name.length).trim();
     types.set(item.name,suffix.startsWith(':')?suffix.slice(1).trim():'');
   }
-  for (const [name,type] of bindings(context)) types.set(name,type);
+  const locals=bindings(context);
+  for (const [name,type] of locals) types.set(name,localType(type));
+  if(level?.projectPairs) for(const [name,type] of projections(locals)) types.set(name,type);
   // Some authored courses offer a fixed constructor rather than a generic apply block.
   for (const b of level?.blocks ?? []) {
     const fixed=/^(?:apply|exact) ([\w.]+) \{arg\}$/u.exec(b.code)?.[1];

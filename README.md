@@ -154,6 +154,14 @@ node node_modules/lean4bricks/scripts/build-static.mjs --game .
 The build runs Lake, reads the course schema exported by Lean, and writes a static site to `dist/`. Node and native Lean are build tools. The player's browser checks proofs with the bundled WebAssembly runtime. The course repository contains the [79 adapted NNG levels and five original workshop exercises](https://github.com/ai4mathproject/bricks_nng/tree/main/Game/Levels). This repository uses a generated NNG snapshot for its combined demo and regression tests.
 
 
+### Teaching with Lean syntax
+
+For a compiled course, set `showTacticNames: 'lean'` to present the Lean command name on each brick, keep the declaration and local context open and expand the original Lean diagnostic on an error. Use `tacticSamples` for independent, type-checked syntax examples. Set `showProofTerm: true` to include the output of `#print brickChallenge` and `#print axioms brickChallenge` after successful checking. For definitions, the header can be `def brickChallenge … := by`.
+
+`projectPairs: true` adds projections of local products and conjunctions to exact and apply, as well as directions of simple logical equivalences. A scoped operand can carry typed parameters in declaration order. The picker matches them against the active context and adapts the expression to new names. This is a menu suggestion only. Lean checks the actual submitted expression.
+
+A course may supply optional `reviewIds` for links to earlier levels, `learnerSupport.hints` and `learnerSupport.error` callbacks for guidance on the current proof state, and `disabledTheorems` for exercises asking the learner to derive an existing theorem. The latter checks for named constants in Lean's printed proof. It is a pedagogical check for direct reuse. It does not establish independence from arbitrary indirect dependencies. `withoutChoice` separately checks Lean's axiom report.
+
 ### Teaching alternate proofs
 
 A Lean-authored level can provide `solutions`. Each route supplies localized `title` and `note` fields. Omit `proof` to display the challenge proof, or capture an alternative with `some (steps% by ...)`. The exporter includes each displayed proof in the verified fixtures. The learner unlocks the comparison after completing the level. `tacticExamples` records a command applied to the starting goal, its expected targets in order, and a localized explanation. An empty target array means the command closes the goal.

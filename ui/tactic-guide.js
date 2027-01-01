@@ -47,6 +47,9 @@ function example(doc, parent, tactic, level, lang) {
     parent.append(details);
     return;
   }
+  if (tactic.example?.startsWith('example ')) {
+    parent.append(line(doc,'p',msg('独立的 Lean 示例','Independent Lean example')));
+  }
   const code = line(doc, 'code', tactic.example);
   code.dir = 'ltr';
   parent.append(code);
@@ -84,6 +87,7 @@ export function renderNewTactics(host, level, guides, lang) {
   if (level.guidedPractice && !level.teachTactics) return;
   for (const tactic of guides.values()) {
     if (tactic.firstAppearance !== level.id) continue;
+    if (level.blocks.some(b=>b.whenAnonymous && b.code.startsWith(tactic.name+' '))) continue;
     const section = doc.createElement('section');
     section.className = 'new-tactic';
     section.setAttribute('data-tactic-name', tactic.name);

@@ -1,3 +1,4 @@
+import {words} from './lean-words.js';
 import {simpSpans} from './focused-simp.js';
 import {practiceContext} from './rewrite-scope.js';
 import { msg } from '../i18n/ui.js';
@@ -8,7 +9,7 @@ import { stageGoal } from './stage.js';
 function outerForm(source) {
   let text = source.trim();
   if (!text || /["«»|]|:=|=>|==|<-|>=|<=|\b(?:if|then|else|match|fun|let|by|do)\b/u.test(text)) return {};
-  const operators = ['↔', '→', '∨', '∧', '≠', '≤', '≥', '=', '<', '>'];
+  const operators = ['↔', '≃', '→', '∨', '⊕', '∧', '×', '≠', '≤', '≥', '=', '<', '>'];
   while (text) {
     let depth = 0;
     let wraps = text.startsWith('(') && text.endsWith(')');
@@ -50,14 +51,23 @@ function contextRows(context) {
 }
 
 function propNames(rows) {
-  return new Set(rows.flatMap(row => /^(.+?)\s+:\s+Prop$/u.exec(row)?.[1].split(/\s+/u) || []));
+  const names=new Map();
+  for(const row of rows) {
+    const [binders,type]=row.split(' : ');
+    if(!type)continue;
+    const terms=words(type);
+    if(terms.at(-1)!=='Prop' || !terms.every((t,i)=>i%2===0 || t==='→')) continue;
+    for(const name of binders.split(/\s+/u)) names.set(name,(terms.length-1)/2);
+  }
+  return names;
 }
 
 function isProposition(text, props, depth = 0) {
   const {op, atom, right} = outerForm(text);
   if (op === '→') return depth < 12 && isProposition(right, props, depth + 1);
-  return ['∃', '∃!', '¬', '∧', '∨', '↔', '=', '≠', '≤', '≥', '<', '>'].includes(op)
-    || atom === 'False' || atom === 'True' || props.has(atom);
+  const application=atom?words(atom):[];
+  return ['∀', '∃', '∃!', '¬', '∧', '∨', '↔', '=', '≠', '≤', '≥', '<', '>'].includes(op)
+    || atom === 'False' || atom === 'True' || props.get(application[0])===application.length-1;
 }
 
 const shortName = text => /^[\p{L}\p{N}_][\p{L}\p{N}_'✝]*$/u.test(text);
@@ -70,15 +80,20 @@ export function goalReading(target, context = '') {
     case '∧': return simple ? msg("需要分别证明 {left} 和 {right}。", "Prove both {left} and {right}.", {left, right}) : msg("分别证明合取式两边的命题。", "Prove each side of the conjunction.");
     case '∨': return simple ? msg("给出 {left} 或 {right} 的证明就够了。", "A proof of either {left} or {right} suffices.", {left, right}) : msg("选择析取式的一边，证明这一边即可。", "Choose a side of the disjunction and prove it.");
     case '↔': return simple ? msg("既要从 {left} 推出 {right}，也要从 {right} 推出 {left}。", "Show that {left} implies {right} and that {right} implies {left}.", {left, right}) : msg("既要从左边推出右边，也要从右边推出左边。", "Prove the implication in both directions.");
+    case '×':
+      if (/^\([^()]*:/.test(left)) return msg('先选第一项。第二项的类型取决于你选了什么。','Choose the first component. Its value determines the type of the second.');
+      return msg('构造一个有序对，按顺序给出两个分量。','Construct an ordered pair by supplying the two components in order.');
+    case '⊕': return msg('构造一个带标签的值。先选左侧或右侧，再给出该侧的元素。','Choose the left or right tag, then supply a value of that type.');
+    case '≃': return msg('给出正向和反向两个函数，再分别验证来回转换能还原输入。','Give maps in both directions and check that each round trip recovers the input.');
     case '→':
       if (isProposition(left, props) && isProposition(right, props)) {
         return simple ? msg("可以先假设 {left} 成立，再证明 {right}。", "Assume {left}, then prove {right}.", {left, right}) : msg("可以先引入箭头左侧的假设，再证明右侧的结论。", "Introduce the premise on the left, then prove the conclusion on the right.");
       }
       return msg("给定一个左侧类型的输入，构造一个右侧类型的值。", "Given an input of the type on the left, construct a result of the type on the right.");
-    case '¬': case '≠': return op === '≠' ? msg("先假设两边相等，再推出矛盾。", "Assume the two sides are equal and derive a contradiction.") : msg("先假设被否定的命题成立，再推出矛盾。", "Assume the negated proposition and derive a contradiction.");
+    case '¬': case '≠': return op === '≠' ? msg("先假设两边相等，再推出矛盾。", "Assume the two sides are equal and derive a contradiction.") : msg("证明 ¬P 时，先假设 P 成立，再推出矛盾。", "To prove ¬P, assume P and derive a contradiction.");
     case '∃': return msg("需要给出一个具体对象，并证明它满足条件。", "Give a witness and prove that it satisfies the condition.");
     case '∃!': return msg("需要给出满足条件的对象，并证明它是唯一的。", "Give a witness that satisfies the condition and prove it is unique.");
-    case '∀': return msg("任取一个满足条件的对象，给出相应的结果。", "Take an arbitrary input and provide the required result.");
+    case '∀': return msg("从指定类型中任取一个元素，再证明关于它的结论。", "Take an arbitrary element of the given type and prove the claim for that element.");
     case '=':
       if (left === right) return msg("等号两边已经是同一个式子。", "Both sides of the equation are the same expression.");
       if (/[?][\p{L}\p{N}_]/u.test(target)) return msg("问号开头的项还未确定。目标是证明等号两边相等。", "Terms with a question mark are still undetermined. The two sides must be equal.");
@@ -88,17 +103,28 @@ export function goalReading(target, context = '') {
     case '<': return msg("请证明左边小于右边。", "Show that the left side is strictly smaller.");
     case '>': return msg("请证明左边大于右边。", "Show that the left side is strictly larger.");
   }
+  if (atom === 'Prop') return msg('这里要给出一个命题，不需要证明它成立。','Give a proposition. You do not need to prove it.');
+  if (atom === 'Type') return msg('请构造一个类型为 Type 的项，即一个小类型。','Construct a term of type Type, that is, a small type.');
+  if (atom === 'Bool') return msg('这里需要一个布尔值。','Supply a Boolean value.');
+  if (atom === 'Empty') return msg('目标是空类型 Empty。检查上下文中是否有不可能的情形。','The goal is the empty type Empty. Check the context for an impossible case.');
+  if (atom === 'Unit') return msg('这里需要 Unit 的一个元素。','Supply an element of Unit.');
   if (atom === 'False') return msg("请从已知条件推出矛盾。", "Derive a contradiction from the assumptions.");
   if (atom === 'True') return msg("请证明 True。", "Provide a proof of True.");
   if (['Nat', 'MyNat', 'ℕ'].includes(atom)) return msg("请给出一个自然数。", "Provide a natural number.");
-  if (props.has(atom)) return msg("请证明 {atom}。", "Give a proof of {atom}.", {atom});
+  if (shortName(atom??'') && contextRows(context).some(row=>{
+    const [names,type]=row.split(' : ');
+    return type==='Type' && names.split(/\s+/u).includes(atom);
+  })) return msg('请构造一个类型为 {atom} 的项。','Construct a term of type {atom}.',{atom});
+  if (atom && isProposition(atom,props)) return msg("请证明 {atom}。", "Give a proof of {atom}.", {atom});
   return '';
 }
 
 const caseNames = new Map([
   ['zero', ['零的情形', 'Zero case']], ['succ', ['后继情形', 'Successor case']],
   ['left', ['左分支', 'Left branch']], ['right', ['右分支', 'Right branch']],
-  ['inl', ['左侧成立的情形', 'Left alternative']], ['inr', ['右侧成立的情形', 'Right alternative']],
+  ['inl', ['左分支', 'Left branch']], ['inr', ['右分支', 'Right branch']],
+  ['fst', ['第一项', 'First component']], ['snd', ['第二项', 'Second component']],
+  ['false', ['输入为 false', 'Input false']], ['true', ['输入为 true', 'Input true']],
   ['mp', ['正向推导', 'Forward implication']], ['mpr', ['反向推导', 'Reverse implication']],
 ]);
 
@@ -106,16 +132,24 @@ export function branchName(name, index) {
   return name ? name.split('.').map(part => caseNames.has(part) ? msg(...caseNames.get(part)) : part).join(' › ') : msg("目标 {n}", "Goal {n}", {n:index + 1});
 }
 
-export function describeContext(context) {
+export function describeContext(context,lean=false) {
   const rows = contextRows(context);
   const props = propNames(rows);
   return rows.map(text => {
     const type = /^[^:\n]+?\s+:\s+([\s\S]+)$/u.exec(text)?.[1];
     let kind = msg("局部对象", "Available term");
-    if (type === 'Prop') kind = msg("命题", "Proposition");
+    if (type === 'Type') kind = msg('类型','Type');
+    else if (type === 'Prop') kind = msg("命题", "Proposition");
     else if (['ℕ', 'Nat', 'MyNat'].includes(type)) kind = msg("自然数", "Natural number");
     else if (type && isProposition(type, props)) kind = msg("已知条件", "Assumption");
     else if (type && outerForm(type).op === '→') kind = msg("函数", "Function");
+    if(lean) {
+      if(text.includes(' := ')) kind=msg('局部定义','Local definition');
+      else if(type==='Type') kind=msg('类型变量','Type variable');
+      else if(type==='Prop') kind=msg('命题变量','Proposition variable');
+      else if(type && isProposition(type,props)) kind=msg('假设','Hypothesis');
+      else if(type && outerForm(type).op!=='→') kind=msg('局部变量','Local variable');
+    }
     return {text, kind};
   });
 }
@@ -149,6 +183,7 @@ export function renderGoalStage(root, level, result, selected = 0, focus) {
   const find = selector => root.querySelector(selector);
   if (!result && level.initialGoals) result = {goalStates:level.initialGoals};
   const current = stageGoal(level, result, selected);
+  const lean = level.showTacticNames==='lean';
   const visibleContext=practiceContext(level,contextRows(current.context));
   const states = result?.goalStates || [];
   const active = states[current.index];
@@ -158,6 +193,7 @@ export function renderGoalStage(root, level, result, selected = 0, focus) {
   const options = states.map((state, i) => {
     const text = guide && guide.describe(state.target,state.context.join('\n'),state.name)?.label;
     if (text && level.initialGoals) return text;
+    if(lean && state.name) return 'case '+state.name;
     return text ? (i+1)+' · '+text : branchName(state.name,i);
   });
   find('[data-branch-wrap]').hidden = options.length < 2;
@@ -177,11 +213,14 @@ export function renderGoalStage(root, level, result, selected = 0, focus) {
   const cursorClosed = !!result?.cursorClosed;
   const noCursor = !!result?.cursorUnavailable;
   const cursorPending = !!result?.cursorPending;
-  let label = msg("本关要证明", "Level goal");
+  const data = /^(?:noncomputable )?def /.test(level.theoremHeader||'');
+  let label = data ? msg('本关要构造','To construct') : msg('本关要证明','Level goal');
   if (prefixClosed) label = msg("这一步之后", "After this step");
   else if (result?.completion === 'story') label = msg("彩蛋中的命题", "Epilogue statement");
-  else if (result?.ok) label = msg("已证明", "Proved");
+  else if (result?.ok) label = data ? msg('已构造','Constructed') : msg('已证明','Proved');
+  else if (selected>0 && active && states.length>1) label=msg('分支预览','Branch preview');
   else if (result?.beforeError && active) label = msg("出错前的目标", "Goal before the error");
+  else if (active && data) label=msg('当前任务','Current task');
   else if (active) label = states.length === 1 && active.name ? msg("还要证明 · {branch}", "To prove · {branch}", {branch:options[0]}) : msg("还要证明", "To prove");
   if (cursor) {
     label = cursor;
@@ -226,15 +265,19 @@ export function renderGoalStage(root, level, result, selected = 0, focus) {
   meaning.hidden = !meaning.textContent;
   const reading = find('[data-goal-reading]');
   reading.textContent = level.guidedPractice || result?.ok || noOpenGoal ? '' : goalReading(current.target, current.context);
+  if(!noOpenGoal && !result?.ok && current.context.includes('✝') && level.blocks?.some(b=>b.whenAnonymous)) {
+    const explain=msg('带 ✝ 的名字是 Lean 临时生成的。要在菜单中使用它，先用 rename_i 取名。','Lean marks temporary names with ✝. Use rename_i to make them available in menus.');
+    reading.textContent=[reading.textContent,explain].filter(Boolean).join(' ');
+  }
   reading.hidden = !reading.textContent;
   find('[data-context-wrap]').hidden = !!paired || !visibleContext.length || noOpenGoal;
-  find('[data-context-label]').textContent = result?.ok ? msg("题目给出的变量与假设", "Original assumptions and objects") : msg("当前变量与假设", "Available assumptions and objects");
+  find('[data-context-label]').textContent = lean ? msg('局部上下文','Local context') : result?.ok ? msg("题目给出的变量与假设", "Original assumptions and objects") : msg("当前变量与假设", "Available assumptions and objects");
   if (paired) return;
   current.context=visibleContext.join('\n');
   const context = find('[data-context]');
   if (!level.blocks?.some(b=>b.simpExpressions) && context.dataset.source === current.context) return;
   context.dataset.source = current.context;
-  context.replaceChildren(...describeContext(current.context).map(({text, kind}) => {
+  context.replaceChildren(...describeContext(current.context,lean).map(({text, kind}) => {
     const row = document.createElement('li');
     const type = document.createElement('span');
     type.className = 'context-kind';

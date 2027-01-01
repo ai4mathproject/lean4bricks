@@ -68,8 +68,12 @@ export function stageDiagnostics(result) {
   return [...seen];
 }
 
-export function errorHint(level, result, failedRuns) {
+export function errorHint(level, result, failedRuns, source='') {
   if (result.ok || result.incomplete) return null;
+  if (level.learnerSupport?.error && (!level.defaultHints || level.hints===level.defaultHints)) {
+    const feedback=level.learnerSupport.error({level,source,result,language:level.courseLocale});
+    if (feedback) return feedback;
+  }
   const hints = hintRules(level).filter(h => h.trigger === 'error');
   return hints[Math.min(failedRuns, hints.length - 1)] ?? null;
 }

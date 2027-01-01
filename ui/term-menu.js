@@ -1,6 +1,6 @@
 import {msg} from '../i18n/ui.js';
 import {readTerm,termText,application} from './term-bricks.js';
-import {slotParams,typeEnvironment,parameterTypes} from './term-types.js';
+import {menuParams,typeEnvironment,parameterTypes} from './term-types.js';
 
 function replace(tree,path,part) {
   if (!path.length) return part;
@@ -119,7 +119,7 @@ export function openTermMenu({root,select,anchor,path,getContext,level,advanced,
     if (depth || at.length) {
       const parent=at.slice(0,-1).reduce((t,i)=>t.args[i],tree);
       const name=termText(parent.fn);
-      const params=slotParams(name,types.get(name));
+      const params=menuParams(name,types.get(name));
       const expected=parameterTypes(params,parent.args)[at.at(-1)]?.type;
       const heading=button(doc,(depth?'‹  ':'')+name+' · '+(at.at(-1)+1)+(expected?' : '+expected:''),'term-back');
       heading.addEventListener('click',back);
@@ -134,23 +134,40 @@ export function openTermMenu({root,select,anchor,path,getContext,level,advanced,
       items.push(pick);
       return pick;
     }
+    function accept(next,owner) {
+      const hole=missing(next);
+      if(hole) return show(depth+1,owner,next,hole,true);
+      const text=termText(next);
+      if(text) {close();commit(null,text);}
+    }
+    // A curried application can itself be the desired function. Keep the
+    // filled prefix when the learner explicitly leaves a trailing slot open.
+    if (at.at(-1)>0) {
+      const path=at.slice(0,-1), index=at.at(-1);
+      const parent=path.reduce((t,i)=>t.args[i],tree);
+      const prefix=application(parent.fn,parent.args.slice(0,index));
+      const text=termText(prefix);
+      if(text && parent.args.slice(index).every(x=>x===null)) {
+        const submit=item(msg('使用当前项 {term}','Use {term} as is',{term:text}),()=>{
+          refresh();
+          if(!signal.aborted && node.isConnected) accept(replace(tree,path,prefix),submit);
+        },'term-partial');
+        node.append(submit);
+      }
+    }
     for(const option of options) {
       const name=option.value;
       const manual=option.dataset.manual || name===':manual';
       if(at.length && (manual || option.dataset.term)) continue;
       const type=types.get(name) || (option.title!==name ? option.title : '');
-      const count=canCompose && !manual && types.has(name) ? slotParams(name,type).length : 0;
+      const count=canCompose && !manual && types.has(name) ? menuParams(name,type).length : 0;
       const row=doc.createElement('div');
       row.className='term-menu-row';
       const pick=item(manual || !canCompose ? option.textContent : name,()=>{
         refresh();
         if(signal.aborted || !node.isConnected) return;
         if (!at.length) { close();commit(option);return; }
-        const next=replace(tree,at,readTerm(name));
-        const hole=missing(next);
-        if(hole) return show(depth+1,pick,next,hole,true);
-        const text=termText(next);
-        if(text) {close();commit(null,text);}
+        accept(replace(tree,at,readTerm(name)),pick);
       });
       pick.dataset.value=name;
       if (type && !manual && type!==option.textContent) {

@@ -20,6 +20,19 @@ export async function checkToolbox(check) {
   assert.ok((await check(logic,shortcut)).ok);
   assert.equal((await check({...logic,withoutChoice:true},shortcut)).ok,false);
   assert.ok((await check({...logic,withoutChoice:true},'exact p')).ok);
+  const symmetry={id:'derive-symm',prelude:'',showProofTerm:true,disabledTheorems:['Eq.symm'],
+    theoremHeader:'theorem brickChallenge (m n : Nat) (h : m = n) : n = m := by'};
+  const derived=await check(symmetry,'rw [← h]');
+  assert.equal(derived.completion,'proof');
+  assert.match(derived.leanTerm,/brickChallenge/);
+  assert.match(derived.axiomReport,/does not depend on any axioms/);
+  const reused=await check(symmetry,'exact h.symm');
+  assert.equal(reused.blockedTheorem,'Eq.symm');
+  assert.equal(reused.ok,false);
+  assert.equal(reused.leanTerm,undefined);
+  const partial=await check(symmetry,'skip');
+  assert.ok(partial.incomplete);
+  assert.equal(partial.leanTerm,undefined);
   const chain='(P Q R : Prop) (f : P → Q) (g : Q → R) : P → R';
   const goals=await run('term-chain',chain,['intro','exact'],['intro h₁','exact g (f h₁)']);
   assert.ok(!localTerms({},goals[0][0].context).has('h₁'));

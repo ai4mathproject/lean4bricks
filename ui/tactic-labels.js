@@ -49,6 +49,7 @@ export function brickOperand(block) {
 
 export function brickLabel(block,showName=false) {
   if(!block?.code) return '';
+  if(showName==='lean') return tacticHead(block.code);
   if(Object.hasOwn(tacticNames,tacticHead(block.code))) {
     const label=tacticLabel(block.code), op=tacticHead(block.code);
     return showName && label!==op ? label+' · '+op : label;
