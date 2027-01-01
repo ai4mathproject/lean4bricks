@@ -9,6 +9,7 @@ structure Challenge where
   theoremHeader : String
   target : String
   proof : String
+  binders : Array String := #[]
   deriving Inhabited
 
 private def sourceOf (text : String) (first last : Syntax) : Elab.Term.TermElabM String := do
@@ -55,7 +56,10 @@ private def elaborateChallenge : Elab.Term.TermElab := fun stx expected => do
   let header := "theorem brickChallenge " ++ (← sourceOf text start stx[5])
   let target ← sourceOf text stx[3] stx[3]
   let proof ← tacticSource fileMap stx[5] stx[6]
-  let term ← `(Challenge.mk $(quote header) $(quote target) $(quote proof))
+  let context ← binders.mapM fun binder => do
+    let raw ← sourceOf text binder binder
+    return ((raw.drop 1).dropEnd 1).trimAscii.toString
+  let term ← `(Challenge.mk $(quote header) $(quote target) $(quote proof) $(quote context))
   Elab.Term.elabTerm term expected
 
 structure Choice where
@@ -128,6 +132,11 @@ structure WorldEdition where
   description : String
   deriving ToJson
 
+/-- Standard toolbox templates. The runtime supplies local terms at each proof step. -/
+inductive ToolboxTactic where
+  | exact | apply | intro | have | cases | induction | rw | simp | use | constructor | rfl
+  deriving ToJson
+
 structure Level where
   id : String
   title : String
@@ -138,6 +147,9 @@ structure Level where
   conclusion : String := ""
   prelude : String := ""
   blocks : Array Brick := #[]
+  tactics : Array ToolboxTactic := #[]
+  /-- Optional constants in addition to the live local context. -/
+  terms : Array String := #[]
   hints : Array Hint := #[]
   readings : Array Reading := #[]
   fixtures : Fixtures := {}
@@ -211,12 +223,14 @@ instance : ToJson Level where
     let solutions := l.solutions.zipWith (fun s proof => Json.mkObj <|
       [("proof", toJson proof)] ++ dictionary "title" s.title ++ dictionary "note" s.note) bodies
     let statement := if l.statement.isEmpty then l.challenge.target else l.statement
+    let context := if l.context.isEmpty && !l.tactics.isEmpty then l.challenge.binders else l.context
     return Json.mkObj <| [
-      ("id", toJson l.id), ("title", toJson l.title), ("statement", toJson statement), ("context", toJson l.context),
+      ("id", toJson l.id), ("title", toJson l.title), ("statement", toJson statement), ("context", toJson context),
       ("intro", toJson l.intro), ("conclusion", toJson l.conclusion), ("prelude", toJson l.prelude),
       ("theoremHeader", toJson l.challenge.theoremHeader), ("blocks", toJson l.blocks),
       ("hints", toJson l.hints), ("fixtures", toJson {l.fixtures with valid})
-    ] ++ (if l.readings.isEmpty then [] else [("readings", toJson l.readings)]) ++
+    ] ++ (if l.tactics.isEmpty then [] else [("tactics", toJson l.tactics), ("terms", toJson l.terms)]) ++
+      (if l.readings.isEmpty then [] else [("readings", toJson l.readings)]) ++
       (if solutions.isEmpty then [] else [("solutions", toJson solutions)]) ++
       (if l.tacticExamples.isEmpty then [] else [("tacticExamples", toJson l.tacticExamples)]) ++
       dictionary "editions" l.editions ++ optional "upstreamFile" l.upstreamFile ++ optional "upstreamTitle" l.upstreamTitle ++

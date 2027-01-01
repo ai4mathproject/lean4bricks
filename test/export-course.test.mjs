@@ -63,3 +63,28 @@ test('the exporter supplies shared captions for built-ins, even on old authored 
   assert.equal(other.label,'Custom tool');
   assert.deepEqual(use.args,raw.worlds[0].levels[0].blocks[0].args);
 });
+
+test('standard tactics compile alongside custom blocks without reading solution terms',async()=>{
+  const raw=sample();
+  const first=raw.worlds[0].levels[0];
+  first.tactics=['intro','exact','apply','have','rw','constructor','simp','use'];
+  first.terms=['And.intro'];
+  raw.library={theorems:[{id:'allowed',name:'And.left'},{id:'later',name:'And.right'}],
+    levels:[{id:first.id,theorems:['allowed']}]};
+  first.blocks=[{id:'custom',code:'trivial'}];
+  const {levels}=await import('data:text/javascript;base64,'+Buffer.from(browserModule(raw)).toString('base64'));
+  const [dynamic,legacy]=levels;
+  const byId=id=>dynamic.blocks.find(b=>b.id===id);
+  assert.equal(dynamic.composable,true);
+  assert.equal(byId('intro-arg').argumentKind,'name');
+  assert.deepEqual(byId('exact-arg').args,['And.intro','And.left']);
+  assert.equal(byId('apply-arg').liveFacts,true);
+  assert.equal(byId('rw-arg').selectLocation,true);
+  assert.equal(byId('have-arg').argumentKind,'have');
+  assert.equal(byId('custom').code,'trivial');
+  assert.match(dynamic.prelude,/macro "use /);
+  assert.equal(legacy.composable,undefined);
+  assert.deepEqual(legacy.blocks,[]);
+  first.tactics.push('exact');
+  assert.throws(()=>browserModule(raw),/duplicate ID/);
+});

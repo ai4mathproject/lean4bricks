@@ -1,3 +1,4 @@
+import {checkToolbox} from "./toolbox-wasm.mjs";
 import {checkApplyAt} from './apply-at-wasm.mjs';
 import {checkIntros} from "./intros-wasm.mjs";
 import { checkUse } from './use-wasm.mjs';
@@ -68,6 +69,7 @@ try {
   const real = await playback(induction, steps[0]);
   assert.deepEqual(replay.goalStates, real.goalStates);
   assert.equal(compiles, 2);
+  await checkToolbox(check);
   await verifyStepGoals(checker.check);
   await verifyCursorGoals(checker.check);
   await verifyRewriteMatches(checker.check);

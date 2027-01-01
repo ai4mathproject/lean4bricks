@@ -483,3 +483,37 @@ test('a late Easy check cannot mark a reopened menu or affect a Hard step',async
   assert.equal($('.theorem-match'),null);
   assert.equal($('.palette-piece').disabled,true);
 });
+
+test('contextual exact expands nested slots and accepts a student-chosen local',async t=>{
+  const {tacticToolbox}=await import('../ui/tactic-toolbox.js');
+  const {root,w}=studio(t);
+  const $=s=>root.querySelector(s);
+  const context=['P Q R : Prop','f : P → Q','g : Q → R'];
+  const level=tacticToolbox({id:'chain',gameId:'test',gameTitle:'Demo',title:'Chain',world:'W',
+    authoredCourse:{graph:{source:'https://example.org/game'}},statement:'P → R',context,blocks:[],tactics:['intro','apply','exact','constructor','have','rw','simp','use','cases','induction','rfl']});
+  let proof='';
+  mountGame(root,{levels:[level],checkProof:async(_,body)=>{
+    proof=body;
+    return {ok:false,incomplete:true,diagnostics:[],goalStates:[{target:'R',context:[...context,'h : P']}]};
+  }});
+  assert.equal($('[data-original]').href,'https://example.org/game');
+  assert.equal($('[data-original]').hidden,false);
+  const menu=()=> $('[data-palette] select[data-theorem="exact"]');
+  const choose=(select,value)=>{
+    select.value=value;
+    assert.equal(select.value,value);
+    select.dispatchEvent(new w.Event('change',{bubbles:true}));
+  };
+  assert.ok(!menu().querySelector('option[value=h]'));
+  $('[data-palette] [data-proof-op=intro] .palette-piece').click();
+  for(let i=0;i<120&&!menu().querySelector('option[value=h]');i++) await delay(10);
+  assert.equal(proof,'intro h');
+  assert.ok(menu().querySelector('option[value=h]'));
+  choose(menu(),'g');
+  const hole=()=>$('.compose-step[open] .term-hole + select');
+  assert.equal(hole().parentElement.querySelector('.term-expected').textContent,'Q');
+  choose(hole(),'f');
+  assert.equal(hole().parentElement.querySelector('.term-expected').textContent,'P');
+  choose(hole(),'h');
+  assert.equal($('.compose-step[open] .compose-preview').textContent,'exact g (f h)');
+});

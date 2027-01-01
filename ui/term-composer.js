@@ -234,6 +234,10 @@ export function createTermComposer(doc,{initial,pairInput,onEdit,level,mode='hav
     select.value=part.name;
     select.title=all.get(part.name)||'';
     select.addEventListener('change',()=>{
+      if (!get(slot)) {
+        if (!select.value) return;
+        set(slot,part);
+      }
       part.name=select.value;
       select.title=all.get(part.name)||'';
       selectReference(slot,part);
@@ -260,6 +264,11 @@ export function createTermComposer(doc,{initial,pairInput,onEdit,level,mode='hav
       const hole=button(label,()=>choose(slot),msg('选中插槽：{name}','Select socket: {name}',{name:label}));
       hole.className='term-hole';
       host.append(hole);
+      if (level?.tactics?.length && names.size) {
+        // Keep the drop target and expose the same choices directly on empty sockets.
+        const part=ref();
+        host.append(sourceField(part,slot));
+      }
       return host;
     }
     const card=el('div','term-card term-'+part.kind);

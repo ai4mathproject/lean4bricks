@@ -54,3 +54,11 @@ private def lesson : Level := {
 #guard ((Lean.toJson {lesson with readings := #[]}).getObjVal? "readings").isOk == false
 
 end AuthoringSmoke
+
+private def dynamicLesson : Level where
+  id := "dynamic"
+  title := "Dynamic"
+  challenge := challenge% (P Q : Prop) (f : P → Q) : P → Q := by exact f
+  tactics := #[.intro, .exact, .apply, .have, .rw, .constructor, .cases, .induction, .simp, .use, .rfl]
+#guard ((Lean.toJson dynamicLesson).getObjVal? "context").toOption == some (Lean.toJson #["P Q : Prop","f : P → Q"])
+#guard Lean.toJson dynamicLesson.tactics == Lean.toJson #["intro","exact","apply","have","rw","constructor","cases","induction","simp","use","rfl"]

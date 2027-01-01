@@ -178,7 +178,14 @@ export function createComposedStep(doc,{level,block,initial,onCommit,probe,schem
     if(node.open)refresh();
     else for(const field of fields)field.composer.pause();
   });
-  return {node,destroy:clear,update(state){
+  function startApplication(name,count) {
+    // A fresh selection may open a new drawer but never overwrite an existing tree.
+    if (!settings?.ready || prepared || initial || !count) return;
+    node.open=true;
+    refresh();
+    fields[0].composer.setTerm(application(ref(name),Array(count).fill(null)));
+  }
+  return {node,destroy:clear,startApplication,update(state){
     if(state.simple && node.open) node.open=false;
     if(!state.context || state.ready===false) {
       if(settings?.ready) for(const f of fields) f.composer.pause();

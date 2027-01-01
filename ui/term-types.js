@@ -12,7 +12,7 @@ export function slotParams(name,type='') {
 }
 
 export function typeEnvironment(level,context) {
-  const types=new Map();
+  const types=new Map((level?.terms ?? []).map(name=>[name,'']));
   for(const item of level?.referencePage?.theorems ?? level?.priorTheorems ?? []) {
     const decl=item.declaration ?? item.signature;
     if(!decl || !item.name || !decl.startsWith(item.name)) continue;

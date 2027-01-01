@@ -113,6 +113,28 @@ def reflexivityLevel : Level where
   hints := #[{text := "Compare the two sides of the equation.", trigger := some "help"}]
 ```
 
+### Context-aware tactics
+
+```lean
+def chain : Level where
+  id := "chain"
+  title := "Compose implications"
+  challenge := challenge% (P Q R : Prop) (f : P → Q) (g : Q → R) : P → R := by
+    intro h
+    exact g (f h)
+  tactics := #[.intro, .exact, .apply, .have]
+```
+
+The initial context comes from the challenge binders. Supply `context` explicitly for custom notation.
+Subsequent menus use Lean’s active goal and each placed block uses the context before its own step.
+Select `g` in the exact menu to open an argument slot, then choose `f` and the name you introduced.
+The goal view follows Lean's subgoals after `.constructor`, `.cases` and `.induction`.
+Use `.rw` for directed rewrites at the goal or a hypothesis, `.simp` for simplification,
+`.use` for witnesses and `.rfl` for reflexivity. Add constants with `terms := #["And.intro"]`.
+The menus permit incorrect choices. Lean checks the submitted proof.
+Custom `blocks` can coexist with standard tactics if their IDs differ. Existing levels without
+`tactics` keep their original palette. Unsupported source syntax stays editable as Lean code.
+
 For a tactic with a selectable argument, use `Brick.withChoices "exact" #["hp", "hq"]`.
 This creates one editable `exact {arg}` brick. Use `Brick.withChoices "apply" #["f", "g"]`
 or `Brick.withChoices "intro" #["h", "hp"]` for other tactics. Set `(id := "my-rule")`

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {tacticToolbox,localTerms} from '../ui/tactic-toolbox.js';
+import {blocksFromSource,serializeSteps,restoreDraft} from '../ui/model.js';
+import {branchLayout} from '../ui/branch-layout.js';
+
+export async function checkToolbox(check) {
+  async function run(id,header,tactics,steps,valid=true) {
+    const level=tacticToolbox({id,prelude:'',blocks:[],tactics,
+      theoremHeader:'theorem brickChallenge '+header+' := by'});
+    const source=steps.join('\n');
+    const bricks=blocksFromSource(source,level.blocks);
+    assert.ok(bricks.every(b=>b.kind==='brick'),id);
+    assert.equal(serializeSteps(restoreDraft({source,steps:bricks},level).steps),source);
+    const result=await check(level,source,undefined,{steps});
+    assert.equal(result.ok,valid,id+' '+JSON.stringify(result.diagnostics));
+    return result.stepGoals;
+  }
+  const chain='(P Q R : Prop) (f : P → Q) (g : Q → R) : P → R';
+  const goals=await run('term-chain',chain,['intro','exact'],['intro h₁','exact g (f h₁)']);
+  assert.ok(!localTerms({},goals[0][0].context).has('h₁'));
+  assert.equal(localTerms({},goals[1][0].context).get('h₁'),'P');
+  await run('bad-chain',chain,['intro','exact'],['intro h₁','exact h₁'],false);
+  await run('middle',chain,['intro','apply','have','exact'],['intro e','have q := f e','apply g','exact q']);
+  const fork=await run('fork','(P Q : Prop) : (P → P) ∧ (Q → Q)',
+    ['constructor','intro','exact'],['constructor','intro x','exact x','intro y','exact y']);
+  assert.equal(branchLayout(fork,5).rows[3].index,1);
+  assert.ok(localTerms({},fork[2][0].context).has('x'));
+  assert.ok(!localTerms({},fork[3][0].context).has('x'));
+  await run('reverse','(P : Nat → Prop) (a b : Nat) (e : a = b) (h : P b) : P a',
+    ['rw','exact'],['rw [← e] at h','exact h']);
+  await run('data','(n : Nat) : ∃ m : Nat, m = n',['use','rfl'],['use n','rfl']);
+  await run('split','(P Q : Prop) (p : P ∨ Q) : True',['cases','exact'],['cases p','exact True.intro','exact True.intro']);
+  await run('nat','(n : Nat) : n = n',['induction','rfl'],['induction n','rfl','rfl']);
+  await run('simp-lemma','(P : Prop) (h : P) : P',['simp'],['simp [h]']);
+  await run('simple','(n : Nat) : n + 0 = n',['simp'],['simp']);
+}

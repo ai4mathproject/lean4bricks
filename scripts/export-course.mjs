@@ -1,3 +1,4 @@
+import {tacticToolbox} from '../ui/tactic-toolbox.js';
 import {withTacticLabels} from '../ui/tactic-labels.js';
 // Build the typed Lean course and emit a small, self-contained browser module.
 import {attachCourseLibrary} from '../ui/reference/course-library.js';
@@ -64,13 +65,14 @@ export function browserModule(raw) {
   const authored = {id:raw.id,title:raw.title,language:raw.language || "en",worlds,graph,library:raw.library ?? null};
   const all = raw.worlds.flatMap(w=>w.levels);
   validateIds(all, 'Levels');
-  attachCourseLibrary(all,raw.library,raw.id);
+  const pages = new Map(attachCourseLibrary(all,raw.library,raw.id).map(l=>[l.id,l.referencePage]));
   // Intern paragraphs so the growing environment of previous theorems is
   // downloaded once. Reassembly is byte-exact, including blank lines.
   const chunks = new Map(), envs = new Map(), envChunks = [], levels = [];
   for (const [worldIndex,w] of raw.worlds.entries()) {
     if (!w.levels.length) throw new Error('World has no levels: ' + w.id);
-    for (const level of w.levels) {
+    for (const rawLevel of w.levels) {
+      const level = tacticToolbox(rawLevel,pages.get(rawLevel.id));
       if (!level.theoremHeader || !level.fixtures?.valid?.[0]) throw new Error('Missing challenge in ' + level.id);
       validateIds(level.blocks, 'Bricks in ' + level.id);
       validateTeaching(level);

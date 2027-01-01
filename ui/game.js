@@ -1,3 +1,5 @@
+import {slotParams,typeEnvironment} from './term-types.js';
+import {localTerms} from './tactic-toolbox.js';
 import {createPatternInput,readPattern} from './pattern-input.js';
 import {trackWitnessType} from './witness-types.js';
 import {brickLabel,brickOperand} from './tactic-labels.js';
@@ -597,8 +599,15 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       : mixed ? msg('部分内容为英文', 'Some text is in English') : '';
     $('[data-title]').lang = fallback.includes('title') ? 'en' : level.courseLocale || activeLocale();
     $('[data-intro]').lang = fallback.includes('intro') ? 'en' : level.courseLocale || activeLocale();
-    if ($('[data-original]')) $('[data-original]').hidden = !level.originalUrl;
-    if (level.originalUrl && $('[data-original]')) $('[data-original]').href = level.originalUrl;
+    const origin=$('[data-original]');
+    const courseSource=level.authoredCourse?.graph?.source;
+    const url=level.originalUrl || courseSource;
+    if (origin) {
+      origin.hidden=!url;
+      if (url) origin.href=url;
+      else origin.removeAttribute('href');
+      origin.firstChild.textContent=level.originalUrl ? msg('查看原题','Original level') : msg('原版游戏','Original game');
+    }
     $('[data-edit-hints]').hidden = !editHints;
     if ($('[data-source-notes]')) $('[data-source-notes]').hidden = !level.originalLesson || !showSourceNotes;
   }
@@ -785,26 +794,31 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         select.prepend(prompt);
       }
       const fixed=menu.length;
-      let last;
+      let last, lastLocal;
       const refresh=()=>{
         const context=palette ? paletteContext() : rowState().context;
-        if (!context) return;
-        const names=hypothesisLocations(context,level);
-        const key=JSON.stringify([...names]);
+        if (!context && !block.contextual) return;
+        const names=block.contextual && block.code!=='simp [{arg}]'
+          ? localTerms(level,context) : hypothesisLocations(context,level);
+        const key=JSON.stringify([!!context,...names]);
         if (last===key) return;
         last=key;
         const dynamic=menu.splice(fixed);
+        if (dynamic.some(o=>o.value===selected)) lastLocal=selected;
         for (const opt of dynamic) opt.node.remove();
         for (const [name,type] of names) {
           if (menu.some(opt=>opt.value===name)) continue;
-          const node=element('option','',name);
+          const node=element('option','',block.contextual && root.dataset.difficulty!=='hard' ? name+' : '+type : name);
           node.value=name;
           node.title=type;
           select.insertBefore(node,current);
           menu.push({value:name,free:true,node});
         }
         // Updating a previous step's options must never rewrite the proof.
-        if (palette && dynamic.some(o=>o.value===selected) && !names.has(selected)) commit('',false);
+        if (palette && context && lastLocal && lastLocal===selected && !names.has(selected)) {
+          lastLocal=undefined;
+          commit('',false);
+        }
         else sync();
         if (palette && !selected) select.value='';
       };
@@ -915,7 +929,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         }
       }
       const operation=applicationOperation(item);
-      const picker=mode!=='auto' && !!operation;
+      const picker=(mode!=='auto' || item.contextual) && !!operation;
       const app=!!checkApplicationMatches && !!operation && !easy;
       const savedArg = paletteValues.get(item.id);
       // Restore deliberate choices, never a default or generated suggestion.
@@ -936,7 +950,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       const code = element('code', 'palette-code');
       const rewriting = isRewriteBlock(item);
       const baseStep = () => builtInStep(item,payload.argument,payload.free);
-      let rewriteSelection, matched, refreshApplication, applicationField;
+      let rewriteSelection, matched, refreshApplication, applicationField, composer;
       const bulkIntro=item.argumentKind==='intros';
       const selectedStep = () => {
         if (bulkIntro && !canIntroduceAll(paletteState().target)) return null;
@@ -1080,6 +1094,11 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           payload.free = manual;
           matched = null;
           update();
+          if (composer && item.contextual && operation==='exact' && arg) {
+            const state=paletteState();
+            const type=typeEnvironment(level,state.context ?? []).get(arg);
+            if (type && type!==state.target) composer.startApplication(arg,slotParams(arg,type).length);
+          }
         }, fieldLabel, {fixedMenu:filtered ? args : undefined,palette:true});
         if (naming || picker) {
           const row = element('div',picker?'name-piece fact-piece':'name-piece');
@@ -1140,6 +1159,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         const panel=createComposedStep(root.ownerDocument,{
           level,block:item,probe:checkTerm,schema:checkApplicationMatches,onCommit:step=>addStep(step),
         });
+        composer=panel;
         const refresh=()=>panel.update(paletteState());
         paletteMatches.push(panel);
         refreshMatches.push(refresh);
