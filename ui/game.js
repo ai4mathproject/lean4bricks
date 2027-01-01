@@ -1,4 +1,3 @@
-import {slotParams,typeEnvironment} from './term-types.js';
 import {localTerms} from './tactic-toolbox.js';
 import {createPatternInput,readPattern} from './pattern-input.js';
 import {trackWitnessType} from './witness-types.js';
@@ -455,6 +454,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
 
   const stackCanvas = $('[data-steps]');
   const theoremPicker=installTheoremPicker(root,{
+    compact:true,
     getLevel:()=>level,
     getTheorems:()=>levelReference(level,levels,undefined,activeLocale(),resources).theorems,
     getContext:select=>{
@@ -742,6 +742,10 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     if (op && (root.dataset.difficulty!=='auto' || ['apply {arg}','exact {arg}'].includes(block.code))) {
       select.dataset.theorem=op;
       select.dataset.blockId=block.id;
+      if (block.code===op+' {arg}' && ['exact','apply'].includes(op)) {
+        select.dataset.compose='true';
+        select.addEventListener('term-compose',event=>commit(event.detail,true));
+      }
     }
     select.setAttribute('aria-label', label);
     if (naming) {
@@ -771,7 +775,10 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       if (naming) select.style.setProperty('--name-width',Math.max(3,Array.from(selected).length)+'ch');
       const fallback = !!selected && !menu.some(opt => opt.value === selected) &&
         select.querySelector('[data-group-names]')?.value!==selected;
-      if(select.dataset.theorem) current.dataset.term=selected;
+      if(select.dataset.theorem) {
+        current.dataset.term=selected;
+        current.value=selected;
+      }
       current.hidden = !fallback;
       current.disabled = current.hidden;
       if (fallback) current.selected = true;
@@ -950,7 +957,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       const code = element('code', 'palette-code');
       const rewriting = isRewriteBlock(item);
       const baseStep = () => builtInStep(item,payload.argument,payload.free);
-      let rewriteSelection, matched, refreshApplication, applicationField, composer;
+      let rewriteSelection, matched, refreshApplication, applicationField;
       const bulkIntro=item.argumentKind==='intros';
       const selectedStep = () => {
         if (bulkIntro && !canIntroduceAll(paletteState().target)) return null;
@@ -1094,11 +1101,6 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
           payload.free = manual;
           matched = null;
           update();
-          if (composer && item.contextual && operation==='exact' && arg) {
-            const state=paletteState();
-            const type=typeEnvironment(level,state.context ?? []).get(arg);
-            if (type && type!==state.target) composer.startApplication(arg,slotParams(arg,type).length);
-          }
         }, fieldLabel, {fixedMenu:filtered ? args : undefined,palette:true});
         if (naming || picker) {
           const row = element('div',picker?'name-piece fact-piece':'name-piece');
@@ -1159,7 +1161,6 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         const panel=createComposedStep(root.ownerDocument,{
           level,block:item,probe:checkTerm,schema:checkApplicationMatches,onCommit:step=>addStep(step),
         });
-        composer=panel;
         const refresh=()=>panel.update(paletteState());
         paletteMatches.push(panel);
         refreshMatches.push(refresh);

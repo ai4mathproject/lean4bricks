@@ -50,7 +50,7 @@ export function createComposedStep(doc,{level,block,initial,onCommit,probe,schem
     return button;
   };
   const node=el('details','compose-step');
-  const summary=el('summary','',msg('组合积木','Compose blocks'));
+  const summary=el('summary','',msg('高级编辑','Advanced editor'));
   const stack=el('div','compose-stack');
   const preview=el('code','compose-preview');
   const controls=el('div','compose-actions');
@@ -178,14 +178,7 @@ export function createComposedStep(doc,{level,block,initial,onCommit,probe,schem
     if(node.open)refresh();
     else for(const field of fields)field.composer.pause();
   });
-  function startApplication(name,count) {
-    // A fresh selection may open a new drawer but never overwrite an existing tree.
-    if (!settings?.ready || prepared || initial || !count) return;
-    node.open=true;
-    refresh();
-    fields[0].composer.setTerm(application(ref(name),Array(count).fill(null)));
-  }
-  return {node,destroy:clear,startApplication,update(state){
+  return {node,destroy:clear,update(state){
     if(state.simple && node.open) node.open=false;
     if(!state.context || state.ready===false) {
       if(settings?.ready) for(const f of fields) f.composer.pause();

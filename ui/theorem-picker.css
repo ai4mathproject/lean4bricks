@@ -86,3 +86,38 @@
   .brick-game button.theorem-trigger, .brick-game .theorem-picker :is(input,button) { min-height:44px; }
   .brick-game input.theorem-search { font-size:1rem; }
 }
+
+/* A menu lives outside the scrolling toolbox, but still inherits the game theme. */
+.brick-game .term-menu {
+  position:fixed; z-index:1100; width:min(16.5rem,calc(100vw - 12px));
+  max-height:min(22rem,calc(100dvh - 12px)); overflow:auto; overscroll-behavior:contain;
+  padding:.25rem; box-sizing:border-box; background:var(--panel); color:var(--ink);
+  border:1px solid var(--line); border-radius:.65rem; box-shadow:0 .4rem 1.4rem #11294726;
+}
+.brick-game .term-menu-row { display:flex; align-items:stretch; border-radius:.4rem; }
+.brick-game .term-menu button {
+  display:flex; align-items:center; justify-content:space-between; gap:.55rem;
+  min-width:0; min-height:2.1rem; padding:.35rem .55rem; border:0; border-radius:.4rem;
+  background:transparent; color:inherit; font-size:.85rem; font-weight:500; line-height:1.35; text-align:left;
+  overflow-wrap:anywhere; box-shadow:none;
+}
+.brick-game .term-menu .term-choice { flex:1; font-family:ui-monospace,monospace; }
+.brick-game .term-menu small {
+  color:var(--muted); font-size:.78rem; white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; max-width:65%;
+}
+.brick-game .term-menu .term-expand { font-size:1.2rem; min-width:2rem; justify-content:center; color:var(--leaf); }
+.brick-game .term-menu-row:is(:hover,:focus-within,:has([aria-expanded=true])),
+.brick-game .term-menu button:hover { background:var(--pale-leaf); }
+.brick-game .term-menu button:focus-visible { outline:2px solid var(--leaf); outline-offset:-2px; }
+.brick-game .term-menu :is(.term-advanced,.term-back) { width:100%; color:var(--leaf); font-size:.8rem; }
+.brick-game .term-menu .term-advanced { border-top:1px solid var(--line); margin-top:.2rem; }
+.brick-game :is(.term-parts,.term-part) { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.22rem; min-width:0; max-width:100%; }
+.brick-game .term-part { border:1px solid var(--line); background:var(--panel); border-radius:.45rem; padding:.12rem; }
+.brick-game button.term-part-pick { min-height:1.7rem; background:var(--pale-leaf); color:var(--leaf); padding:.2rem .35rem; border:0; font-family:monospace; overflow-wrap:anywhere; }
+.brick-game .term-part-pick::after { content:' ▾'; }
+.brick-game .theorem-trigger:is([hidden],:disabled) + .term-parts { display:none; }
+@media (pointer:coarse) {
+  .brick-game .term-menu button,.brick-game button.term-part-pick { min-height:44px; }
+  .brick-game .term-menu .term-expand { min-width:44px; }
+}

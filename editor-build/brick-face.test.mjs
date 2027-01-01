@@ -206,7 +206,8 @@ test('exact keeps the selected hypothesis and both choices on the placed brick',
   $('.step-row '+trigger).click();
   assert.ok($('[data-value=h1]'));
   assert.ok($('[data-value=h2]'));
-  assert.match($('.theorem-preview').textContent,/h2 : P/);
+  assert.equal($('[data-value=h2]').title,'h2 : P');
+  assert.equal($('.theorem-picker'),null);
   assert.equal(document.querySelector('.argument-dialog'),null);
   $('[data-value=h1]').click();
   assert.equal($('.step-row '+trigger).textContent,'h1');
@@ -219,7 +220,8 @@ test('exact keeps the selected hypothesis and both choices on the placed brick',
   input.value='id h2';
   input.dispatchEvent(new Event('input'));
   dialog.querySelector('.argument-actions button:last-child').click();
-  assert.equal($('.step-row '+trigger).textContent,'id h2');
+  assert.equal($('.step-row '+trigger).textContent,'id');
+  assert.equal($('.step-row .term-part-pick').textContent,'h2');
   assert.equal($('.step-row pre').textContent,'exact id h2');
 });
 
@@ -280,6 +282,7 @@ for (const difficulty of ['easy','hard']) test(difficulty+' keeps editable fact 
     const btn=entry(op).querySelector('.theorem-trigger:not([hidden])');
     assert.ok(btn && !btn.disabled,op+' picker');
     btn.click();
+    if(difficulty==='easy') $('.term-advanced').click();
     assert.ok($('[data-value=hp]'));
     assert.ok($('[data-value=imp]'));
     assert.equal(!!$('.theorem-check'),difficulty==='easy');
@@ -370,6 +373,7 @@ for(const difficulty of ['easy','hard']) test(difficulty+' respects explicit rev
   assert.deepEqual(matches,[]);
   assert.deepEqual(checked,[]);
   if(difficulty==='easy'){
+    $('.term-advanced').click();
     $('.theorem-check').click();
     await delay(0);
     assert.ok(checked[0].includes('rw [← undoAdd n a] at h'));
@@ -461,10 +465,12 @@ test('a late Easy check cannot mark a reopened menu or affect a Hard step',async
     new Promise(resolve=>pending.push({resolve,signal})),checkProof:async()=>assert.fail('unexpected edit')});
   $('input[data-difficulty][value=easy]').click();
   $('.theorem-trigger').click();
+  $('.term-advanced').click();
   $('.theorem-check').click();
   $('.theorem-close').click();
   assert.equal(pending[0].signal.aborted,true);
   $('.theorem-trigger').click();
+  $('.term-advanced').click();
   pending[0].resolve({available:true,applicable:['exact hp']});
   await delay(0);
   assert.equal($('.theorem-match'),null);
@@ -479,6 +485,7 @@ test('a late Easy check cannot mark a reopened menu or affect a Hard step',async
   pending[2].resolve({available:true,applicable:['exact hp']});
   await delay(0);
   $('.theorem-trigger').click();
+  $('.term-advanced').click();
   assert.equal($('.theorem-check'),null);
   assert.equal($('.theorem-match'),null);
   assert.equal($('.palette-piece').disabled,true);
@@ -510,10 +517,127 @@ test('contextual exact expands nested slots and accepts a student-chosen local',
   assert.equal(proof,'intro h');
   assert.ok(menu().querySelector('option[value=h]'));
   choose(menu(),'g');
+  assert.equal($('.compose-step[open]'),null);
+  const drawer=$('[data-proof-op=exact] .compose-step');
+  drawer.open=true;
+  await delay(10);
   const hole=()=>$('.compose-step[open] .term-hole + select');
+  choose(hole(),'g');
   assert.equal(hole().parentElement.querySelector('.term-expected').textContent,'Q');
   choose(hole(),'f');
   assert.equal(hole().parentElement.querySelector('.term-expected').textContent,'P');
   choose(hole(),'h');
   assert.equal($('.compose-step[open] .compose-preview').textContent,'exact g (f h)');
+});
+
+async function cascade(t) {
+  const {tacticToolbox}=await import('../ui/tactic-toolbox.js');
+  const {root,w}=studio(t);
+  const context=['P Q R : Prop','hp hp2 : P','hq : Q','f : P → Q','g : Q → R','pair : P → Q → R'];
+  const level=tacticToolbox({id:'term',gameId:'test',gameTitle:'Demo',title:'Term',world:'W',
+    statement:'R',context,blocks:[],tactics:['exact','apply']});
+  const proofs=[];
+  mountGame(root,{levels:[level],checkProof:async(_,source)=>{
+    proofs.push(source);
+    return {ok:true,goalStates:[],diagnostics:[],stepGoals:[[{target:'R',context}],[]]};
+  }});
+  const $=s=>root.querySelector(s);
+  const panels=()=>[...root.querySelectorAll('.term-menu')];
+  const pick=name=>panels().at(-1).querySelector('[data-value="'+name+'"]');
+  const key=(target,key)=>target.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  const trigger=$('[data-proof-op=exact] .theorem-trigger');
+  const code=()=>$('[data-proof-op=exact] .palette-code').textContent;
+  return {root,w,$,panels,pick,key,trigger,code,proofs};
+}
+
+test('hover follows function types without changing a draft, chips edit placed subterms',async t=>{
+  const {w,$,panels,pick,trigger,code,proofs}=await cascade(t);
+  trigger.click();
+  assert.equal($('dialog'),null);
+  assert.equal(pick('g').querySelector('small').textContent,'Q → R');
+  pick('g').parentNode.dispatchEvent(new w.MouseEvent('pointerenter'));
+  assert.equal(panels().length,1);
+  await delay(225);
+  assert.equal(panels().length,2);
+  assert.match($('.term-back').textContent,/Q$/);
+  pick('f').nextElementSibling.click();
+  assert.match(panels().at(-1).querySelector('.term-back').textContent,/P$/);
+  assert.deepEqual(proofs,[]);
+  assert.equal(code(),'exact');
+  pick('hp').click();
+  assert.equal(code(),'exact g (f hp)');
+  assert.equal(panels().length,0);
+  assert.equal($('.compose-step[open]'),null);
+  assert.equal($('.term-parts').dataset.source,'g (f hp)');
+  $('[data-proof-op=exact] .palette-piece').click();
+  for(let i=0;i<100&&!proofs.length;i++) await delay(10);
+  assert.deepEqual(proofs,['exact g (f hp)']);
+  $('.step-row .term-part .term-part .term-part-pick').click();
+  pick('hp2').click();
+  assert.equal($('.step-row pre').textContent,'exact g (f hp2)');
+  $('.step-row .term-part-pick').click();
+  pick('hq').click();
+  assert.equal($('.step-row pre').textContent,'exact g hq');
+});
+
+test('keyboard, touch arrows, multiple arguments, cancellation and stale menus',async t=>{
+  const {root,w,$,panels,pick,key,trigger,code,proofs}=await cascade(t);
+  key(trigger,'ArrowDown');
+  assert.equal(document.activeElement,pick('hp'));
+  key(document.activeElement,'ArrowUp');
+  assert.ok(document.activeElement.matches('.term-advanced'));
+  key(document.activeElement,'Home');
+  key(document.activeElement,'ArrowDown');
+  assert.equal(document.activeElement,pick('hp2'));
+  key(pick('g'),'ArrowRight');
+  assert.equal(panels().length,2);
+  key(document.activeElement,'ArrowLeft');
+  assert.equal(document.activeElement,pick('g'));
+  key(document.activeElement,'Escape');
+  assert.equal(document.activeElement,trigger);
+  trigger.click();
+  const touch=new w.Event('pointerenter');
+  Object.defineProperty(touch,'pointerType',{value:'touch'});
+  pick('pair').parentNode.dispatchEvent(touch);
+  await delay(225);
+  assert.equal(panels().length,1);
+  pick('pair').nextElementSibling.click();
+  key(pick('hp'),'Enter');
+  assert.equal(code(),'exact');
+  assert.match(panels().at(-1).querySelector('.term-back').textContent,/2.*Q/);
+  key(pick('hq'),'Enter');
+  assert.equal(code(),'exact pair hp hq');
+  trigger.click();
+  pick('g').click();
+  assert.equal(code(),'exact g');
+  trigger.click();
+  root.click();
+  assert.equal(panels().length,0);
+  trigger.click();
+  const stale=pick('hp');
+  $('select[data-theorem=exact] option[value=hp]').remove();
+  stale.click();
+  assert.equal(panels().length,0);
+  assert.equal(code(),'exact g');
+  assert.deepEqual(proofs,[]);
+});
+
+test('apply keeps Lean syntax and distinct operand selections after keyboard navigation',async t=>{
+  const {$,pick,key,code,panels}=await cascade(t);
+  const trigger=$('[data-proof-op=apply] .theorem-trigger');
+  trigger.click();
+  key(pick('g'),'ArrowRight');
+  key(pick('f'),'ArrowRight');
+  key(pick('hp'),'Enter');
+  const apply=()=>$('[data-proof-op=apply] .palette-code').textContent;
+  assert.equal(apply(),'apply g (f hp)');
+  assert.equal(trigger.textContent,'g');
+  assert.equal(code(),'exact');
+  $('[data-proof-op=apply] .term-part-pick').click();
+  key(pick('hq'),'Escape');
+  assert.equal(panels().length,0);
+  assert.equal(apply(),'apply g (f hp)');
+  $('[data-proof-op=apply] .term-part-pick').click();
+  pick('hq').click();
+  assert.equal(apply(),'apply g hq');
 });

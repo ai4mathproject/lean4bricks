@@ -127,7 +127,11 @@ def chain : Level where
 
 The initial context comes from the challenge binders. Supply `context` explicitly for custom notation.
 Subsequent menus use Lean’s active goal and each placed block uses the context before its own step.
-Select `g` in the exact menu to open an argument slot, then choose `f` and the name you introduced.
+In the `exact` dropdown, hover over `g` for 200 ms or tap its arrow, expand `f` the same way,
+then choose the name you introduced. A click on a name selects that term directly.
+Each nested argument can be changed in place. Arrow keys browse the menus, Enter selects
+and Escape cancels. Advanced opens the searchable list and match checks. The advanced editor
+below the brick supports custom terms and manual changes to the number of arguments.
 The goal view follows Lean's subgoals after `.constructor`, `.cases` and `.induction`.
 Use `.rw` for directed rewrites at the goal or a hypothesis, `.simp` for simplification,
 `.use` for witnesses and `.rfl` for reflexivity. Add constants with `terms := #["And.intro"]`.

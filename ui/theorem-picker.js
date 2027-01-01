@@ -1,3 +1,4 @@
+import {openTermMenu,syncTermFace} from './term-menu.js';
 import {msg} from '../i18n/ui.js';
 import {bindings,practiceContext} from './rewrite-scope.js';
 import {describeRewrite,rewriteRules} from './rewrite-direction.js';
@@ -77,7 +78,7 @@ export function createMatchCheck(doc,buttonClass,describe) {
   return {node,update,destroy:()=>update(null)};
 }
 
-export function installTheoremPicker(root,{getLevel,getTheorems,getContext,getMatchRequest,hideTooltip}) {
+export function installTheoremPicker(root,{compact=false,getLevel,getTheorems,getContext,getMatchRequest,hideTooltip}) {
   const doc=root.ownerDocument, view=doc.defaultView;
   function el(tag,cls,text) {
     const node=doc.createElement(tag);
@@ -269,20 +270,49 @@ export function installTheoremPicker(root,{getLevel,getTheorems,getContext,getMa
     if(!view.matchMedia?.('(pointer: coarse)').matches) search.focus();
   }
 
+  function launch(select,trigger,anchor=trigger,path=[]) {
+    if (!compact) return open(select,trigger);
+    if (active?.select===select && anchor.getAttribute('aria-expanded')==='true') return active.close();
+    active?.close();
+    catalog();
+    hideTooltip();
+    select.dispatchEvent(new view.Event('theorem-open'));
+    active=openTermMenu({root,select,anchor,path,getContext,level,
+      advanced:()=>open(select,trigger),
+      finish:()=>{active=null;},
+      commit(option,text) {
+        if(option) {
+          option.selected=true;
+          select.dispatchEvent(new view.Event('change',{bubbles:true}));
+        } else select.dispatchEvent(new view.CustomEvent('term-compose',{detail:text}));
+        if(root.contains(select)) sync(select);
+      }
+    });
+  }
+
   function sync(select) {
     let trigger=triggers.get(select);
     if(!trigger) {
       trigger=el('button','theorem-trigger');
-      trigger.setAttribute('aria-haspopup','dialog');
+      trigger.setAttribute('aria-haspopup',compact?'menu':'dialog');
       trigger.setAttribute('aria-expanded','false');
-      trigger.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();open(select,trigger);});
+      trigger.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();launch(select,trigger);});
+      if(compact) trigger.addEventListener('keydown',e=>{
+        if(['ArrowDown','ArrowRight','Enter'].includes(e.key)) {
+          e.preventDefault(); e.stopPropagation(); launch(select,trigger);
+        }
+      });
       select.after(trigger);
       select.classList.add('theorem-native');
       triggers.set(select,trigger);
     }
     const option=select.options[select.selectedIndex];
-    const caption=option ? choice(select,option,catalog(),null,level).label : msg('选择依据…','Choose a fact…');
-    if(trigger.textContent!==caption) trigger.textContent=caption;
+    const expression=compact && select.dataset.compose && option?.value && !option.disabled && !option.dataset.manual;
+    const caption=expression ? option.value : option ? choice(select,option,catalog(),null,level).label : msg('选择依据…','Choose a fact…');
+    if(compact && select.dataset.compose) syncTermFace(select,trigger,(anchor,path)=>launch(select,trigger,anchor,path));
+    const face=expression && trigger.nextElementSibling?.classList.contains('term-parts')
+      ? caption.split(/\s+/u)[0] : caption;
+    if(trigger.textContent!==face) trigger.textContent=face;
     trigger.setAttribute('aria-label',[select.getAttribute('aria-label'),caption].filter(Boolean).join(' · '));
     trigger.disabled=select.disabled;
     trigger.hidden=select.hidden;
