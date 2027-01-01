@@ -113,6 +113,11 @@ def reflexivityLevel : Level where
   hints := #[{text := "Compare the two sides of the equation.", trigger := some "help"}]
 ```
 
+For a tactic with a selectable argument, use `Brick.withChoices "exact" #["hp", "hq"]`.
+This creates one editable `exact {arg}` brick. Use `Brick.withChoices "apply" #["f", "g"]`
+or `Brick.withChoices "intro" #["h", "hp"]` for other tactics. Set `(id := "my-rule")`
+when adding multiple menus for the same tactic in one level.
+
 In a course project, add a Lake path dependency on `node_modules/lean4bricks` and point `leanCourse` in `game.json` to the module and declaration exporting the course. For example, `{"id":"bricks_nng","title":"Natural Number Game","leanCourse":{"module":"Game.Course","declaration":"NNG.game"}}`. The site ID controls saved progress. The authoring toolchain is pinned in `lean-toolchain`.
 
 ```sh

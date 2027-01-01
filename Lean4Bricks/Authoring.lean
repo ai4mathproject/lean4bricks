@@ -70,6 +70,14 @@ structure Brick where
   args : Option (Array Choice) := none
   labels : List (String × String) := []
 
+/-- Build a tactic with one editable argument and a menu of Lean expressions.
+Use a distinct id when the same tactic occurs twice in one toolbox. -/
+def Brick.withChoices (name : String) (options : Array String)
+    (id : String := name ++ "-arg") (label : String := name)
+    (labels : List (String × String) := []) : Brick :=
+  {id, label, labels, code := name ++ " {arg}"
+   args := some (options.map fun value => {value, label := value})}
+
 structure Hint where
   text : String
   anchor : Option String := none

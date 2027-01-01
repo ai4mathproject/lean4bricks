@@ -4,6 +4,14 @@ open Lean4Bricks
 
 namespace AuthoringSmoke
 
+private def evidence := Brick.withChoices "exact" #["hp", "hq", "f hp"]
+#guard evidence.code == "exact {arg}"
+#guard evidence.id == "exact-arg"
+#guard evidence.args.map (·.map Choice.value) == some #["hp", "hq", "f hp"]
+#guard evidence.args.map (·.map Choice.label) == some #["hp", "hq", "f hp"]
+#guard (Brick.withChoices "apply" #["f"] (id := "rule")).id == "rule"
+#guard (Brick.withChoices "intro" #["h"] (label := "引入")).label == "引入"
+
 private def swap : Challenge := challenge% (P Q : Prop) (h : P ∧ Q) : Q ∧ P := by
   -- Each constructor argument is a separate subgoal.
   constructor
