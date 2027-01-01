@@ -177,10 +177,15 @@ export function makeProofChecker(compile) {
     const story = !!level.storyAxiom && extraAxioms.length === 1 &&
       (extraAxioms[0] === level.storyAxiom ||
        (extraAxioms[0].startsWith('_private.') && extraAxioms[0].endsWith('.' + level.storyAxiom)));
-    const ok = Boolean(result.ok && witness && !placeholder && (!extraAxioms.length || story) && !errors.length);
+    // Check transitive dependencies, including indirect use through a lemma.
+    const usesChoice = level.withoutChoice && axioms.some(a=>a==='Classical.choice' || a==='choice');
+    const ok = Boolean(!usesChoice && result.ok && witness && !placeholder && (!extraAxioms.length || story) && !errors.length);
     const completion = ok ? (story ? 'story' : 'proof') : null;
     let message;
     if (placeholder) message = msg("证明中还有占位符，请补全相应的步骤。", "The proof contains a placeholder. Complete the missing steps.");
+    else if (usesChoice && !errors.length) message = msg(
+      '这份证明依赖经典选择公理。本关请只用题目给出的假设完成推理。',
+      'This proof relies on classical choice. For this exercise use the given assumptions instead.');
     else if (completion === 'story') message = msg("本关借用一个假设来完成剧情。费马大定理本身还需要另行证明。", "This epilogue uses a story assumption. A mathematical proof of Fermat’s Last Theorem has not been verified here.");
     else if (ok) message = msg("证明已通过 Lean 检查。", "Lean verified this proof.");
     else if (incomplete) message = msg("还有目标需要证明。", "There are open goals.");

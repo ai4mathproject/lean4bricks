@@ -1,3 +1,4 @@
+import {anonymousHeader} from './theorem-binders.js';
 import {localTerms} from './tactic-toolbox.js';
 import {createPatternInput,readPattern} from './pattern-input.js';
 import {trackWitnessType} from './witness-types.js';
@@ -570,7 +571,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     $('[data-world]').textContent = msg('{world}　/　第 {n} 关', '{world} / Level {n}', {world:level.worldTitle || level.world, n:here.indexOf(index)+1});
     document.title = level.title + ' · ' + uiText(game.title);
     $('[data-title]').textContent = level.title;
-    $('[data-declaration]').textContent = (level.theoremHeader ?? level.statement).replace(/^theorem brickChallenge\b/, 'example');
+    $('[data-declaration]').textContent = anonymousHeader(level.theoremHeader ?? level.statement);
     const concepts = $('[data-concepts]');
     const guide = level.courseLocale === 'zh' && level.guide;
     const definitions=guide?.definitions ?? level.definitionsEn;
@@ -806,7 +807,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         const context=palette ? paletteContext() : rowState().context;
         if (!context && !block.contextual) return;
         const names=block.contextual && block.code!=='simp [{arg}]'
-          ? localTerms(level,context) : hypothesisLocations(context,level);
+          ? localTerms(level,context,block) : hypothesisLocations(context,level);
         const key=JSON.stringify([!!context,...names]);
         if (last===key) return;
         last=key;
@@ -815,7 +816,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
         for (const opt of dynamic) opt.node.remove();
         for (const [name,type] of names) {
           if (menu.some(opt=>opt.value===name)) continue;
-          const node=element('option','',block.contextual && root.dataset.difficulty!=='hard' ? name+' : '+type : name);
+          const node=element('option','',block.contextual && type && root.dataset.difficulty!=='hard' ? name+' : '+type : name);
           node.value=name;
           node.title=type;
           select.insertBefore(node,current);
@@ -945,7 +946,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
       const witness = item.argumentKind==='witness' && !!level.createWitnessEditor;
       const first = have || witness || item.liveFacts || picker ? undefined : args[0];
       const {argument, free} = (useSaved && savedArg) || {argument:first?.value ?? '', free:!!first?.free};
-      const label = brickLabel(item);
+      const label = brickLabel(item, level.showTacticNames);
       const brick = button('', msg('添加策略：{label}', 'Add block: {label}', {label}), 'piece palette-piece');
       const trigger = element('span', 'tactic-trigger');
       trigger.append(brick);
@@ -1208,7 +1209,7 @@ export function mountGame(root, { levels, siteId, resources, checkProof, checkTe
     };
     const appMode = root.dataset.difficulty || 'auto';
     const app = step.kind === 'brick' && !!checkApplicationMatches && !!applicationOperation(def) && appMode!=='easy';
-    let label = step.kind === 'custom' ? step.name : brickLabel(def);
+    let label = step.kind === 'custom' ? step.name : brickLabel(def, level.showTacticNames);
     if (step.kind === 'code') label = uiText('Lean 代码');
     row.append(element('span', 'step-number', String(i + 1)));
     const body = element('div', 'step-block ' + (step.kind === 'custom' ? 'step-custom' : ''));

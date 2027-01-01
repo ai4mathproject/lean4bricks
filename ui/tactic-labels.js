@@ -47,9 +47,12 @@ export function brickOperand(block) {
   return /^(?:exact|apply|repeat) (\S+) \{arg\}$/u.exec(block?.code)?.[1] || '';
 }
 
-export function brickLabel(block) {
+export function brickLabel(block,showName=false) {
   if(!block?.code) return '';
-  if(Object.hasOwn(tacticNames,tacticHead(block.code))) return tacticLabel(block.code);
+  if(Object.hasOwn(tacticNames,tacticHead(block.code))) {
+    const label=tacticLabel(block.code), op=tacticHead(block.code);
+    return showName && label!==op ? label+' · '+op : label;
+  }
   return block.labels?.[activeLocale()] || block.labels?.en || uiText(block.label || tacticHead(block.code));
 }
 

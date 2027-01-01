@@ -1,3 +1,4 @@
+import {anonymousHeader} from './theorem-binders.js';
 // Compile each candidate in a fresh anonymous example at the player's precise
 // prefix. Isolate the active goal; other pending branches cannot cause a
 // candidate to appear applicable. Observation never grants course progress.
@@ -12,7 +13,7 @@ export function observationFile(level, declarations = '') {
     },
     example(prefix, commands) {
       const header = lines.length + 2;
-      lines.push('', ...level.theoremHeader.replace(/^theorem brickChallenge\b/u, 'example').split('\n'));
+      lines.push('', ...anonymousHeader(level.theoremHeader).split('\n'));
       if (prefix.trim()) lines.push(...prefix.split('\n').map(line => '  ' + line));
       lines.push('  focus');
       const focus = lines.length;

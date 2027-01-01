@@ -142,7 +142,7 @@ export function renderLessonReading(host, level, uiLocale) {
   }
   const usable = n && (n.intro || n.readingIntro || n.description);
   // Chinese logic exercises have their own authored introductions.
-  const showOriginal = usable && !(uiLocale === 'zh' && n.language === 'en' && !n.readingIntro);
+  const showOriginal = !level.sourceNotesOnly && usable && !(uiLocale === 'zh' && n.language === 'en' && !n.readingIntro);
   host.hidden = !showOriginal && !passages.length;
   if (host.hidden) return false;
   const doc = host.ownerDocument, t = messages[uiLocale] || messages.en;

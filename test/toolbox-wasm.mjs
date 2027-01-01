@@ -15,6 +15,11 @@ export async function checkToolbox(check) {
     assert.equal(result.ok,valid,id+' '+JSON.stringify(result.diagnostics));
     return result.stepGoals;
   }
+  const logic={id:'axioms',prelude:'',theoremHeader:'theorem brickChallenge (P : Prop) (p : P) : P := by'};
+  const shortcut='exact Classical.byContradiction (fun h => h p)';
+  assert.ok((await check(logic,shortcut)).ok);
+  assert.equal((await check({...logic,withoutChoice:true},shortcut)).ok,false);
+  assert.ok((await check({...logic,withoutChoice:true},'exact p')).ok);
   const chain='(P Q R : Prop) (f : P → Q) (g : Q → R) : P → R';
   const goals=await run('term-chain',chain,['intro','exact'],['intro h₁','exact g (f h₁)']);
   assert.ok(!localTerms({},goals[0][0].context).has('h₁'));

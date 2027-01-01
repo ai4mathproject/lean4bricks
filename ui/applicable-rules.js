@@ -1,3 +1,4 @@
+import {anonymousHeader} from './theorem-binders.js';
 import {parseFocusedSimp} from './focused-simp.js';
 
 // Probe the active goal using the same Lean environment as the actual brick.
@@ -35,7 +36,7 @@ export function makeApplicableRulesChecker(compile) {
         const probe = probeTactic(rule,level);
         if (!probe) { results.set(rule, null); continue; }
         const header = lines.length + 2;
-        lines.push('', ...level.theoremHeader.replace(/^theorem brickChallenge\b/u, 'example').split('\n'));
+        lines.push('', ...anonymousHeader(level.theoremHeader).split('\n'));
         if (prefix.trim()) lines.push(...prefix.split('\n').map(s => '  ' + s));
         lines.push('  focus', '    ' + probe.code);
         const tactic = lines.length;
